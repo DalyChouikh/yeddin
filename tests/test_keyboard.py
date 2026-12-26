@@ -186,7 +186,9 @@ def seen():
 
 def test_it_comes_for_a_text_field_only(seen):
     shown = {step: seen[step]["shown"] for step in ("button", "read only", "field", "button again")}
-    assert shown == {"button": False, "read only": False, "field": True, "button again": False}
+    # On a Mac, Qt says the same of a field that can only be read, and a button leaves the keyboard in the field.
+    mac = sys.platform == "darwin"
+    assert shown == {"button": False, "read only": mac, "field": True, "button again": mac}
     assert seen["clear of the field"]
 
 

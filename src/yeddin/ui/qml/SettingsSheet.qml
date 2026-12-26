@@ -2,6 +2,7 @@ import QtQuick
 
 Sheet {
     id: sheet
+    objectName: "settings"
     required property var app
     property bool aiming: reach.active       // shows the active region on the camera
     property real reachShown: reach.shown

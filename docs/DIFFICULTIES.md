@@ -1330,15 +1330,18 @@ In the third recording, 1.3.1 pressed the button once and held it for 8.6 second
 | | Fields noticed | Rightly left alone |
 |---|---|---|
 | Windows: Chrome, Edge | Inputs, text areas, editors in a page | Read-only fields, buttons, the page |
+| Windows: Firefox | Inputs, text areas (nothing else was tried) | Read-only fields, buttons |
 | Windows: Notepad, console, Windows Forms | Text fields, also in a combo box | Read-only fields, lists, buttons, Explorer |
-| macOS: TextEdit, Safari | All that were tried | Read-only fields, buttons |
-| macOS: Chrome, Edge | All but the first one after they start | The same |
+| macOS: TextEdit, Safari, Chrome, Edge | Inputs, text areas, editors in a page | Read-only fields, buttons |
+| macOS: Firefox | Inputs, text areas, except the very first field after it starts | Buttons, but **not** read-only fields |
 | Linux: Firefox | Inputs, text areas, editors in a page | Read-only fields, buttons, links |
 | Linux: Chrome | **None**: it tells the service nothing | |
 
 For the rest there is **Show the keyboard** in the menu beside the clock.
 
 **Mistakes on the way.**
+- Browsers tell nothing until somebody has asked for the first time, and need up to some seconds then. The first text field clicked was missed. Now Yeddin asks the program in front something as soon as it is in front.
+- On a Mac, pressing a key of the keyboard brought Yeddin to the front, and the letters went nowhere. AppKit has a style for windows that don't do this, but ignores it in a window that was made without it, as Qt's are. It takes a message that Apple doesn't document; Wine uses the same one.
 - On a Mac, the question "what has the focus?" put to the whole system fails with error -25204. Put to the program in front, it works.
 - An editor in a web page is, for Windows, only a group with a text in it. Whether the text can be written in had to be asked of the text itself.
 - The question can take long when a program hangs, so it is asked on a thread of its own. As a Qt thread, one that was still waiting when Yeddin quit crashed it.

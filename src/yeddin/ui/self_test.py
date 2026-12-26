@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import override
 
 import numpy as np
-from PySide6.QtCore import QEventLoop, QTimer
+from PySide6.QtCore import QEventLoop, QObject, QTimer
 from PySide6.QtGui import QFont, QFontDatabase, QFontMetricsF
 from PySide6.QtNetwork import QSslSocket
 from PySide6.QtWidgets import QApplication
@@ -56,6 +56,14 @@ def _wait(ms: int) -> None:
     loop = QEventLoop()
     QTimer.singleShot(ms, loop.quit)
     loop.exec()
+
+
+def _wait_until_open(panel: QObject | None) -> None:
+    """A busy computer draws few pictures a second, and the panel then takes longer to come to rest."""
+    for _ in range(50):
+        if panel is None or panel.property("grown") == 1:
+            return
+        _wait(200)
 
 
 def _track(settings: Settings) -> FramePacket:
@@ -138,6 +146,7 @@ def run_self_test(folder: Path) -> int:
     interface.backend.optionsChanged.emit()
     window.setProperty("sheet", "settings")
     _wait(2000)
+    _wait_until_open(window.findChild(QObject, "settings"))
     picture("settings")
     window.setProperty("sheet", "")
     interface.backend._set_phase(Phase.STARTING)
