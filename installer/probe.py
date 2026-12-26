@@ -117,6 +117,13 @@ if __name__ == "__main__":
         show(sys.argv[2], own=sys.argv[3] == "own")
         sys.exit()
     app = QApplication(sys.argv[:1])
+    press(0x5B, 0x4E)  # the switch for Do not disturb has the focus there
+    time.sleep(4)
+    press(0x20)
+    time.sleep(2)
+    picture("switch")
+    press(0x1B)
+    time.sleep(2)
     look("app", [str(Path(os.environ["LOCALAPPDATA"], "Programs/Yeddin/Yeddin.exe"))], close="Yeddin")
     look("python", [sys.executable, __file__, "show", "Plain 97.0.0 is out", "plain"])
     look("named", [sys.executable, __file__, "show", "Named 96.0.0 is out", "own"])
