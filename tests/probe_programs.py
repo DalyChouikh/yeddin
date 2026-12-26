@@ -126,22 +126,22 @@ def mac_details():
     from yeddin.infrastructure import mac, mac_fields
 
     ax = mac_fields._ax()
-    ax.AXIsProcessTrusted.restype = ctypes.c_bool
-    ax.AXUIElementCreateApplication.argtypes, ax.AXUIElementCreateApplication.restype = (ctypes.c_int,), ctypes.c_void_p
     ax.AXUIElementSetAttributeValue.argtypes = (ctypes.c_void_p,) * 3
     yes = ctypes.c_void_p.in_dll(ax, "kCFBooleanTrue")
-    space = mac.send(mac.cocoa_class("NSWorkspace"), "sharedWorkspace")
-    pid = mac.send(mac.send(space, "frontmostApplication"), "processIdentifier", returns=ctypes.c_int)
+    pid = mac.app_in_front()
     app = ax.AXUIElementCreateApplication(pid)
-    print("     trusted", ax.AXIsProcessTrusted(), "front", pid)
-    for name in (None, "AXManualAccessibility", "AXEnhancedUserInterface"):
-        if name:
-            print("     set", name, ax.AXUIElementSetAttributeValue(app, mac_fields._name(name), yes))
-            time.sleep(0.6)
-        out = ctypes.c_void_p()
-        err = ax.AXUIElementCopyAttributeValue(app, mac_fields._name("AXFocusedUIElement"), ctypes.byref(out))
-        role = fields._text(out.value, "AXRole") if out.value else None
-        print("     app's focus:", err, role, flush=True)
+    name = subprocess.run(["ps", "-p", str(pid), "-o", "comm="], capture_output=True, text=True).stdout.strip()
+    print("     front", pid, name.rsplit("/", 1)[-1])
+    if fields.focused() is None and name not in told:
+        for attribute in ("AXManualAccessibility", "AXEnhancedUserInterface"):
+            print("     set", attribute, ax.AXUIElementSetAttributeValue(app, mac_fields._name(attribute), yes))
+            for _ in range(4):
+                time.sleep(0.4)
+                print("     then:", fields.focused(), flush=True)
+        told.add(name)
+
+
+told = set()
 
 
 if sys.platform == "win32":
@@ -150,13 +150,10 @@ if sys.platform == "win32":
     def find(end):
         return next((str(f / end) for f in files if (f / end).exists()), end)
 
-    browser("Chrome", [find("Google/Chrome/Application/chrome.exe"), *CHROMIUM, fresh(), url])
-    if False:
-        browser("Edge", [find("Microsoft/Edge/Application/msedge.exe"), *CHROMIUM, fresh(), url])
     browser("Firefox", [find("Mozilla Firefox/firefox.exe"), "-no-remote", "-profile", tempfile.mkdtemp(), url])
-    subprocess.run(["taskkill", "/f", "/im", "chrome.exe"], capture_output=True)
+    subprocess.run(["taskkill", "/f", "/im", "firefox.exe"], capture_output=True)
     time.sleep(2)
-    browser("Firefox", [find("Mozilla Firefox/firefox.exe"), "-no-remote", "-profile", tempfile.mkdtemp(), url])
+    browser("Chrome", [find("Google/Chrome/Application/chrome.exe"), *CHROMIUM, fresh(), url])
     program("Notepad", ["notepad.exe"])
     program("Explorer", ["explorer.exe", "C:\\"])
     program("Console", ["conhost.exe", "cmd.exe"])
