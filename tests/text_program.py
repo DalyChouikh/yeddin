@@ -2,7 +2,6 @@
 what is in the field, whether it has the keyboard, and where its parts are on the screen."""
 
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -30,7 +29,7 @@ def tell():
     new.write_text(
         json.dumps({"text": field.text(), "keyboard": field.hasFocus() and window.isActiveWindow(), **places})
     )
-    os.replace(new, report)
+    new.replace(report)
 
 
 PARTS = {"field": field, "fixed": fixed, "button": button}

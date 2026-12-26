@@ -84,7 +84,7 @@ def test_the_other_keys(paper):
     assert paper.keys == [EditKey.BACKSPACE, EditKey.ENTER, EditKey.LEFT, EditKey.RIGHT]
     keys.press(Kind.SHIFT)
     keys.press(Kind.PAGE)
-    assert keys.signs and keys.shift is Shift.OFF
+    assert (keys.signs, keys.shift) == (True, Shift.OFF)
     keys.press(Kind.LANGUAGE)
     assert (keys.language, keys.signs) == ("fr", False)
 
