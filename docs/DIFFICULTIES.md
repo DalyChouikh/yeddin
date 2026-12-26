@@ -1318,3 +1318,27 @@ In the third recording, 1.3.1 pressed the button once and held it for 8.6 second
 **What got worse.** More quick pinches count, so more unasked ones do too. A flick down on cue is found 50 times of 54 instead of 53, and the slowest tenth of those come 0.4 s later, because Yeddin waits when it isn't sure which way is meant. The right button can't be held any more, and a pinch in the middle of a fast move doesn't click.
 
 **What the table can't say.** The rules of 1.4.0 were built on the three recordings of its first four rows, all of one person. The rows about strangers weren't used to build the rules, but strangers only show what shouldn't count. How well other people's own flicks and pinches are found is not known.
+
+## 2026-12-26 · A keyboard for the hand (1.6.0)
+
+**Why not the system's own.** Windows, GNOME and macOS each have one, but none can be relied on to come up for a click made by an app, and its keys are made for fingers on glass. Qt's own keyboard is under the GPL or a paid licence, which doesn't fit Yeddin's. So the keyboard is Yeddin's: large keys, and a key counts for the place where the fingers met, not where they came apart.
+
+**Typing isn't pressing keys.** The computer may have a French layout while Yeddin's keyboard shows Arabic. Windows and macOS take characters as they are. X11 doesn't: a character that the layout lacks is lent an unused key for the moment. On Wayland only the characters of the desktop's own layout can be typed.
+
+**Was that a text field?** Only the program itself knows, and it says so to the system's accessibility service. Asked after a click in real programs, on GitHub's computers:
+
+| | Fields noticed | Rightly left alone |
+|---|---|---|
+| Windows: Chrome, Edge | Inputs, text areas, editors in a page | Read-only fields, buttons, the page |
+| Windows: Notepad, console, Windows Forms | Text fields, also in a combo box | Read-only fields, lists, buttons, Explorer |
+| macOS: TextEdit, Safari | All that were tried | Read-only fields, buttons |
+| macOS: Chrome, Edge | All but the first one after they start | The same |
+| Linux: Firefox | Inputs, text areas, editors in a page | Read-only fields, buttons, links |
+| Linux: Chrome | **None**: it tells the service nothing | |
+
+For the rest there is **Show the keyboard** in the menu beside the clock.
+
+**Mistakes on the way.**
+- On a Mac, the question "what has the focus?" put to the whole system fails with error -25204. Put to the program in front, it works.
+- An editor in a web page is, for Windows, only a group with a text in it. Whether the text can be written in had to be asked of the text itself.
+- The question can take long when a program hangs, so it is asked on a thread of its own. As a Qt thread, one that was still waiting when Yeddin quit crashed it.

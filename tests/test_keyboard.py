@@ -116,10 +116,14 @@ def test_it_lies_at_the_bottom_unless_that_was_clicked():
 class Fields:
     def __init__(self, *answers):
         self.answers, self.asked, self.ended = list(answers), 0, False
+        self.prepared = False
         self.thread = threading.get_ident()
 
     def cursor(self):
         return 10, 10
+
+    def prepare(self):
+        self.prepared = True
 
     def focused(self):
         assert threading.get_ident() == self.thread
@@ -150,7 +154,7 @@ def test_a_slow_program_is_asked_again():
         return made[0]
 
     assert watch(build) == [True]
-    assert (made[0].asked, made[0].ended) == (2, True)
+    assert (made[0].asked, made[0].prepared, made[0].ended) == (2, True, True)
 
 
 def test_only_the_last_of_quick_clicks_is_looked_at():

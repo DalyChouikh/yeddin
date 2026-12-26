@@ -31,6 +31,7 @@ app.setQuitOnLastWindowClosed(False)
 interface = Interface(Settings(interface=InterfaceSettings(keyboard_language="en")), lambda _: None)
 backend, keyboard = interface.backend, interface.keyboard
 window = keyboard.window
+interface.window.hide()  # a click on it would drag it, and wait for a button that nobody lets go
 seen = {}
 
 

@@ -205,6 +205,9 @@ class AtSpiFields:
     def cursor(self) -> tuple[int, int]:
         return self._screen.cursor()
 
+    def prepare(self) -> None:
+        """Nothing to do: that somebody will ask was said to all programs at once."""
+
     def focused(self) -> TextField | None:
         self._bus.heard(self._on_focus)
         if self._at is None:

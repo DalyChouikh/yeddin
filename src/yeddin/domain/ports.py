@@ -173,6 +173,11 @@ class TextFields(Protocol):
         """Where the mouse is, in the coordinates of ``TextField``."""
         ...
 
+    def prepare(self) -> None:
+        """To be called now and then. Browsers tell of their fields only a while after somebody has asked for the first
+        time, so the app in front is asked something before there is a click."""
+        ...
+
     def focused(self) -> TextField | None:
         """The text field that has the keyboard, or None if something else has it."""
         ...

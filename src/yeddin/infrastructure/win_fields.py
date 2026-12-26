@@ -14,6 +14,7 @@ if sys.platform != "win32":
 
 import ctypes
 import logging
+import os
 import uuid
 from ctypes import POINTER, byref, c_int, c_long, c_uint32, c_void_p, wintypes
 from typing import Any
@@ -73,6 +74,9 @@ class AutomationFields:
             raise OSError(f"UI Automation isn't there ({failed & 0xFFFFFFFF:#x})")
         for place in (_PUT_CONNECTION_TIMEOUT, _PUT_TRANSACTION_TIMEOUT):
             _call(self._automation, place, (c_uint32,), _PATIENCE_MS)
+        self._user32.GetForegroundWindow.restype = c_void_p
+        self._user32.GetWindowThreadProcessId.argtypes = (c_void_p, POINTER(wintypes.DWORD))
+        self._prepared: int | None = None
 
     def close(self) -> None:
         _call(self._automation, _RELEASE, ())
@@ -82,7 +86,20 @@ class AutomationFields:
         self._user32.GetCursorPos(byref(at))
         return at.x, at.y
 
+    def prepare(self) -> None:
+        if (front := self._window_in_front()) not in (None, self._prepared):
+            self._prepared = front
+            self.focused()
+
+    def _window_in_front(self) -> int | None:
+        """None for Yeddin's own, which has no text fields."""
+        window, process = self._user32.GetForegroundWindow(), wintypes.DWORD()
+        self._user32.GetWindowThreadProcessId(window, byref(process))
+        return None if process.value == os.getpid() else window
+
     def focused(self) -> TextField | None:
+        if self._window_in_front() is None:
+            return None
         element = c_void_p()
         failed = _call(self._automation, _GET_FOCUSED_ELEMENT, (c_void_p,), byref(element))
         if failed or not element:

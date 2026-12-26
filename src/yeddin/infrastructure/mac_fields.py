@@ -51,6 +51,9 @@ def _name(text: str) -> int:
 class AccessibilityFields:
     """Implements the ``TextFields`` port on a Mac."""
 
+    def __init__(self) -> None:
+        self._prepared = 0
+
     def close(self) -> None:
         """Nothing to give back."""
 
@@ -58,13 +61,21 @@ class AccessibilityFields:
         x, y = mac.cursor()
         return int(x), int(y)
 
+    def prepare(self) -> None:
+        front = mac.app_in_front()
+        if front in (0, self._prepared, os.getpid()):
+            return
+        self._prepared = front
+        app = self._app(front)
+        self._text(app, "AXRole")  # Chrome and its relatives take this as a sign that somebody will ask for more
+        _ax().CFRelease(app)
+
     def focused(self) -> TextField | None:
-        # Asked of the app, not of the whole system: that fails on macOS 15 (-25204).
+        self.prepare()
         front = mac.app_in_front()
         if front in (0, os.getpid()):  # Yeddin has no text fields, and would have to answer from this thread
             return None
-        app = _ax().AXUIElementCreateApplication(front)
-        _ax().AXUIElementSetMessagingTimeout(app, _PATIENCE_S)
+        app = self._app(front)  # not the whole system: asking that fails on macOS 15 (-25204)
         element = self._get(app, "AXFocusedUIElement")
         _ax().CFRelease(app)
         if element is None:
@@ -79,6 +90,11 @@ class AccessibilityFields:
             return self._place(element)
         finally:
             _ax().CFRelease(element)
+
+    def _app(self, process: int) -> int:
+        app = _ax().AXUIElementCreateApplication(process)
+        _ax().AXUIElementSetMessagingTimeout(app, _PATIENCE_S)
+        return int(app)
 
     def _get(self, element: int, attribute: str) -> int | None:
         value = c_void_p()

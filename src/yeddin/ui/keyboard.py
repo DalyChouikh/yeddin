@@ -34,6 +34,7 @@ log = logging.getLogger(__name__)
 #: When the system is asked after a click, in seconds. A program needs a moment to move the keyboard; one that has
 #: never been asked before, like a browser, needs a longer one.
 _ASK_AFTER_S = (0.12, 0.3, 0.6)
+_PREPARE_EVERY_S = 1.0
 _END_WITHIN_S = 2.0
 _MARGIN = 14  # between the keyboard and the edge of the screen
 _LETTER, _SHARE = 76, 0.70  # a letter's width: at most this, and the whole keyboard at most this much of the screen
@@ -85,7 +86,14 @@ class Watcher(QObject):
             log.info("Text fields can't be noticed, so the keyboard comes from the menu only: %s", exc)
             return
         try:
-            while (at := self._clicks.get()) is not None:
+            while True:
+                fields.prepare()
+                try:
+                    at = self._clicks.get(timeout=_PREPARE_EVERY_S)
+                except queue.Empty:
+                    continue
+                if at is None:
+                    break
                 self._look(fields, at)
         except Exception:
             log.exception("Text fields can't be noticed any more")

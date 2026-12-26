@@ -31,7 +31,7 @@ Kind of app: utility. Every question about violence, sex, drugs, gambling, bough
 
 Why it needs `runFullTrust`:
 
-> Yeddin is a desktop (Win32) app that moves the mouse pointer, clicks, scrolls and presses media and page keys in other apps, following the user's hand in front of the webcam. It uses SendInput and RegisterHotKey for this, which need a full-trust process. It doesn't run as administrator, installs no driver or service, and changes no system settings except the volume, on the user's gesture.
+> Yeddin is a desktop (Win32) app that moves the mouse pointer, clicks, scrolls, types with its own on-screen keyboard and presses media and page keys in other apps, following the user's hand in front of the webcam. It uses SendInput, RegisterHotKey and UI Automation (to see that a text field was clicked) for this, which need a full-trust process. It doesn't run as administrator, installs no driver or service, and changes no system settings except the volume, on the user's gesture.
 
 Notes for certification (that it makes no connections is true of this package only: the one from GitHub looks for new versions):
 
@@ -40,7 +40,8 @@ Notes for certification (that it makes no connections is true of this package on
 > 2. Sit about 60 cm from the webcam with light on your hand. Hold up an open hand, fingers spread, for about a second. A green light appears along the edge of the screen: Yeddin is awake.
 > 3. Point with your index finger and move your whole hand: the pointer follows. Pinch thumb and index finger to click.
 > 4. Hold a closed fist still for about a second: the sound is muted, or comes back. Keep an open hand up for about three seconds, and Yeddin goes to sleep. Ctrl+Alt+G switches control off and on at any time.
-> 5. Closing the window hides Yeddin beside the clock. Right-click its icon there and choose Quit to end it. Settings, Close button, Quit makes the window's close button end it.
+> 5. In mouse mode, pinch while pointing at a text field: a keyboard appears, and pinching its keys types. It can also be shown from the menu of Yeddin's icon beside the clock.
+> 6. Closing the window hides Yeddin beside the clock. Right-click its icon there and choose Quit to end it. Settings, Close button, Quit makes the window's close button end it.
 > The app makes no network connections and starts no other programs. Settings, Send feedback, opens a page on GitHub in the default browser. The certification kit's optional test "Blocked executables" names Python's and Qt's standard libraries, which could start one, and chance letters in the model files.
 
 ## Store listing, English (United States)
@@ -60,6 +61,7 @@ Notes for certification (that it makes no connections is true of this package on
 > Pinch with the index finger: click. Twice for a double click, hold on to drag.
 > Tap the middle finger with your thumb: right click.
 > V sign, up or down: scroll.
+> Click into a text field: a keyboard appears, in English, French or Arabic. Pinch its keys to type.
 > Thumb up or down: volume.
 > Open hand, held: change to swipe mode. There, flick up or down for the next video, flick left or right to change the track, and pinch quickly to pause. For a presentation, a setting makes every flick turn a slide.
 > Fist, held: mute.
@@ -80,6 +82,7 @@ Notes for certification (that it makes no connections is true of this package on
 **Product features**
 
 - Move the cursor, click, right-click, drag and scroll with one hand
+- Type on a keyboard that appears for text fields, in English, French and Arabic
 - Turn slides, change the track, and go to the next video with a flick
 - Play, pause, volume and mute
 - A one-minute practice for the gestures
