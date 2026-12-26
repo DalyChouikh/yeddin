@@ -1201,3 +1201,20 @@ The dip counted as a flick down. The flick up after it either counted as well, a
 - Whether the drawn flicks help a new person. Trained on one of the two people and tested on the other, they changed little: 385 of 419 found without them, 382 with them, and the opposite 6 times and then 2. By a formula the training doesn't use, flicks of the test strangers' hands are found 73% of the time instead of 20%, but both formulas have the same author.
 - The swings are computed too, and so is the left hand: every own recording is of a right hand. `python tools/capture.py --script everyday --hand left` records what is missing, without cues.
 - The 18 test recordings have helped to choose three trainings by now, so their numbers flatter it a little.
+
+## 2026-12-26 · "Next" still reads as "previous": the finger rests at the top
+
+The version above was ready to be published. Then came a screen recording of it in use: 37 seconds of flicks up, 16 with the right hand and 13 with the left. Yeddin saw none of the 29, and 23 times a flick down.
+
+**What the hand really does.** A finger that points rests at the top: there is no way up from there. So for a flick up it first goes all the way down, a bit more than a palm's length, stays there for up to half a second, and flies back up to where it was. Yeddin counted the way down as "previous", and took the flick itself for the hand coming back.
+
+**Why the numbers didn't show it.** In the cued recordings the hand waited low and went up from there: it dipped by a tenth of a palm's length first, not by a whole one. The swings added in the entry above were quick, and most of them shorter than the flick: a swing, not a trip down and back. Of flicks with such a run-up, made from recorded swipes, the new model of that entry recognised 6%.
+
+**What tells the two apart.** Not the way down: at its fastest it is 5 palm lengths a second in the recorded swipes down, 5 in the run-ups of the right hand and 7 in those of the left. The way back up is. After a real swipe down the hand came back at 2.3 to 5.3 palm lengths a second (10th to 90th percentile), and in the flicks up it went at 6.2 to 9.9. Together with the pace of the way down, that sorts 99% of all pairs correctly.
+
+**What changed.**
+- **A way down waits for what follows** (`src/yeddin/application/swipes.py`). A hand that flies back up made a swipe up. One that comes back slowly, stays down for 0.6 s or leaves made a swipe down.
+- **A pinch that begins after the swipe did doesn't hold it back.** The finger that bends for the run-up meets the thumb, and Yeddin took that for a pinch holding the page. That cost three of the 16 flicks of the right hand.
+- **One flick counts once,** also when the hand twitches on its way up.
+- **A slow camera is allowed for.** With 15 pictures a second, as in dim light, the pace comes out 12% too low.
+
