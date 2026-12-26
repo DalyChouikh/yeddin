@@ -26,7 +26,7 @@ from dataclasses import dataclass
 
 from yeddin.core.settings import ControlSettings
 from yeddin.domain.geometry import HandFeatures
-from yeddin.domain.gestures import Pose, PoseReading
+from yeddin.domain.gestures import NO_PINCH, Pose, PoseReading
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,7 +42,7 @@ class _Limits:
         return self.doubted + (self.certain - self.doubted) * chance**self.slow
 
 
-_TOUCHES, _HOLDS = _Limits(0.05, 0.40, 2), _Limits(0.14, 0.40, 1)
+_TOUCHES, _HOLDS = _Limits(0.05, NO_PINCH, 2), _Limits(0.14, 0.34, 1)
 #: Under this distance the fingertips overlap in the image: whatever the model says, they haven't let go.
 _CONTACT = 0.20
 _RELEASE_FRAMES = 2

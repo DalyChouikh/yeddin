@@ -6,7 +6,9 @@ What changed in each version, for the people who use Yeddin. The section of a ve
 
 - **Far fewer clicks you didn't make.** Pointing with the thumb near your other fingers, or moving your hand fast, hardly ever clicks now. On 20 people Yeddin had never seen, who only point, false clicks fell from about 20 a minute to one in four minutes. Pinch once your hand has slowed down.
 - **The right click is a tap:** touch your middle finger with your thumb and let go.
-- **"Next" works, and "previous" no longer comes by itself.** To flick up, a finger first goes down, and Yeddin took that for a flick down. Now it waits to see what follows: quickly back up is "next"; slowly back up, or staying down, is "previous". That makes "previous" about 0.4 seconds later than before.
+- **"Next" and "previous" both work, without a wait.** To flick up, a finger first swings down, and Yeddin took the swing for the flick. Now it learns within a few flicks which of the two you mean, and counts it while your finger is still moving. When you change from one to the other, the first flick can still be missed.
+- **A pinch counts only when the fingertips meet.** A finger that points down over the thumb no longer holds the page or shows as a pinch.
+- **A finger that has just flicked down** is no longer taken for a fist, which mutes.
 - **Flicks to the side** no longer count the wrong way when the hand swings back first.
 - **Moving a pointing hand about is rarely taken for a flick.** On the same 20 people, false flicks fell from about five a minute to one every six minutes. Yeddin now also learned from the hands of 30 other people.
 - **Bringing your hand back too far after a flick** is less often taken for a flick the other way.

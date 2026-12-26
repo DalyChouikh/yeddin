@@ -19,11 +19,9 @@ This rule also looks at the stroke itself, in palm lengths, so the distance to t
 - **A stroke counts once.** The next swipe needs a new stroke, not a fixed wait.
 - **A short stroke waits** ``_SETTLE_MS``: the hand dips a little before it goes up. If a longer stroke the other way
   follows at once, that one was the swipe.
-- **A stroke down waits until the hand has shown what it was for.** A finger rests pointing up, so for a flick up it
-  first goes all the way down: the same stroke as a swipe down. Only what follows tells them apart, and it does: 95% of
-  the recorded hands came back up from a swipe down slowly, and 94% of the flicks up of a person who wasn't asked for
-  anything special were fast (docs/DIFFICULTIES.md, 2026-12-26). So it was the run-up of a swipe up when the hand flies
-  back up, and a swipe down when the hand comes back slowly or stays down.
+
+A swipe up or down is decided by ``up_down.UpAndDown`` instead: the hand has to go both ways for each, so there the
+question is which of the two was meant. Home and waiting say little about that; the pace does.
 """
 
 from __future__ import annotations
@@ -42,6 +40,7 @@ from yeddin.application.gesture_recognition import (
     PoseGate,
     Recognition,
 )
+from yeddin.application.up_down import DOWN, UP, UpAndDown, Way
 from yeddin.domain.geometry import palm_length
 from yeddin.domain.hand import FloatArray, Hand, Landmark
 from yeddin.domain.ports import GestureClassifier
@@ -68,7 +67,6 @@ _LEAST = 0.18  # palm lengths: less is no stroke, whatever the model says (often
 _SHORT = 0.32  # palm lengths: a stroke shorter than this waits for what follows
 _SETTLE_MS = 250
 _MIN_GAP_MS = 250  # between two swipes
-_AGAIN_MS = 450  # the same swipe again, from away from home: sooner, it is the rest of the one that counted
 _STROKE_MS = 700  # a stroke is looked for this far back
 _BACKLASH = 0.06  # palm lengths against the stroke's direction that don't end it (tracker noise)
 _PAUSE_MS, _PAUSE = 130, 0.05  # a hand that moved less than _PAUSE palm lengths in this time ended its stroke
@@ -80,17 +78,6 @@ _GONE_MS = 1000  # a hand lost for less, as in a fast swipe in dim light, comes 
 _NEAR = 0.35  # palm lengths from home: a stroke that starts nearer than this starts from home
 _FOLLOWED = [*KNUCKLES, Landmark.INDEX_TIP]  # a swipe's movement is measured on these
 _PAST = 0.5  # coming back, the hand may overshoot home by this share of the way; beyond, it is a swipe
-_HERE_MS = 300  # a hand that was in view this long before its stroke isn't just coming into the image
-
-_RUN_UP, _FLICK = "swipe_down", "swipe_up"
-_FLEW, _FLEW_TOO = 5.6, 4.5  # ``quickness`` from which the way up is a flick: alone, and when the model sees one too
-#: The way up isn't a flick once the hand is this far back (share of the way down) and its pace has fallen under this
-#: share of its fastest.
-_BACK, _SLOWING = 0.6, 0.9
-#: The hand is down when it is within this share of the deepest point. It stays there up to _STAYS_MS before a flick,
-#: twice as long once it has begun to rise, by _RISING.
-_DOWN_THERE, _RISING, _STAYS_MS = 0.15, 0.4, 600
-_LOST_MS = 350  # a hand lost for longer than this while it is down isn't coming up in a flick
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,6 +101,7 @@ class StrokeSwipeDetector:
         self._stream = MotionStream(model, mirrored=mirrored)
         self._gate = gate
         self._palms: deque[float] = deque(maxlen=30)
+        self._up_down = UpAndDown(_is_swipe)
         self._clear()
 
     def _clear(self) -> None:
@@ -122,7 +110,7 @@ class StrokeSwipeDetector:
         self._last_ms = -math.inf
         self._last_label = ""
         self._waiting: tuple[Recognition, _Stroke] | None = None
-        self._run_up: tuple[Recognition, _Stroke] | None = None
+        self._up_down.reset()
 
     def reset(self) -> None:
         self._stream.reset()
@@ -144,22 +132,31 @@ class StrokeSwipeDetector:
             self._home = None  # it comes back from anywhere
         times, places = self._path()
         self._follow_home(t_ms, times, places)
-        named = None if probs is None or hand is None or not _in_view(hand) else self._named(probs, t_ms, times, places)
-        if self._run_up is not None:
-            if named is not None and named[0].label not in (_RUN_UP, _FLICK) and named[1].travel >= _SHORT:
-                return self._count(named[0], t_ms)  # neither: the hand dipped, and then went to the side
-            seen = probs is not None and float(probs[self._stream.classes.index(_FLICK)]) >= LIKELY
-            return self._after_run_up(t_ms, times, places, self._run_up, seen=seen)
+        sure = None if hand is None or not _in_view(hand) else probs
+        swipe = self._up_or_down(t_ms, hand, sure)
+        if swipe is not None:
+            return swipe
+        named = None if sure is None else self._named(sure, t_ms, times, places)
         if self._waiting is not None:
             return self._settle(t_ms, named, *self._waiting)
         return None if named is None else self._begin(t_ms, *named)
+
+    def _up_or_down(self, t_ms: int, hand: Hand | None, probs: FloatArray | None) -> Recognition | None:
+        place = None
+        if hand is not None:
+            points = hand.landmarks[:, :2] * np.array((hand.aspect, 1.0), np.float32)
+            x, y = (points[KNUCKLES].mean(axis=0) + points[Landmark.INDEX_TIP]) / 2
+            place = float(x), float(y)
+        up, down = (0.0 if probs is None else float(probs[self._stream.classes.index(c)]) for c in (UP, DOWN))
+        swipe = self._up_down.update(t_ms, place, self._palm, up, down)
+        if swipe is None or (self._gate is not None and not self._gate.held(t_ms)):
+            return None
+        return self._count(Recognition(swipe.label, swipe.confidence, swipe.seen_ms), t_ms)
 
     def _begin(self, t_ms: int, swipe: Recognition, stroke: _Stroke) -> Recognition | None:
         """A swipe is being made: it counts now, or once what follows it is known."""
         if self._gate is not None and not self._gate.held(t_ms):
             self._used_ms = t_ms  # a swipe-like movement made without holding a swipe pose first
-        elif swipe.label == _RUN_UP:
-            self._run_up = swipe, stroke
         elif stroke.travel < _SHORT:
             self._waiting = swipe, stroke
         else:
@@ -170,12 +167,12 @@ class StrokeSwipeDetector:
     def _named(
         self, probs: FloatArray, t_ms: int, times: np.ndarray, places: FloatArray
     ) -> tuple[Recognition, _Stroke] | None:
-        """The swipe being made now and its stroke, if the model and the movement together are convincing."""
+        """The swipe to the side being made now and its stroke, if the model and the movement are convincing."""
         if t_ms - self._last_ms < _MIN_GAP_MS:
             return None
         named = [(p, c) for c, p in zip(self._stream.classes, probs.tolist(), strict=True) if c != NONE]
         p, label = max(named)
-        stroke = _stroke(label, times, places) if p >= LIKELY else None
+        stroke = _stroke(label, times, places) if p >= LIKELY and label not in (UP, DOWN) else None
         if stroke is None:
             return None
         if stroke.start_ms < self._used_ms:
@@ -189,7 +186,7 @@ class StrokeSwipeDetector:
         if stroke.travel < _LEAST or (p < CERTAIN and not _looks_like_a_swipe(stroke, p)):
             return False
         away = self._from_home(label, stroke.origin)
-        if away is None and p < CERTAIN and not self._in_view_since(stroke.start_ms - _HERE_MS):
+        if away is None and p < CERTAIN:
             return False  # the hand has just come into the image and hasn't rested yet
         if away is None or away > -_NEAR:
             return True
@@ -197,22 +194,12 @@ class StrokeSwipeDetector:
         # own way isn't the way back, even if the last way back went too far.
         lately = t_ms - self._last_ms < _FAR_END_MS
         if lately and label == self._last_label:
-            return t_ms - self._last_ms > _AGAIN_MS
-        if label == _FLICK and self._flew_up(stroke):
-            return True  # after a run-up that the model didn't see as a stroke
+            return True
         return stroke.now - stroke.origin > (1 + _PAST) * -away and (not lately or p >= SURE)
 
-    def _flew_up(self, stroke: _Stroke) -> bool:
-        times, places = self._path()
-        axis, sign = DIRECTION[_FLICK]
-        along = sign * places[:, axis]
-        start, before = (int(np.searchsorted(times, stroke.start_ms - ms)) for ms in (0, 1000))
-        down = pace(times[before : start + 1], -along[before : start + 1])
-        flew = quickness(pace(times[start:], along[start:]), down) * _missed(times)
-        return stroke.travel >= _SHORT and flew > _FLEW
-
     def _count(self, swipe: Recognition, t_ms: int) -> Recognition:
-        self._waiting = self._run_up = None
+        self._waiting = None
+        self._up_down.spend(t_ms)
         self._used_ms = self._last_ms = t_ms
         self._last_label = swipe.label
         if self._gate is not None:
@@ -233,30 +220,6 @@ class StrokeSwipeDetector:
             return self._count(swipe, t_ms)
         return None
 
-    def _after_run_up(
-        self, t_ms: int, times: np.ndarray, places: FloatArray, run_up: tuple[Recognition, _Stroke], *, seen: bool
-    ) -> Recognition | None:
-        """The hand went down: was that the swipe, or the run-up of a swipe up? See the top of this file. ``seen``: the
-        model sees a swipe up now."""
-        down, stroke = run_up
-        if t_ms - int(times[-1]) > _LOST_MS:
-            return self._count(down, t_ms)
-        axis, sign = DIRECTION[_RUN_UP]
-        along = sign * places[:, axis]
-        first = int(np.searchsorted(times, stroke.start_ms))
-        low = first + int(along[first:].argmax())
-        depth, back = float(along[low] - along[: low + 1].min()), float(along[low] - along[-1])
-        up = pace(times[low:], -along[low:])
-        flew = quickness(up, pace(times[: low + 1], along[: low + 1])) * _missed(times)
-        if back >= _SHORT and flew > (_FLEW_TOO if seen else _FLEW):
-            return self._count(Recognition(_FLICK, down.confidence, down.seen_ms), t_ms)
-        rose = float(np.interp(times[-1] - _TENTH_MS, times[low:], along[low:]) - along[-1])  # in the last tenth
-        comes_back = back > _BACK * depth and rose * 1000 / _TENTH_MS < _SLOWING * up
-        arrived = int(times[first + int((along[first:] >= along[low] - _DOWN_THERE * depth).argmax())])
-        if comes_back or t_ms - arrived > (_STAYS_MS if back < _RISING * depth else 2 * _STAYS_MS):
-            return self._count(down, t_ms)
-        return None
-
     # ---------------------------------------------------------------------------------------------- the hand
     def _path(self) -> tuple[np.ndarray, FloatArray]:
         """When the hand was seen and where it was: (n, 2) in palm lengths, x to the user's right, y down. The mean of
@@ -270,10 +233,6 @@ class StrokeSwipeDetector:
     def _seen_lately(self, t_ms: int) -> bool:
         times = self._stream.times[~np.isnan(self._stream.points[:, 0, 0])]
         return bool(len(times)) and t_ms - int(times[-1]) < _GONE_MS
-
-    def _in_view_since(self, t_ms: float) -> bool:
-        times = self._stream.times[~np.isnan(self._stream.points[:, 0, 0])]
-        return bool(times[0] <= t_ms and np.diff(times[times >= t_ms - 100]).max(initial=0) <= _UNSEEN_MS)
 
     def _follow_home(self, t_ms: int, times: np.ndarray, places: FloatArray) -> None:
         if not len(times):
@@ -302,38 +261,22 @@ class StrokeSwipeDetector:
 
 
 def _looks_like_a_swipe(stroke: _Stroke, p: float) -> bool:
+    return _is_enough(p, stroke.travel, stroke.speed, stroke.across / stroke.travel)
+
+
+def _is_swipe(way: Way, p: float) -> bool:
+    return _is_enough(p, way.travel, way.pace, way.straying)
+
+
+def _is_enough(p: float, travel: float, speed: float, across: float) -> bool:
+    """Whether a movement is enough like a swipe for a model that is ``p`` sure."""
     likely, certain = _NEEDED
     k = (p - LIKELY) / (CERTAIN - LIKELY)
-    return (
-        stroke.travel >= likely.travel + (certain.travel - likely.travel) * k
-        and stroke.speed >= likely.speed + (certain.speed - likely.speed) * k
-        and stroke.across <= (likely.across + (certain.across - likely.across) * k) * stroke.travel
+    return p >= CERTAIN or (
+        travel >= likely.travel + (certain.travel - likely.travel) * k
+        and speed >= likely.speed + (certain.speed - likely.speed) * k
+        and across <= likely.across + (certain.across - likely.across) * k
     )
-
-
-_TENTH_MS = 100
-
-
-def pace(t_ms: np.ndarray, along: FloatArray) -> float:
-    """The fastest that ``along`` rises over a tenth of a second, per second. Between two pictures the hand is taken to
-    move evenly."""
-    if len(t_ms) < 2:
-        return 0.0
-    fine = np.arange(t_ms[0], max(t_ms[-1], t_ms[0] + _TENTH_MS + 10), 10.0)
-    places = np.interp(fine, t_ms, along)
-    steps = _TENTH_MS // 10
-    return max(float((places[steps:] - places[:-steps]).max()), 0.0) * 1000 / _TENTH_MS
-
-
-def quickness(up: float, down: float) -> float:
-    """How much the way up looks like a flick, from the pace of the hand on the way up and on the way down before."""
-    return up * math.sqrt(up / max(down, 0.5))
-
-
-def _missed(t_ms: np.ndarray) -> float:
-    """What to multiply a pace with: a camera that sees the hand every 66 ms instead of every 33 misses its fastest
-    moment. On recorded swipes with every other picture left out, the pace is 12% lower."""
-    return 1 + 0.12 * max(float(np.median(np.diff(t_ms))) - 40, 0.0) / 26
 
 
 def _in_view(hand: Hand) -> bool:

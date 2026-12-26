@@ -50,6 +50,11 @@ class PoseReading:
 #: photo), so 0.6 was too strict.
 OPEN_PALM_MIN_PINCH = 0.45
 
+#: Thumb-index distance (palm lengths, in the image) from which it is no index pinch, however sure the pose model is: it
+#: also names a finger that points down over a hanging thumb one. Those measured 0.24-0.40, real ones 0.08-0.20 (5th to
+#: 95th percentile; docs/DIFFICULTIES.md, 2026-12-26).
+NO_PINCH = 0.28
+
 #: A fist: all four fingertips closer to the wrist than this (palm lengths, image). Measured on real recordings: a
 #: held fist gave 0.83-0.90 for the index; pinches, drags and normal use never had all four below 1.2 for more than
 #: 0.2 s, while the index alone went down to 0.87 during a held pinch, so one finger is not enough.

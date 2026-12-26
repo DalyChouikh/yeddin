@@ -167,6 +167,18 @@ def test_a_fist_that_moves_does_not_mute():
     assert rig.keys.taps == [SystemKey.MUTE]
 
 
+def test_a_finger_flicked_down_that_looks_like_a_fist_does_not_mute():
+    rig = Rig()
+    rig.to_swipe()
+    for _ in range(3):
+        rig.swipes.queue.append(Recognition("swipe_down", 0.99))
+        rig.hold(Pose.POINT, 0.2)
+        rig.hold(Pose.FIST, 0.9)
+    assert SystemKey.MUTE not in rig.keys.taps
+    rig.hold(Pose.FIST, 1.0)
+    assert rig.keys.taps.count(SystemKey.MUTE) == 1, "a fist that is held on still does"
+
+
 def test_asleep_a_fist_does_nothing():
     rig = Rig()
     assert rig.hold(Pose.FIST, 2.0).state is ControlState.SLEEPING

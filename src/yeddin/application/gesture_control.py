@@ -73,6 +73,8 @@ _BRUSH_S, _BRUSH_UP_DOWN_S = 0.3, 0.1
 _FLICK_TRAVEL, _FLICK_SIDEWAYS = 0.6, 1.5
 #: Not the other way when the pinch began this soon after a swipe: the hand comes back, and the thumb met the finger.
 _FLICK_BACK_S = 2.0
+#: A fist starts to count this long after a swipe: a finger that has flicked down looks like one.
+_FIST_AFTER_SWIPE_S = 1.0
 _TOUCH_SLOP = 0.12  # palm lengths a pinch moves before the page follows, so a sideways flick doesn't scroll
 #: A quick pinch: at most this long, hardly moving (palm lengths), and named an index pinch by the model in at least two
 #: frames and half of them. A pointing hand rests its thumb near the index finger, so the fingertips must have met
@@ -390,7 +392,8 @@ class GestureController:
         if pose is Pose.OPEN_PALM:
             return _PALM_GOAL.get(self._state), after(hold.since, s.switch_hold_s if self._awake else s.wake_hold_s)
         if pose is Pose.FIST and self._awake:
-            return SystemKey.MUTE, max(after(max(hold.since, self._fist_still_since), s.mute_hold_s), 0.0)
+            since = max(hold.since, self._fist_still_since, self._swiped_at + _FIST_AFTER_SWIPE_S)
+            return SystemKey.MUTE, max(after(since, s.mute_hold_s), 0.0)
         return None, 0.0
 
     def _reach(self, now: float, goal: ControlState | SystemKey) -> None:

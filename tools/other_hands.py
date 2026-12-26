@@ -27,17 +27,7 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 import strangers
-from build_dataset import (
-    BACK_UP,
-    BEFORE,
-    MOTION_CLASSES,
-    RUN_UP,
-    WINDING,
-    WOUND,
-    Samples,
-    ending,
-    motion_samples,
-)
+from build_dataset import BEFORE, MOTION_CLASSES, WINDING, WOUND, Samples, ending, motion_samples
 from drawn_flicks import drawn
 from evaluate_models import load_tests
 
@@ -52,7 +42,7 @@ from yeddin.infrastructure.recordings import LabelKind, Recording
 
 Array = npt.NDArray[Any]
 COPIES = 3  # of each swipe, by three hands
-DRAWN = 17000  # examples drawn from a formula, six in ten of them flicks (tools/drawn_flicks.py)
+DRAWN = 14000  # examples drawn from a formula, 60% of them flicks (tools/drawn_flicks.py)
 MOVING, RESTING = 9000, 3000  # examples of "none" that move about as far as a swipe, and that hardly do
 CHANGED = 0.5  # share of the examples that move further or less far, faster or slower, than recorded
 SMALLER, LARGER, SLOWER, FASTER = 0.7, 1.5, 0.7, 1.4
@@ -136,16 +126,15 @@ def _still(folder: Path, name: str) -> list[Array]:
 
 
 # ---------------------------------------------------------------------------------------------------- training
-def _examples(x: Array, y: Array, run_ups: Array, hands: Array, job: tuple[int, Array]) -> Array:
+def _examples(x: Array, y: Array, hands: Array, job: tuple[int, Array]) -> Array:
     seed, some = job
     rng, made = np.random.default_rng(1000 + seed), []
     for i in some:
         movement = x[i].reshape(SHAPE).astype(np.float64)
         if rng.random() < CHANGED:
-            # only made smaller and slower when it isn't a swipe: larger or faster, it could be one. And a flick up
-            # after a run-up isn't made slower: it would be the hand coming back up
+            # only made smaller and slower when it isn't a swipe: larger or faster, it could be one
             size = np.exp(rng.uniform(np.log(SMALLER), np.log(LARGER if y[i] else 1)))
-            speed = np.exp(rng.uniform(0 if run_ups[i] else np.log(SLOWER), np.log(FASTER if y[i] else 1)))
+            speed = np.exp(rng.uniform(np.log(SLOWER), np.log(FASTER if y[i] else 1)))
             movement = at_speed(at_size(movement, size), speed)
         made.append(lend(movement, hands[rng.integers(len(hands))]).reshape(MOTION_STEPS, POSE_SIZE))
     return np.stack(made).astype(np.float16)
@@ -207,9 +196,9 @@ def main() -> int:
                 if json.loads(str(z["meta"]))["motion_classes"][0] != NONE:
                     raise ValueError(f"the first class of {args.train} isn't {NONE!r}")
             hands = np.stack([h for some in found for h in some])
-            which = chosen(x, y, ending(groups, BEFORE, WOUND, WINDING, RUN_UP, BACK_UP), np.random.default_rng(1))
+            which = chosen(x, y, ending(groups, BEFORE, WOUND, WINDING), np.random.default_rng(1))
             jobs = list(enumerate(np.array_split(which, 16)))
-            made = list(pool.map(partial(_examples, x, y, ending(groups, RUN_UP), hands), jobs))
+            made = list(pool.map(partial(_examples, x, y, hands), jobs))
             flicks = list(pool.map(partial(drawn, hands, DRAWN // 16), range(16)))
             np.savez_compressed(
                 args.out,

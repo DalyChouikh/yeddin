@@ -6,8 +6,17 @@ import numpy as np
 import pytest
 
 from handmaker import FIST, OPEN, make_hand
-from yeddin.application.gesture_recognition import NONE, PoseGate, PoseRecognizer, Recognition, SwipeDetector
+from yeddin.application.gesture_recognition import (
+    NONE,
+    ModelPoseClassifier,
+    PoseGate,
+    PoseRecognizer,
+    Recognition,
+    SwipeDetector,
+)
 from yeddin.domain.features import MOTION_STEPS, POSE_SIZE
+from yeddin.domain.geometry import hand_features
+from yeddin.domain.gestures import Pose
 from yeddin.domain.hand import Handedness, Landmark
 
 FRAME_MS = 33
@@ -189,6 +198,21 @@ def test_pose_recognizer() -> None:
     assert recognizer.recognize(left).label == "fist"
     with pytest.raises(ValueError, match="shape"):
         PoseRecognizer(_SwipeModel(), mirrored=True)
+
+
+def test_an_index_pinch_with_the_fingertips_apart_is_a_pointing_finger() -> None:
+    class Pinch(_PoseModel):
+        classes = ("pinch_index", "fist", "point")
+
+        def predict(self, x: np.ndarray) -> np.ndarray:
+            return np.tile(np.array([0.7, 0.2, 0.1], np.float32), (len(x), 1))
+
+    classifier = ModelPoseClassifier(PoseRecognizer(Pinch(), mirrored=True))
+    touching, apart = make_hand(pinch="index"), make_hand(extended=frozenset({"index"}))
+    assert classifier.read(touching, hand_features(touching)).pose is Pose.PINCH_INDEX
+    reading = classifier.read(apart, hand_features(apart))
+    assert reading.pose is Pose.POINT, "not the next likely pose: a fist would let go of what is held"
+    assert reading.chance(Pose.PINCH_INDEX) == pytest.approx(0.7), "what the model said stays known"
 
 
 def _feed_shapes(detector: SwipeDetector, frames: list[tuple[float, frozenset[str]]]) -> list[tuple[int, Recognition]]:

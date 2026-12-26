@@ -58,7 +58,12 @@ def test_a_pinch_counts_in_its_third_frame(index):
 
 def test_a_pinch_seen_from_the_side_counts_when_the_model_is_sure(index):
     """The fingertips look apart when the hand turns; the distance alone missed 4 of 9 recorded pinches."""
-    assert index.feed(fingers(index=0.33), model(Pose.PINCH_INDEX), 3)[-1]
+    assert index.feed(fingers(index=0.25), model(Pose.PINCH_INDEX), 3)[-1]
+
+
+def test_a_finger_that_points_down_over_the_thumb_does_not_click(index):
+    """The model is sure of a pinch, but the fingertips never met: 0.33 palm lengths apart in the middle."""
+    assert not any(index.feed(fingers(index=0.33), model(Pose.PINCH_INDEX), 30))
 
 
 def test_the_model_alone_does_not_click(index):

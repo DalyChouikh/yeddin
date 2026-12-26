@@ -1204,6 +1204,8 @@ The dip counted as a flick down. The flick up after it either counted as well, a
 
 ## 2026-12-26 · "Next" still reads as "previous": the finger rests at the top
 
+*The wait described here was replaced the same day; see the next entry.*
+
 The version above was ready to be published. Then came a screen recording of it in use: 37 seconds of flicks up, 16 with the right hand and 13 with the left. Yeddin saw none of the 29, and 23 times a flick down.
 
 **What the hand really does.** A finger that points rests at the top: there is no way up from there. So for a flick up it first goes all the way down, a bit more than a palm's length, stays there for up to half a second, and flies back up to where it was. Yeddin counted the way down as "previous", and took the flick itself for the hand coming back.
@@ -1218,3 +1220,38 @@ The version above was ready to be published. Then came a screen recording of it 
 - **One flick counts once,** also when the hand twitches on its way up.
 - **A slow camera is allowed for.** With 15 pictures a second, as in dim light, the pace comes out 12% too low.
 
+## 2026-12-26 · Which of the two is the flick
+
+The wait of the entry above was tried in use, on a second screen recording: 81 seconds, 42 flicks down, 8 up and two to the side. "Previous" came late or not at all, and 15 times Yeddin saw "next" instead. Fingers that didn't touch were shown as a pinch for 15 seconds, and held the page for 11.
+
+**What was wrong with the rule.** It took for granted that the finger rests at the top. In this recording, the same person flicking down rests at the bottom: the finger goes up gently first, then flicks down. That is the same habit as with "next", mirrored: a run-up, then the flick, then a rest at its end. In the cued recordings it is the other way round: the flick first, then the hand comes back. So where the hand rests says nothing about what is meant, and nor does which way comes first.
+
+**What does tell.**
+- **The pace.** The flick is the faster of the two ways, about 1.5 times in the middle, in both habits. One pair can mislead (the spread is as large as the difference); a few in a row hardly do.
+- **The pauses.** Between the two ways of a pair the hand waits 0.1 to 0.3 s, between two pairs 0.3 to 0.75 s.
+
+**What changed** (`src/yeddin/application/up_down.py`). Yeddin follows every way the hand goes up and down, and keeps how likely each of four habits is: flicking up or down, with a run-up first or coming back after. Because the estimate is there before the next flick begins, a swipe counts while the hand is still flying. Only when the habit isn't clear, as with the first swipe after a while, does it wait for what follows. A flick that is like the last ones also counts when the model doesn't see it, but only within 15 seconds of one that it did see.
+
+| | 1.4.0 as first built | With the wait | Now |
+|---|---|---|---|
+| First recording: "next" found, of 29 | 0 | 26 | 28 |
+| Second recording: "previous" found in time, of 42 | 2 | 0 | 29 |
+| Second recording: "next" found in time, of 8 | 3 | 3 | 5 |
+| Swipes nobody made, both recordings | 38 | 16 | 1 |
+| Swipes a minute on people who only point (20 people, 11 minutes) | 0.18 | 0.27 | 0.18 |
+
+"In time" is within 0.6 s of the finger's fastest moment. In the middle, "previous" now counts 13 ms after it.
+
+**Pinches that weren't.** The pose model takes a finger that points down over a hanging thumb for a pinch, and is sure of it. Measured in the image, those fingertips were 0.24 to 0.40 palm lengths apart, and real pinches 0.08 to 0.20. The limit was 0.40 and is 0.28 now, for the button, the page and the picture on the screen. The page was held for 0.5 s instead of 11, and a pinch shown for 1.8 s instead of 15. Real pinches are held as before: 99.5% of the time, and 84% with the hand turned (86% before).
+
+A finger that has just flicked down also looks like a fist, and twice muted the sound. A fist now starts to count one second after a swipe.
+
+**What was tried and dropped.**
+- **Teaching the model these flicks.** Trained on one recording and judged on the other, it found one or two flicks more, and saw twice as many swipes on people who only point (13 and 15 in 11 minutes, 7 before with the same two networks). Two recordings of one person are too few.
+- **Counting by the movement alone,** without the model: 0.5 to 1.5 swipes a minute on people who only point.
+- **Naming the next likely pose** when the fingertips are apart. With the model 98% sure of a pinch, that can be a fist at 1%, and a fist lets go: one recorded long pinch was no longer held at all. It is named a pointing finger instead.
+
+**What isn't known, or not solved.**
+- The rule was built on these two recordings, both of one person, and on the cued ones of two people, so its numbers there flatter it. The 20 strangers weren't used to build it, but their number was looked at along the way.
+- The first flick after changing direction is found about half the time, later ones 86%, in 60 mixes cut from the recordings. The mixes change direction far more often than people do, and there one swipe nobody made comes with every six that were asked for.
+- Flicks made with the finger alone, the hand still, are hardly seen by the model. They count only in a row with others.

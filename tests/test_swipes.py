@@ -6,7 +6,7 @@ import pytest
 
 from handmaker import POINT, make_hand
 from yeddin.application.gesture_recognition import NONE, Recognition
-from yeddin.application.swipes import StrokeSwipeDetector, pace
+from yeddin.application.swipes import StrokeSwipeDetector
 from yeddin.domain.features import MOTION_STEPS, POSE_SIZE
 
 FRAME_MS = 33
@@ -89,13 +89,13 @@ def test_a_swipe_counts_with_the_wrist_under_the_edge_of_the_picture(name):
     """As with the elbow on the desk, in front of a laptop's camera."""
     dx, dy = DIRECTIONS[name]
     hand = Hand()
-    hand.move(0, 4.8, 3.0)
+    hand.move(0, 4.6, 3.0)
     hand.rest(2.0)
     hand.found.clear()
     points = make_hand(extended=POINT, image_xy=tuple(hand.at.tolist())).landmarks
     assert points[0, 1] > 1.0 > points[5:, 1].max(), "the wrist is out of the picture, the fingers aren't"
-    hand.move(0.8 * dx, 0.5 * dy, 0.3)
-    hand.rest(0.8)
+    hand.move(0.8 * dx, 0.8 * dy, 0.3 if dx else 0.15)
+    hand.rest(0.6)
     assert hand.labels == [name]
 
 
@@ -119,13 +119,13 @@ def test_the_surer_the_model_the_smaller_the_swipe_can_be():
     ]  # fmt: skip
 
 
-def test_up_then_down_both_count_without_waiting():
+def test_up_then_down_both_count():
     hand = Hand(confidence=0.97)
-    hand.move(0, -1.0, 0.3)
+    hand.move(0, -1.0, 0.2)
     hand.rest(0.15)
     hand.move(0, 1.0, 0.45)  # back home: not a swipe
     hand.rest(0.3)
-    hand.move(0, 1.0, 0.3)
+    hand.move(0, 1.0, 0.2)
     hand.rest(0.15)
     hand.move(0, -1.0, 0.45)
     hand.rest(0.5)
@@ -134,9 +134,9 @@ def test_up_then_down_both_count_without_waiting():
 
 def test_the_way_back_of_a_stroke_that_did_not_count_does_not_count_either():
     hand = Hand(confidence=0.6)
-    hand.move(0, -1.2, 1.4)  # raised slowly
+    hand.move(-1.2, 0, 1.4)  # slowly to the left
     hand.rest(0.3)
-    hand.move(0, 1.2, 0.35)  # dropped quickly
+    hand.move(1.2, 0, 0.35)  # back quickly
     hand.rest(1.0)
     assert hand.labels == []
 
@@ -177,19 +177,19 @@ def test_home_is_remembered_when_the_hand_is_lost_in_a_fast_swipe(lost):
 
 def test_a_swipe_that_goes_well_past_home_counts():
     hand = Hand(confidence=0.97)
-    hand.move(0, -0.8, 0.3)
+    hand.move(-0.8, 0, 0.3)
     hand.rest(0.3)
-    hand.move(0, 2.0, 0.4)
-    hand.rest(0.8)
-    assert hand.labels == ["up", "down"]
+    hand.move(2.0, 0, 0.4)
+    hand.rest(0.5)
+    assert hand.labels == ["left", "right"]
 
 
-@pytest.mark.parametrize(("confidence", "labels"), [(0.6, ["up"]), (0.8, ["up", "down"])])
+@pytest.mark.parametrize(("confidence", "labels"), [(0.6, ["left"]), (0.8, ["left", "right"])])
 def test_a_way_back_that_goes_too_far_needs_a_model_that_is_sure(confidence, labels):
     hand = Hand(confidence=confidence)
-    hand.move(0, -1.0, 0.25)
-    hand.move(0, 1.9, 0.35)
-    hand.rest(0.8)
+    hand.move(-1.0, 0, 0.25)
+    hand.move(1.9, 0, 0.35)
+    hand.rest(0.5)
     assert hand.labels == labels
 
 
@@ -236,98 +236,3 @@ def test_the_gate_must_have_been_held():
     hand.move(-1.0, 0, 0.3)
     hand.rest(0.5)
     assert hand.labels == ["left"]
-
-
-def flick_up_with_a_run_up(hand, *, stays=0.1):
-    """The finger rests pointing up: down it goes, not very fast, and up in a flick, to where it was."""
-    hand.move(0, 1.2, 0.45)
-    hand.rest(stays)
-    hand.move(0, -1.2, 0.2)
-
-
-@pytest.mark.parametrize("stays", [0.0, 0.2, 0.4])
-def test_the_run_up_of_a_flick_up_is_not_a_swipe_down(stays):
-    hand = Hand(confidence=0.7)
-    for _ in range(4):
-        flick_up_with_a_run_up(hand, stays=stays)
-        hand.rest(0.3)  # too short a rest to be sure where the hand is at home
-    assert hand.labels == ["up"] * 4
-
-
-def test_a_flick_up_with_a_twitch_on_its_way_counts_once():
-    hand = Hand(confidence=0.7)
-    hand.rest(0.5)
-    hand.move(0, 1.2, 0.45)
-    hand.move(0, -0.7, 0.12)
-    hand.move(0, 0.3, 0.07)
-    hand.move(0, -0.8, 0.15)
-    hand.rest(0.5)
-    assert hand.labels == ["up"]
-
-
-def test_a_run_up_that_the_model_did_not_see_is_not_needed():
-    class OnlyUp(ToldModel):
-        def predict(self, x):
-            probs = super().predict(x)
-            probs[0, 0] += probs[0, 4]
-            probs[0, 4] = 0
-            return probs
-
-    hand = Hand(detector=StrokeSwipeDetector(OnlyUp(0.7), mirrored=True))
-    flick_up_with_a_run_up(hand)
-    hand.rest(2.5)
-    hand.move(0, 1.2, 0.3)
-    hand.move(0, -1.2, 0.6)  # but this one comes back slowly
-    hand.rest(0.5)
-    assert hand.labels == ["up"]
-
-
-def test_a_swipe_down_counts_as_soon_as_the_hand_comes_back_slowly():
-    hand = Hand(confidence=0.7)
-    hand.move(0, 1.2, 0.3)
-    assert hand.labels == [], "it could still be a run-up"
-    hand.move(0, -1.2, 0.6)
-    assert hand.labels == ["down"]
-
-
-def test_a_swipe_down_counts_when_the_hand_stays_down():
-    hand = Hand(confidence=0.7)
-    hand.move(0, 1.2, 0.3)
-    hand.rest(0.7)
-    assert hand.labels == ["down"]
-    hand.rest(1.0)
-    assert hand.labels == ["down"]
-
-
-def test_a_swipe_down_counts_when_the_hand_is_gone_after_it():
-    hand = Hand(confidence=0.7)
-    hand.move(0, 1.2, 0.3)
-    t = hand.t
-    found = [r for k in range(1, 20) if (r := hand.detector.update(t + k * FRAME_MS, None)) is not None]
-    assert [r.label for r in found] == ["swipe_down"]
-
-
-def test_a_dip_before_a_flick_to_the_side_is_not_a_swipe_down():
-    hand = Hand(confidence=0.7)
-    hand.move(0, 0.8, 0.25)
-    hand.move(1.6, 0, 0.3)
-    hand.rest(1.0)
-    assert hand.labels == ["right"]
-
-
-def test_the_pace_is_the_fastest_tenth_of_a_second_one_way():
-    t = np.arange(0, 400, 33)
-    y = 1.2 / (1 + np.exp(-(t - 200) / 25))
-    fastest = 1.2 * 10 * (2 / (1 + np.exp(-50 / 25)) - 1)
-    assert pace(t, y) == pytest.approx(fastest, rel=0.05)
-    assert pace(t, -y) == 0, "only the way asked for"
-
-
-def test_a_slow_camera_tells_a_run_up_from_a_swipe_down_too(monkeypatch):
-    monkeypatch.setitem(globals(), "FRAME_MS", 66)
-    hand = Hand(confidence=0.7)
-    flick_up_with_a_run_up(hand)
-    hand.rest(1.0)
-    hand.move(0, 1.2, 0.3)
-    hand.move(0, -1.2, 0.6)
-    assert hand.labels == ["up", "down"]
