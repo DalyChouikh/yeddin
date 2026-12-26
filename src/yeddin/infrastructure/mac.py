@@ -487,3 +487,10 @@ def leave_the_keyboard(view: int) -> None:
     if window:
         style = send(window, "styleMask", returns=ctypes.c_ulong)
         send(window, "setStyleMask:", style | _NON_ACTIVATING, types=(ctypes.c_ulong,), returns=None)
+        # AppKit heeds the style only in a window that was made with it, and Qt makes its windows without. Only this
+        # message, which Apple doesn't document, still changes it (Wine does the same).
+        prevent = _objc().sel_registerName(b"_setPreventsActivation:")
+        if send(window, "respondsToSelector:", prevent, types=(c_void_p,), returns=c_bool):
+            send(window, "_setPreventsActivation:", True, types=(c_bool,), returns=None)
+        else:
+            log.info("The keyboard can't leave the app in front active")
