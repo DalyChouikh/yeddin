@@ -269,6 +269,7 @@ class GestureController:
         self._cursor = CursorControl(settings, pointer, mirrored=mirrored)
         self._pinch = PinchDetector(settings)  # swipe mode's; mouse mode has its own
         self._touch: _Touch | None = None
+        self._touch_began = -math.inf  # when the last pinch began
         self._touched_at = -math.inf  # when a pinch that did something let go
         self._tap: _Tap | None = None
         self._open_at = -math.inf  # when thumb and index were last apart
@@ -461,6 +462,7 @@ class GestureController:
         if self._touch is None:
             opened = now - self._open_at <= _TAP_OPEN_S
             self._touch = _Touch(where, _palm(hand), where, now, caught=self._scroll.coasting, opened=opened)
+            self._touch_began = now
             self._scroll.stop()
         touch = self._touch
         touch.now = where
@@ -508,9 +510,8 @@ class GestureController:
             and abs(sideways) > max(_FLICK_TRAVEL, _FLICK_SIDEWAYS * abs(up_down))
         )
         if flicked or touch.scrolling or touch.caught:
-            self._touched_at = (
-                now  # a pinch that did nothing, as when the thumb brushes the finger, holds no swipe back
-            )
+            # A pinch that did nothing, as when the thumb brushes the finger, holds no swipe back.
+            self._touched_at = now
         if flicked:
             self._sideways(now, label)
 
@@ -527,14 +528,19 @@ class GestureController:
             self._volume_at = (key, max(self._volume_at[1] + self._s.volume_repeat_s, now))
 
     def _swipe_counts(self, now: float, swipe: Recognition) -> bool:
-        """Not while a pinch holds the page, nor just after: that movement belongs to the pinch."""
+        """Not while a pinch holds the page, nor just after: that movement belongs to the pinch. Unless the swipe was
+        there first: the finger bends for a flick, and meets the thumb on its way."""
+        seen = now if swipe.seen_ms is None else swipe.seen_ms / 1000.0
         touch = self._touch
         if touch is None:
-            return now - self._touched_at > _AFTER_TOUCH_S
+            first = swipe.label not in _TRACKS and seen <= self._touch_began
+            if first:
+                self._scroll.stop()
+            return first or now - self._touched_at > _AFTER_TOUCH_S
         if swipe.label in _TRACKS:
-            brushed = not touch.scrolling and not touch.caught and now - touch.began <= _BRUSH_S
+            brushed = not touch.scrolling and not touch.caught and seen - touch.began <= _BRUSH_S
         else:
-            brushed = now - touch.began <= _BRUSH_UP_DOWN_S
+            brushed = seen - touch.began <= _BRUSH_UP_DOWN_S
         if brushed and not touch.spent:
             touch.spent, touch.scrolling = True, False
             self._scroll.stop()

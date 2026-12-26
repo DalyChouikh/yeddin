@@ -254,6 +254,17 @@ def test_the_run_up_of_a_flick_up_is_not_a_swipe_down(stays):
     assert hand.labels == ["up"] * 4
 
 
+def test_a_flick_up_with_a_twitch_on_its_way_counts_once():
+    hand = Hand(confidence=0.7)
+    hand.rest(0.5)
+    hand.move(0, 1.2, 0.45)
+    hand.move(0, -0.7, 0.12)
+    hand.move(0, 0.3, 0.07)
+    hand.move(0, -0.8, 0.15)
+    hand.rest(0.5)
+    assert hand.labels == ["up"]
+
+
 def test_a_run_up_that_the_model_did_not_see_is_not_needed():
     class OnlyUp(ToldModel):
         def predict(self, x):

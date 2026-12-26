@@ -68,6 +68,7 @@ _LEAST = 0.18  # palm lengths: less is no stroke, whatever the model says (often
 _SHORT = 0.32  # palm lengths: a stroke shorter than this waits for what follows
 _SETTLE_MS = 250
 _MIN_GAP_MS = 250  # between two swipes
+_AGAIN_MS = 450  # the same swipe again, from away from home: sooner, it is the rest of the one that counted
 _STROKE_MS = 700  # a stroke is looked for this far back
 _BACKLASH = 0.06  # palm lengths against the stroke's direction that don't end it (tracker noise)
 _PAUSE_MS, _PAUSE = 130, 0.05  # a hand that moved less than _PAUSE palm lengths in this time ended its stroke
@@ -196,7 +197,7 @@ class StrokeSwipeDetector:
         # own way isn't the way back, even if the last way back went too far.
         lately = t_ms - self._last_ms < _FAR_END_MS
         if lately and label == self._last_label:
-            return True
+            return t_ms - self._last_ms > _AGAIN_MS
         if label == _FLICK and self._flew_up(stroke):
             return True  # after a run-up that the model didn't see as a stroke
         return stroke.now - stroke.origin > (1 + _PAST) * -away and (not lately or p >= SURE)
@@ -247,7 +248,7 @@ class StrokeSwipeDetector:
         up = pace(times[low:], -along[low:])
         flew = quickness(up, pace(times[: low + 1], along[: low + 1]))
         if back >= _SHORT and flew > (_FLEW_TOO if seen else _FLEW):
-            return self._count(Recognition(_FLICK, down.confidence, t_ms), t_ms)
+            return self._count(Recognition(_FLICK, down.confidence, down.seen_ms), t_ms)
         lately = max(low, int(np.searchsorted(times, times[-1] - _TENTH_MS - 5)))
         comes_back = back > _BACK * depth and pace(times[lately:], -along[lately:]) < _SLOWING * up
         arrived = int(times[first + int((along[first:] >= along[low] - _DOWN_THERE * depth).argmax())])

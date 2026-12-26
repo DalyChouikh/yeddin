@@ -439,6 +439,22 @@ def test_a_swipe_up_wins_over_a_pinch_that_began_during_it(before, counts):
     assert (len(rig.scrolls()) == dragged) is counts, "the pinch doesn't pull the page as well"
 
 
+@pytest.mark.parametrize("let_go", [False, True])
+@pytest.mark.parametrize(("run_up_after", "counts"), [(-0.1, True), (0.3, False)])
+def test_a_flick_up_whose_run_up_began_before_the_pinch_counts(run_up_after, counts, let_go):
+    """The finger bends for the run-up and meets the thumb, longer than a brush; ``run_up_after`` the pinch began."""
+    rig = Rig(swipes_for="slides", scroll_gain=4000.0)
+    rig.to_swipe()
+    seen_ms = rig.t_ms + round(run_up_after * 1000)
+    rig.hold(Pose.PINCH_INDEX, 0.4, pinch="index", dy=0.06)
+    assert rig.scrolls(), "the pinch pulls the page"
+    if let_go:
+        rig.hold(Pose.POINT, 0.05)
+    rig.swipes.queue.append(Recognition("swipe_up", 0.99, seen_ms))
+    rig.hold(Pose.POINT, 1.0)
+    assert rig.keys.taps == ([SystemKey.NEXT_PAGE] if counts else [])
+
+
 def test_a_thumb_that_brushes_the_finger_does_not_cost_the_swipe():
     def tracks(*, before=0.1, after=0.0, dx=0.15):
         rig = Rig()

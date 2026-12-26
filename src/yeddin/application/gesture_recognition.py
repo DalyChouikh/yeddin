@@ -71,7 +71,7 @@ def _check(model: GestureClassifier, shape: tuple[int, ...], what: str) -> None:
 class Recognition:
     label: str
     confidence: float
-    #: swipes: when the movement was named, earlier than when it is returned if it was held (``settle_ms``)
+    #: swipes: when the movement was named, earlier than when it is returned if it waited for what follows it
     seen_ms: int | None = None
 
 
