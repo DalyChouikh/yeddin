@@ -68,7 +68,7 @@ class Watcher(QThread):
         try:
             fields = self._build()
         except OSError as exc:
-            log.warning("Text fields can't be noticed: %s", exc)
+            log.info("Text fields can't be noticed, so the keyboard comes from the menu only: %s", exc)
             return
         try:
             while (at := self._clicks.get()) is not None:

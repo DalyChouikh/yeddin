@@ -128,6 +128,12 @@ def run_self_test(folder: Path) -> int:
     interface.backend.show(packet)
     _wait(1500)
     picture("live")
+    keyboard = interface.keyboard.window
+    keyboard.setProperty("wanted", True)
+    _wait(700)
+    keyboard.grabWindow().save(str(folder / "keyboard.png"))
+    step("keyboard")
+    keyboard.setProperty("wanted", False)
     interface.backend._begin_practice()
     interface.backend.show(packet)
     _wait(1500)

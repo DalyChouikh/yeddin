@@ -1,3 +1,4 @@
+# ruff: noqa
 """Temporary: what real programs say of their text fields."""
 
 import http.server
