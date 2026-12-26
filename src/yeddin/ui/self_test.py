@@ -43,6 +43,14 @@ class _Problems(logging.Handler):
     def emit(self, record: logging.LogRecord) -> None:
         self.found.append(record.getMessage())
 
+    def report(self, folder: Path) -> int:
+        """What the self-test answers with: 0 if there were none."""
+        logging.getLogger().removeHandler(self)  # or reporting a problem would count as another one
+        for message in self.found:
+            log.error("self-test: %s", message)
+        (folder / "result.txt").write_text("\n".join(self.found) or "ok\n", encoding="utf-8")
+        return 1 if self.found else 0
+
 
 def _wait(ms: int) -> None:
     loop = QEventLoop()
@@ -122,8 +130,6 @@ def run_self_test(folder: Path) -> int:
     def picture(name: str) -> None:
         window.grabWindow().save(str(folder / f"{name}.png"))
         step(name)
-        if name == "live":
-            _picture_keyboard(interface, folder)
 
     _wait(1500)
     _check_fonts()
@@ -138,6 +144,7 @@ def run_self_test(folder: Path) -> int:
     interface.backend.show(packet)
     _wait(1500)
     picture("live")
+    _picture_keyboard(interface, folder)
     interface.backend._begin_practice()
     interface.backend.show(packet)
     _wait(1500)
@@ -149,10 +156,6 @@ def run_self_test(folder: Path) -> int:
     step("desktop")
     interface.close()
     step("closed")
-    logging.getLogger().removeHandler(problems)  # or reporting a problem would count as another one
-    for message in problems.found:
-        log.error("self-test: %s", message)
-    (folder / "result.txt").write_text("\n".join(problems.found) or "ok\n", encoding="utf-8")
     faulthandler.cancel_dump_traceback_later()
     stuck.close()
-    return 1 if problems.found else 0
+    return problems.report(folder)
