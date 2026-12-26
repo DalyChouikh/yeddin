@@ -2,6 +2,10 @@
 
 What changed in each version, for the people who use Yeddin. The section of a version becomes its release page.
 
+## 1.6.0 (not out yet)
+
+- When GitHub gives no answer about the newest version, Yeddin asks again after an hour instead of the next day. That can happen where many people share one internet address, as in an office.
+
 ## 1.5.0
 
 **Yeddin tells you when there is a new version.** A notification leads to the download, once for each version and never while the camera is on. After that, a green dot on the settings button reminds you, and the link is at the bottom of the settings. Yeddin downloads nothing by itself.

@@ -245,12 +245,20 @@ def test_without_internet_it_tries_again_within_the_hour(rig, github, caplog):
     assert r.told == ["1.6.0"]
 
 
-def test_when_github_refuses_it_waits_a_day_and_keeps_what_it_knew(rig, github):
+def test_when_github_refuses_the_next_look_asks_again_and_it_keeps_what_it_knew(rig, github):
+    """GitHub answers 60 questions an hour from one internet address, which a whole office may share."""
     github.status = 403
     r = rig(newest="1.5.5", told="1.5.5")
     r.look()
+    assert (len(github.asked), r.state.asked, r.backend.newer_version, r.told) == (1, 0.0, "1.5.5", [])
+    r.backend.setOption("stays", False)
+    r.backend.setOption("updates", True)
+    r.finish()
+    assert (len(github.asked), r.updates._timer.interval()) == (1, LOOK_MS), "other settings don't make it ask"
+    github.status = 200
     r.look()
-    assert (len(github.asked), r.backend.newer_version, r.told) == (1, "1.5.5", [])
+    r.look()
+    assert (len(github.asked), r.told) == (2, ["1.6.0"])
 
 
 def test_it_follows_the_project_to_another_name(rig, github):

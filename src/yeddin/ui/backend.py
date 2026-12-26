@@ -256,9 +256,9 @@ class Backend(QObject):
         return updates.newest if known else ""
 
     def answered(self, newest: str, at: float) -> None:
-        """GitHub was asked. ``newest`` is empty if it didn't say."""
+        """GitHub said what the ``newest`` version is."""
         before, updates = self.newer_version, self._settings.updates
-        updates = replace(updates, asked=at, newest=newest or updates.newest)
+        updates = replace(updates, asked=at, newest=newest)
         self._settings = replace(self._settings, updates=updates)
         self._save()
         if self.newer_version != before:

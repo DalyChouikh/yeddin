@@ -53,6 +53,7 @@ class Updates(QObject):
         super().__init__(backend)
         self._backend, self._address = backend, address
         self._asked_to = False
+        self._on = backend.settings.updates.check
         self._net = QNetworkAccessManager(self)
         self._net.setProxy(QNetworkProxy(QNetworkProxy.ProxyType.NoProxy))
         self._reply: QNetworkReply | None = None
@@ -94,10 +95,11 @@ class Updates(QObject):
 
     @Slot()
     def _on_options(self) -> None:
-        if not self._backend.settings.updates.check:
+        before, self._on = self._on, self._backend.settings.updates.check
+        if not self._on:
             if not self._asked_to:
                 self._drop()
-        elif self._timer.interval() == LOOK_MS:  # the first look is over, and it may just have been switched on
+        elif not before and self._timer.interval() == LOOK_MS:  # switched on, and the first look is over
             self._look()
 
     @Slot()
@@ -110,20 +112,22 @@ class Updates(QObject):
         if asked_to:
             self.checking.emit(False)
         status = reply.attribute(QNetworkRequest.Attribute.HttpStatusCodeAttribute)
-        if status is None:  # no internet, most likely. It wasn't asked, so the next look tries again.
+        newest = _newest_in(bytes(reply.read(_LONGEST_ANSWER).data())) if status == 200 else ""
+        if status is None:  # no internet, most likely
             log.info("GitHub can't be reached: %s", reply.errorString())
-            if asked_to:
+        else:
+            log.info("GitHub answered (%s): the newest version is %s", status, newest or "not said")
+        if not newest:  # Only an answer counts for the day: the next look tries again. GitHub refuses more than 60
+            if asked_to:  # questions an hour from one internet address, which a whole office may share.
                 self.failed.emit()
             return
-        newest = _newest_in(bytes(reply.read(_LONGEST_ANSWER).data())) if status == 200 else ""
-        log.info("GitHub answered (%s): the newest version is %s", status, newest or "not said")
         self._backend.answered(newest, time.time())
         if not asked_to:
             self._tell_if_quiet()
         elif is_newer(newest, str(self._backend.version)):
             self._say(newest)
         else:
-            (self.nothing_newer if newest else self.failed).emit()
+            self.nothing_newer.emit()
 
     @Slot()
     def _tell_if_quiet(self) -> None:
