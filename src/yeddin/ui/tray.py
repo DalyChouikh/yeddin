@@ -49,6 +49,7 @@ class Tray(QObject):
         self.menu = QMenu()
         first = self.menu.addAction(f"Open {APP_NAME}", open_window)
         self.menu.setDefaultAction(first)
+        self.update = self.menu.addAction("", backend.openDownloads)
         self.menu.addSeparator()
         self.camera = self.menu.addAction("", self._toggle_camera)
         self.control = self.menu.addAction("Control the computer")
@@ -60,10 +61,12 @@ class Tray(QObject):
         self.icon = QSystemTrayIcon(_menu_bar_icon() if _MAC else icon, self)
         self.icon.setContextMenu(self.menu)
         self.icon.activated.connect(self._on_activated)
-        self.icon.messageClicked.connect(open_window)
+        self._on_note = open_window
+        self.icon.messageClicked.connect(self._on_note_clicked)
         backend.phaseChanged.connect(self._refresh)
         backend.phaseChanged.connect(self._on_phase)
         backend.enabledChanged.connect(self._refresh)
+        backend.optionsChanged.connect(self._refresh)
         self._refresh()
         self.icon.show()
 
@@ -72,7 +75,11 @@ class Tray(QObject):
         if not _MAC:  # there, the app stays in the Dock as every app does
             self.note(f"{APP_NAME} is still running", "Click its icon to open it, or right-click it to quit.")
 
-    def note(self, title: str, text: str) -> None:
+    def tell_update(self, version: str) -> None:
+        self.note(f"{APP_NAME} {version} is out", "Click here to get it.", self._backend.openDownloads)
+
+    def note(self, title: str, text: str, on_click: Callable[[], None] | None = None) -> None:
+        self._on_note = on_click or self._open_window
         self.icon.showMessage(title, text, self.icon.icon(), _NOTE_MS)
 
     def close(self) -> None:
@@ -86,6 +93,8 @@ class Tray(QObject):
         self.camera.setEnabled(phase is not Phase.STOPPING)
         self.control.setEnabled(phase is Phase.LIVE)
         self.control.setChecked(bool(self._backend.enabled))
+        self.update.setText(f"Get {APP_NAME} {self._backend.newer_version}")
+        self.update.setVisible(bool(self._backend.newer_version))
         self.icon.setToolTip(f"{APP_NAME}: the camera is on" if running else APP_NAME)
 
     @Slot()
@@ -98,6 +107,10 @@ class Tray(QObject):
             self.note(APP_NAME, str(self._backend.message))
         if phase in (Phase.LIVE, Phase.ERROR, Phase.IDLE):
             self._started_here = False
+
+    @Slot()
+    def _on_note_clicked(self) -> None:
+        self._on_note()
 
     @Slot()
     def _toggle_camera(self) -> None:

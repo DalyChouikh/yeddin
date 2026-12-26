@@ -33,7 +33,7 @@ Why it needs `runFullTrust`:
 
 > Yeddin is a desktop (Win32) app that moves the mouse pointer, clicks, scrolls and presses media and page keys in other apps, following the user's hand in front of the webcam. It uses SendInput and RegisterHotKey for this, which need a full-trust process. It doesn't run as administrator, installs no driver or service, and changes no system settings except the volume, on the user's gesture.
 
-Notes for certification:
+Notes for certification (that it makes no connections is true of this package only: the one from GitHub looks for new versions):
 
 > A webcam is required. No account is needed, and there is nothing to buy.
 > 1. Start Yeddin and press Start. Allow the camera if Windows asks. The first time, a short practice opens in the window; the X at its top right ends it.

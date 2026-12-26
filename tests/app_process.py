@@ -14,7 +14,7 @@ from PySide6.QtCore import QCoreApplication, QEvent, QTimer
 
 import yeddin.infrastructure.camera as camera_module
 from yeddin.core.paths import settings_file
-from yeddin.core.settings import InterfaceSettings, Settings
+from yeddin.core.settings import InterfaceSettings, Settings, UpdateSettings
 from yeddin.infrastructure.no_output import NullKeys, NullPointer
 from yeddin.ui import app as app_module
 
@@ -80,7 +80,9 @@ if __name__ == "__main__":
     import yeddin.bootstrap
 
     yeddin.bootstrap.build_pointer, yeddin.bootstrap.build_keys = NullPointer, NullKeys
-    settings = Settings(interface=InterfaceSettings(stay_when_closed="quit" not in WHAT))
+    settings = Settings(
+        interface=InterfaceSettings(stay_when_closed="quit" not in WHAT), updates=UpdateSettings(check=False)
+    )
     code = app_module.run_gui(settings, settings_file())
     say(f"run_gui ended with {code}")
     sys.exit(code)

@@ -207,7 +207,7 @@ Window {
                 onClicked: root.sheet = on ? "" : "guide"
                 Hand { anchors.centerIn: parent; width: 30; height: 30; palm: 11; pose: "two_fingers"; color: guideButton.on ? Theme.onAccent : Theme.ink }
             }
-            RoundButton { id: settingsButton; icon: "settings"; name: "Settings"; on: root.sheet === "settings"; onClicked: root.sheet = on ? "" : "settings" }
+            RoundButton { id: settingsButton; icon: "settings"; name: news ? "Settings, a new version is out" : "Settings"; news: root.app.options.newer !== ""; on: root.sheet === "settings"; onClicked: root.sheet = on ? "" : "settings" }
         }
     }
 

@@ -12,7 +12,7 @@ Sheet {
                 if (row.pointedAt && row.tip && !aiming) return row
         return null
     }
-    sheetHeight: o.canStay ? 530 : 484
+    sheetHeight: 484 + (o.canStay ? 46 : 0) + (o.canUpdate ? 46 : 0)
 
     Flickable {
         id: list
@@ -121,6 +121,12 @@ Sheet {
                     onChosen: index => sheet.app.setOption("stays", index === 0)
                 }
             }
+            SettingRow {
+                visible: sheet.o.canUpdate
+                name: "Check for updates"
+                tip: "Once a day, Yeddin asks GitHub for the number of the newest version. Nothing about you is sent."
+                Toggle { anchors.verticalCenter: parent.verticalCenter; name: "Check for updates"; checked: sheet.o.updates; onToggled: on => sheet.app.setOption("updates", on) }
+            }
             Item {
                 width: parent.width; height: 40
                 Label {
@@ -131,10 +137,20 @@ Sheet {
                     text: "Send feedback"
                     Press { id: talk; anchors { topMargin: -8; bottomMargin: -8 } give: 1; name: "Send feedback, in the browser"; role: Accessible.Link; onClicked: sheet.app.sendFeedback() }
                 }
-                Label {
+                Row {
                     anchors { right: parent.right; bottom: parent.bottom; bottomMargin: 8 }
-                    size: 12; color: Theme.faint; font.features: ({ "tnum": 1 })
-                    text: (sheet.app.phase === "live" ? sheet.app.fps.toFixed(0) + " fps, " + sheet.app.latency.toFixed(0) + " ms   " : "") + "Yeddin " + sheet.app.version
+                    spacing: 12
+                    Label {
+                        size: 12; color: Theme.faint; font.features: ({ "tnum": 1 })
+                        text: (sheet.app.phase === "live" ? sheet.app.fps.toFixed(0) + " fps, " + sheet.app.latency.toFixed(0) + " ms   " : "") + "Yeddin " + sheet.app.version
+                    }
+                    Label {
+                        visible: sheet.o.newer !== ""
+                        size: 12; weight: Font.DemiBold; font.features: ({ "tnum": 1 })
+                        color: open.hovered ? Theme.ink : Theme.mouse
+                        text: "Get " + sheet.o.newer
+                        Press { id: open; anchors { topMargin: -8; bottomMargin: -8 } give: 1; name: "Get Yeddin " + sheet.o.newer + ", in the browser"; role: Accessible.Link; onClicked: sheet.app.openDownloads() }
+                    }
                 }
             }
         }

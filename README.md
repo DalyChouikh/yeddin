@@ -55,9 +55,11 @@ Yeddin starts asleep. Holding up an open hand wakes it.
 
 To practise again, press **Practice** in the list of gestures.
 
-The app isn't signed with a paid certificate, so Windows may say *Windows protected your PC*. Choose **More info**, then **Run anyway**. To check first that the file was built by this repository, run `gh attestation verify Yeddin-1.4.0-setup.exe --repo DalyChouikh/yeddin`.
+The app isn't signed with a paid certificate, so Windows may say *Windows protected your PC*. Choose **More info**, then **Run anyway**. To check first that the file was built by this repository, run `gh attestation verify Yeddin-1.5.0-setup.exe --repo DalyChouikh/yeddin`.
 
 **Ctrl+Alt+G** switches control off and on from any app. **Closing the window** leaves Yeddin running beside the clock: click its icon to open it, right-click it to quit. If you'd rather have the X quit, choose that in the settings, under Close button.
+
+**When a new version is out,** Yeddin tells you. Install it over the old one, and your settings stay.
 
 **It works best** with light on your hand rather than behind it, and your whole hand in the picture. Sitting far from the camera? Raise **Zoom** in the settings. Does your arm get tired? Lower **Reach**, and smaller movements will cross the screen.
 
@@ -92,7 +94,7 @@ On Linux, Ctrl+Alt+G works on X11 only, and where the desktop has no place for t
 
 ## Private by design
 
-The camera's picture is read in memory and thrown away. Nothing is recorded, nothing is uploaded, there is no account, and the app never uses the internet: even **Send feedback** in the settings only opens a page in your browser. Until 1.1.0, Google's MediaPipe inside it reported to Google that it had been used, without any picture; since 1.1.1 it can't. More in the [privacy page](docs/PRIVACY.md).
+The camera's picture is read in memory and thrown away. Nothing is recorded, nothing is uploaded, and there is no account. Once a day, Yeddin asks GitHub for the number of its newest version, without saying anything about you; **Check for updates** in the settings switches that off. It uses the internet for nothing else: **Send feedback** only opens a page in your browser. Until 1.1.0, Google's MediaPipe inside it reported to Google that it had been used, without any picture; since 1.1.1 it can't. More in the [privacy page](docs/PRIVACY.md).
 
 ## How well it works
 

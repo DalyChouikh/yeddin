@@ -39,6 +39,7 @@ Check "Windows lists one app, not two" (@($listed).Count -eq 1 -and $listed.Disp
 
 $first = Start-Process $app -PassThru
 Check "the window opens" (Wait-For 60 { Shown $first })
+Check "it asks GitHub for the newest version" (Wait-For 60 { (Get-Content "$env:LOCALAPPDATA\Yeddin\logs\yeddin.log" -Raw) -match "GitHub answered \(" })
 Check "with the settings from Gestura" ((Get-Content $settings -Raw) -match "1\.5" -and -not (Test-Path $former[1]))
 Start-Sleep 2
 [void]$first.CloseMainWindow()

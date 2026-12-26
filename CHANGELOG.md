@@ -2,6 +2,13 @@
 
 What changed in each version, for the people who use Yeddin. The section of a version becomes its release page.
 
+## 1.5.0
+
+**Yeddin tells you when there is a new version.** A notification leads to the download, once for each version and never while the camera is on. After that, a green dot on the settings button reminds you, and the link is at the bottom of the settings. Yeddin downloads nothing by itself.
+
+- **For this, Yeddin now uses the internet.** Once a day it asks GitHub for the number of the newest version. Nothing about you, your camera or your computer is in the question; GitHub sees the internet address it comes from, as every website does. To switch it off, use **Check for updates** in the settings.
+- **This is the last version you have to hear about yourself.** Older ones can't tell you about new ones.
+
 ## 1.4.0
 
 - **Far fewer clicks you didn't make.** Pointing with the thumb near your other fingers, or moving your hand fast, hardly ever clicks now. On 20 people Yeddin had never seen, who only point, false clicks fell from about 20 a minute to one in six minutes. Pinch once your hand has slowed down.

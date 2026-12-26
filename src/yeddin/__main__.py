@@ -24,6 +24,9 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--backend", choices=[b.value for b in CameraBackend], help="camera API")
     parser.add_argument("--benchmark", type=float, metavar="SECONDS", help="measure FPS/latency headless and exit")
     parser.add_argument("--self-test", type=Path, metavar="FOLDER", help="start without a camera, write pictures, exit")
+    parser.add_argument(
+        "--as-version", metavar="VERSION", help="look for a newer version now, as this older one would (1.0.0)"
+    )
     parser.add_argument("--log-level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR"])
     parser.add_argument("--version", action="version", version=f"{APP_NAME} {__version__}")
     return parser.parse_args(argv)
@@ -68,7 +71,9 @@ def main(argv: list[str] | None = None) -> int:
         return run_self_test(args.self_test)
     from yeddin.ui.app import run_gui
 
-    return run_gui(settings, settings_file())
+    if args.as_version is not None:
+        settings = replace(settings, updates=replace(settings.updates, asked=0.0, told=""))
+    return run_gui(settings, settings_file(), args.as_version or __version__)
 
 
 if __name__ == "__main__":

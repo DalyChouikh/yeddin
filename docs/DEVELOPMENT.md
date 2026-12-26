@@ -18,6 +18,7 @@ On the first start from source, Yeddin downloads Google's hand model (7.8 MB) an
 python -m yeddin --camera 1           # use another webcam
 python -m yeddin --benchmark 10       # measure FPS and latency for 10 s, print JSON
 python -m yeddin --self-test pictures # start without a camera and write pictures of the windows
+python -m yeddin --as-version 1.0.0   # see what somebody with an older version sees when there is a new one
 ```
 
 Settings and logs live in `%LOCALAPPDATA%\Yeddin\`, on a Mac in `~/Library/Application Support/Yeddin/`, on Linux in `~/.local/share/Yeddin/`. `settings.json` keeps only what differs from the defaults in `src/yeddin/core/settings.py`, where every setting is explained. Some that the app doesn't show, for its `control` section:
@@ -52,6 +53,7 @@ src/yeddin/
 - **The application layer has no camera, window or mouse in it.** The tests drive it with drawn hands and fake pointers.
 - **The practice is the real thing with other outputs.** It gives the controller a pointer and keys that write down what they are told (`application/practice.py`), so what works there works afterwards.
 - **Without a hand, it looks less often.** After 2 s, only every third picture is searched, because the search is nearly all of the work (8.6 ms of processor time per picture; everything else takes 1 ms).
+- **New versions** (`ui/updates.py`): one question a day to GitHub, which only ever yields a number; the page to download from is fixed in `ui/backend.py`. The copy from the Microsoft Store never asks (`from_store` in `core/session.py`), and the Store's texts promise that. `installer/store/try.ps1` checks it on the real package.
 - **Buttons are always released** when control sleeps, is switched off, or tracking stops.
 - **Glass.** `GlassStage` keeps a sharp and a blurred picture of what lies behind; `glass.frag` bends them at the rim by Snell's law. After changing a shader, run `python tools/build_shaders.py` and commit the `.qsb` files.
 - **Qt draws from the main thread** (`ui/app.py`, `prepare`): items painted in Python can deadlock with a render thread.

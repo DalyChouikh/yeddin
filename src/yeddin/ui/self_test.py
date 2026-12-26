@@ -14,6 +14,7 @@ from typing import override
 import numpy as np
 from PySide6.QtCore import QEventLoop, QTimer
 from PySide6.QtGui import QFont, QFontDatabase, QFontMetricsF
+from PySide6.QtNetwork import QSslSocket
 from PySide6.QtWidgets import QApplication
 
 from yeddin.application.engine import FrameResult
@@ -82,6 +83,12 @@ def _check_fonts() -> None:
         log.warning("the font %s isn't right: widths %s", FONT, widths)
 
 
+def _check_secure_connections() -> None:
+    """Without them there would never be news of a newer version, and nobody would notice."""
+    if not QSslSocket.supportsSsl():
+        log.warning("no secure connections: Qt has only %s", QSslSocket.availableBackends())
+
+
 def run_self_test(folder: Path) -> int:
     folder.mkdir(parents=True, exist_ok=True)
     stuck = (folder / "stuck.txt").open("w", encoding="utf-8")
@@ -110,6 +117,7 @@ def run_self_test(folder: Path) -> int:
 
     _wait(1500)
     _check_fonts()
+    _check_secure_connections()
     picture("start")
     interface.backend.optionsChanged.emit()
     window.setProperty("sheet", "settings")

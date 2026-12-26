@@ -151,11 +151,22 @@ class InterfaceSettings:
 
 
 @dataclass(frozen=True, slots=True)
+class UpdateSettings:
+    """Looking for a newer version (yeddin.ui.updates), and what came of it."""
+
+    check: bool = True
+    asked: float = 0.0  # when GitHub last answered, in seconds since 1970
+    newest: str = ""  # what it answered
+    told: str = ""  # the last version there was a notification about
+
+
+@dataclass(frozen=True, slots=True)
 class Settings:
     camera: CameraSettings = field(default_factory=CameraSettings)
     tracking: TrackingSettings = field(default_factory=TrackingSettings)
     control: ControlSettings = field(default_factory=ControlSettings)
     interface: InterfaceSettings = field(default_factory=InterfaceSettings)
+    updates: UpdateSettings = field(default_factory=UpdateSettings)
 
     @classmethod
     def load(cls, path: Path) -> Settings:

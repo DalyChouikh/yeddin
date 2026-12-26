@@ -492,7 +492,7 @@ def test_a_rows_tooltip_shows_when_the_mouse_rests_on_it(interface):
     window.setProperty("sheet", "settings")
     wait(900)
     rows = [i for i in window.findChildren(QQuickItem) if i.property("tip")]
-    assert len(rows) == 10
+    assert len(rows) == 11
     (row,) = (r for r in rows if r.property("name") == "Reach")
     tooltip = window.findChild(QQuickItem, "tooltip")
     QTest.mouseMove(window, row.mapToScene(QPointF(30, 20)).toPoint())

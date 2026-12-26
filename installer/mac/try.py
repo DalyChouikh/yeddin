@@ -53,6 +53,8 @@ def main() -> None:
     run("/usr/bin/open", APP)
     check("the window opens", shown, 60)
     first = running()
+    log = Path.home() / "Library/Application Support/Yeddin/logs/yeddin.log"
+    check("it asks GitHub for the newest version", lambda: "GitHub answered (" in log.read_text(encoding="utf-8"), 60)
     in_process("Yeddin", 'click button "Start" of window "Yeddin"')
     asked = 'exists button "Allow" of window 1'
     check("Start makes macOS ask for the camera", lambda: in_process("UserNotificationCenter", asked) == "true")

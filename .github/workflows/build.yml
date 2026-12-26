@@ -48,6 +48,11 @@ jobs:
       - name: The same with the package for the Microsoft Store
         if: runner.os == 'Windows'
         run: installer/store/try.ps1
+      - name: Open it, and let it look for a newer version
+        if: runner.os == 'Linux'
+        run: |
+          xvfb-run -a -s "-screen 0 1600x900x24" timeout 20 dist/Yeddin/Yeddin || true
+          grep "GitHub answered (" ~/.local/share/Yeddin/logs/yeddin.log
       - name: Install it, press Start, close it, open it again, quit it
         if: runner.os == 'macOS'
         run: python installer/mac/try.py

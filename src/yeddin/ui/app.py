@@ -27,6 +27,7 @@ from yeddin.ui.overlay import Overlay
 from yeddin.ui.single import OnlyOne
 from yeddin.ui.title_bar import TitleBar
 from yeddin.ui.tray import Tray, tray_available
+from yeddin.ui.updates import Updates
 
 log = logging.getLogger(__name__)
 
@@ -66,8 +67,9 @@ class Interface:
         settings: Settings,
         save_settings: Callable[[Settings], None],
         leave: Callable[[], None] = lambda: None,
+        version: str = __version__,
     ) -> None:
-        self.backend = Backend(settings, save_settings)
+        self.backend = Backend(settings, save_settings, version)
         self.backend.has_tray = tray_available
         self._engine = QQmlApplicationEngine()
         self._engine.warnings.connect(_log_qml)
@@ -79,6 +81,7 @@ class Interface:
         self._hotkey.activated.connect(self.backend.toggle_control)
         self._hotkey.register()
         self.tray = Tray(self.backend, QIcon(str(ICON)), self.open, leave)
+        self.updates = Updates(self.backend, self.tray.tell_update)  # looks only once it is started
         self.backend.quitAsked.connect(leave)
         self.backend.hideAsked.connect(self._hide)
 
@@ -113,6 +116,7 @@ class Interface:
 
     def close(self) -> bool:
         """False if the camera didn't stop."""
+        self.updates.close()
         self.tray.close()
         self._hotkey.unregister()
         self.window.hide()
@@ -135,7 +139,7 @@ class App(QApplication):
         return super().event(event)
 
 
-def run_gui(settings: Settings, settings_path: Path) -> int:
+def run_gui(settings: Settings, settings_path: Path, version: str = __version__) -> int:
     sys.excepthook = _log_uncaught
     prepare()
     app = App(sys.argv)
@@ -148,7 +152,8 @@ def run_gui(settings: Settings, settings_path: Path) -> int:
     if not only.claim():
         log.info("Yeddin runs already; it shows its window")
         return 0
-    interface = Interface(settings, save_settings=lambda s: s.save(settings_path), leave=lambda: app.exit(0))
+    interface = Interface(settings, lambda s: s.save(settings_path), leave=lambda: app.exit(0), version=version)
+    interface.updates.start()
     only.called.connect(interface.open)
     if sys.platform == "darwin":
         app.applicationStateChanged.connect(interface.on_dock_click)

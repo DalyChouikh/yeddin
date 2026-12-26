@@ -16,7 +16,9 @@ from yeddin import __version__
 from yeddin.application.gesture_control import ControlState
 from yeddin.application.mouse_control import region_in_image
 from yeddin.application.practice import PracticeOutput
+from yeddin.core.session import from_store
 from yeddin.core.settings import ControlSettings, Settings
+from yeddin.core.version import is_newer
 from yeddin.domain.hand import Hand, Handedness
 from yeddin.domain.ports import ControlNotAllowedError
 from yeddin.ui.camera_access import DENIED, with_camera_access
@@ -32,6 +34,7 @@ STOP_TIMEOUT_MS = 3000
 #: The slider "Reach" scales the active region around its centre: a small region crosses the screen with a small move.
 REACH_MIN, REACH_MAX = 0.6, 1.8
 FEEDBACK = "https://github.com/DalyChouikh/yeddin/issues/new"
+DOWNLOADS = "https://github.com/DalyChouikh/yeddin/releases/latest"
 _BASE = ControlSettings()
 
 
@@ -83,10 +86,14 @@ class Backend(QObject):
     _answered = Signal(bool)  # from the thread that asked for permission
 
     def __init__(
-        self, settings: Settings, save_settings: Callable[[Settings], None], parent: QObject | None = None
+        self,
+        settings: Settings,
+        save_settings: Callable[[Settings], None],
+        version: str = __version__,
+        parent: QObject | None = None,
     ) -> None:
         super().__init__(parent)
-        self._settings = settings
+        self._settings, self._version = settings, version
         self._save_settings = save_settings
         self._phase = Phase.IDLE
         self._message = ""
@@ -123,7 +130,7 @@ class Backend(QObject):
     latency = Property(float, lambda self: self._latency, notify=statsChanged)
     hotkey = Property(str, lambda self: self._settings.control.hotkey, constant=True)
     status = Property(QObject, lambda self: self.doing, constant=True)
-    version = Property(str, lambda _: __version__, constant=True)
+    version = Property(str, lambda self: self._version, constant=True)
     #: The practice while it runs, else null.
     practice = Property(QObject, lambda self: self._practice, notify=practiceChanged)
 
@@ -174,6 +181,9 @@ class Backend(QObject):
             "overlay": s.interface.screen_overlay,
             "stays": s.interface.stay_when_closed,
             "canStay": self.has_tray(),
+            "updates": s.updates.check,
+            "canUpdate": self.can_update,
+            "newer": self.newer_version,
             "region": [left, top, right, bottom],
         }
 
@@ -204,6 +214,8 @@ class Backend(QObject):
                 s = replace(s, interface=replace(s.interface, screen_overlay=bool(value)))
             case "stays":
                 s = replace(s, interface=replace(s.interface, stay_when_closed=bool(value)))
+            case "updates":
+                s = replace(s, updates=replace(s.updates, check=bool(value)))
             case _:
                 raise ValueError(f"unknown option {name!r}")
         self._apply(s)
@@ -230,6 +242,35 @@ class Backend(QObject):
     @Slot()
     def sendFeedback(self) -> None:
         QDesktopServices.openUrl(feedback_url())
+
+    # ----------------------------------------------------------------------------------------- new versions
+    @property
+    def can_update(self) -> bool:
+        return not from_store()
+
+    @property
+    def newer_version(self) -> str:
+        """The number of a version newer than this one, if one is known and wanted."""
+        updates = self._settings.updates
+        known = self.can_update and updates.check and is_newer(updates.newest, self._version)
+        return updates.newest if known else ""
+
+    def answered(self, newest: str, at: float) -> None:
+        """GitHub was asked. ``newest`` is empty if it didn't say."""
+        before, updates = self.newer_version, self._settings.updates
+        updates = replace(updates, asked=at, newest=newest or updates.newest)
+        self._settings = replace(self._settings, updates=updates)
+        self._save()
+        if self.newer_version != before:
+            self.optionsChanged.emit()
+
+    def told(self, version: str) -> None:
+        self._settings = replace(self._settings, updates=replace(self._settings.updates, told=version))
+        self._save()
+
+    @Slot()
+    def openDownloads(self) -> None:
+        QDesktopServices.openUrl(QUrl(DOWNLOADS))
 
     def _save(self) -> None:
         try:

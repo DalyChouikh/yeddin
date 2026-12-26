@@ -50,6 +50,8 @@ Start-Sleep 3
 Check "and Yeddin stays, beside the clock" (-not $first.HasExited)
 $log = Get-ChildItem "$env:LOCALAPPDATA\Packages\$name*" -Recurse -Filter yeddin.log
 Check "its log is in the package's own folder" ($null -ne $log)
+Check "it leaves updates to the Store" ((Get-Content $log.FullName -Raw) -match "The Microsoft Store updates this copy")
+Check "and asks GitHub nothing" ((Get-Content $log.FullName -Raw) -notmatch "GitHub")
 Start-Process $app
 Check "starting it again shows the first" (Wait-For 30 { Shown })
 Check "and starts no second one" (Wait-For 30 { (Running).Count -eq 1 -and (Running)[0].Id -eq $first.Id })
