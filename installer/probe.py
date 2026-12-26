@@ -32,7 +32,7 @@ def show(text: str, own: bool) -> None:
     tray = QSystemTrayIcon(QIcon(str(ICON)))
     tray.show()
     QTimer.singleShot(1500, lambda: tray.showMessage(text, "Click here to get it.", tray.icon(), 6000))
-    QTimer.singleShot(14000, app.quit)
+    QTimer.singleShot(20000, app.quit)
     app.exec()
 
 
@@ -47,13 +47,15 @@ def records() -> None:
         db = sqlite3.connect(Path(copy, "wpndatabase.db"))
         try:
             for handler, name in db.execute("SELECT RecordId, PrimaryId FROM NotificationHandler").fetchall():
-                if not any(word in name.lower() for word in ("python", "yeddin")):
+                words = ("python", "yeddin", "explorer.notification")
+                sent = db.execute("SELECT Type, Payload FROM Notification WHERE HandlerId=?", (handler,)).fetchall()
+                texts = [p if isinstance(p, str) else bytes(p or b"").decode("utf-8", "replace") for _, p in sent]
+                if not any(w in name.lower() for w in words) and not any(".0.0" in t for t in texts):
                     continue
                 assets = db.execute("SELECT AssetKey, AssetValue FROM HandlerAssets WHERE HandlerId=?", (handler,))
                 print("sender:", name, "| assets:", assets.fetchall())
-                sent = db.execute("SELECT Type, Payload FROM Notification WHERE HandlerId=?", (handler,)).fetchall()
-                for kind, payload in sent:
-                    print("  sent:", kind, bytes(payload)[:600] if not isinstance(payload, str) else payload[:600])
+                for text in texts:
+                    print("  sent:", text[:900].replace("\n", " "))
         except sqlite3.Error as exc:
             print("records:", exc, db.execute("SELECT name FROM sqlite_master").fetchall())
         db.close()
@@ -61,11 +63,11 @@ def records() -> None:
 
 def look(title: str, command: list[str]) -> None:
     print(f"===== {title}", flush=True)
-    process = subprocess.Popen(command)
+    process = subprocess.Popen(command)  # noqa: S603
     screen = QApplication.primaryScreen()
     area = screen.geometry()
     shots = []
-    for _ in range(13):
+    for _ in range(22):
         time.sleep(1)
         shots.append(screen.grabWindow(0, area.width() - 420, area.height() - 260, 420, 260).toImage())
         QApplication.processEvents()
@@ -88,7 +90,7 @@ def look(title: str, command: list[str]) -> None:
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "show":
+    if sys.argv[1:2] == ["show"]:
         show(sys.argv[2], own=sys.argv[3] == "own")
         sys.exit()
     app = QApplication(sys.argv[:1])
