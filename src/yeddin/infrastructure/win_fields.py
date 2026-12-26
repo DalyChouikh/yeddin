@@ -95,13 +95,12 @@ class AutomationFields:
 
     def _field(self, element: c_void_p) -> TextField | None:
         kind = self._property(element, _KIND)
-        if kind not in (_EDIT, _DOCUMENT, _COMBO_BOX):
-            writable = False
-        elif self._property(element, _HAS_VALUE):  # a web page is a document that can't be written in
-            writable = not self._property(element, _READ_ONLY)
-            writable = writable and (kind != _COMBO_BOX or bool(self._property(element, _HAS_TEXT)))
-        else:
-            writable = kind == _EDIT or (kind == _DOCUMENT and self._text_is_writable(element))
+        has_text = bool(self._property(element, _HAS_TEXT))
+        if self._property(element, _HAS_VALUE):  # a web page is a document that can't be written in
+            writable = kind in (_EDIT, _DOCUMENT) or (kind == _COMBO_BOX and has_text)
+            writable = writable and not self._property(element, _READ_ONLY)
+        else:  # the editors of some web pages are only a group with a text
+            writable = kind == _EDIT or (has_text and self._text_is_writable(element))
         log.debug("The keyboard is in a control of kind %s, writable: %s", kind, writable)
         if not writable or not self._property(element, _TAKES_KEYBOARD):
             return None

@@ -47,6 +47,11 @@ Still to come: a dedicated gesture for the modes, and one for zoom.
 ### Practice (2026-12-25)
 On the first start from the window, and from the list of gestures at any time: one gesture after the other, answered by things inside the window (a cursor, a button, a page, a music player). It runs the real controller with the user's own settings, but nothing it does reaches the computer.
 
+### Keyboard on the screen (2026-12-26)
+A click by hand into a text field brings it, in mouse mode only; a click on anything else takes it away. It never takes the focus. English (QWERTY), French (AZERTY) and Arabic, a page of signs, digits always there. A key acts for the place where the fingers met. A held letter offers its relatives, a held Backspace goes on.
+
+Whether a text field was clicked is asked of the system's accessibility service, on a thread of its own: UI Automation on Windows, the Accessibility API on a Mac, AT-SPI on Linux. Programs that don't take part need the icon's menu.
+
 ### App launcher and windows
 | Gesture | Action |
 |---|---|

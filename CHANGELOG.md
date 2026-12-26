@@ -4,6 +4,14 @@ What changed in each version, for the people who use Yeddin. The section of a ve
 
 ## 1.6.0 (not out yet)
 
+**A keyboard for your hand.** Click into a text field with your hand, and a keyboard appears. Pinch its keys to type into whatever program you are in.
+
+- **English, French and Arabic.** The globe goes from one to the next, and Yeddin remembers your choice. Your computer's own languages come first.
+- **Hold a letter** for its relatives: e for é, è, ê and ë. Hold Backspace to go on deleting. Shift twice keeps capitals on.
+- **It stays out of the way:** at the bottom of the screen, or at the top if you clicked down there. Hold its upper edge to move it. It closes when you click something else, or with its ×.
+- **Some programs don't say when a text field was clicked.** For those, choose **Show the keyboard** from the icon beside the clock.
+- To switch it off, use **Keyboard on the screen** in the settings.
+
 - When GitHub gives no answer about the newest version, Yeddin asks again after an hour instead of the next day. That can happen where many people share one internet address, as in an office.
 
 ## 1.5.0

@@ -9,6 +9,7 @@ Yeddin uses your camera to see your hand. It collects nothing about you and send
 - **Send feedback**, in the settings, opens a page on GitHub in your browser, with Yeddin's version and the name of your system already written there. Nothing is sent unless you send it.
 - **What it saves on your computer:** your settings, and a log with technical messages, such as which camera was opened and which errors came up. The log holds no pictures and stays with you, unless you decide to send it to me with a report.
 - **What it controls:** the mouse, a few keys and the volume, only while control is on. It doesn't read what you type or what is on your screen.
+- **The keyboard on the screen.** When your hand clicks, Yeddin asks the system whether that was a text field and where it is, never what is in it. What you type on Yeddin's keyboard goes straight to the program you are in. It isn't kept, and it isn't in the log. **Keyboard on the screen** in the settings switches this off.
 - **Nothing is shared or sold.** Yeddin has nothing to share.
 
 You can turn the camera off at any time with the stop button, or by quitting Yeddin. Removing the version from the Microsoft Store removes its settings and log too, unless another version was on that computer before. The other versions leave them in a folder you can delete: `%LOCALAPPDATA%\Yeddin` on Windows, `~/Library/Application Support/Yeddin` on a Mac, `~/.local/share/Yeddin` on Linux.

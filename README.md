@@ -59,6 +59,8 @@ The app isn't signed with a paid certificate, so Windows may say *Windows protec
 
 **Ctrl+Alt+G** switches control off and on from any app. **Closing the window** leaves Yeddin running beside the clock: click its icon to open it, right-click it to quit. If you'd rather have the X quit, choose that in the settings, under Close button.
 
+**To type,** click into a text field with your hand. A keyboard appears, in English, French or Arabic: pinch its keys, and hold a letter for its accents. Some programs don't say when a text field was clicked; for those, right-click Yeddin's icon beside the clock and choose **Show the keyboard**.
+
 **When a new version is out,** Yeddin tells you. You can also right-click its icon beside the clock and choose **Check for updates**. Run the new setup without removing anything: it takes the old version's place, and your settings stay.
 
 **It works best** with light on your hand rather than behind it, and your whole hand in the picture. Sitting far from the camera? Raise **Zoom** in the settings. Does your arm get tired? Lower **Reach**, and smaller movements will cross the screen.

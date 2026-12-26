@@ -27,7 +27,7 @@ _UTF8 = 0x08000100
 @cache
 def _ax() -> CDLL:
     a = CDLL(mac._FRAMEWORKS.format("ApplicationServices"))
-    a.AXUIElementCreateSystemWide.restype = c_void_p
+    a.AXUIElementCreateApplication.argtypes, a.AXUIElementCreateApplication.restype = (c_int32,), c_void_p
     a.AXUIElementSetMessagingTimeout.argtypes = (c_void_p, c_float)
     a.AXUIElementCopyAttributeValue.argtypes = (c_void_p, c_void_p, POINTER(c_void_p))
     a.AXUIElementCopyAttributeValue.restype = c_int32
@@ -50,19 +50,19 @@ def _name(text: str) -> int:
 class AccessibilityFields:
     """Implements the ``TextFields`` port on a Mac."""
 
-    def __init__(self) -> None:
-        self._system = _ax().AXUIElementCreateSystemWide()
-        _ax().AXUIElementSetMessagingTimeout(self._system, _PATIENCE_S)
-
     def close(self) -> None:
-        _ax().CFRelease(self._system)
+        """Nothing to give back."""
 
     def cursor(self) -> tuple[int, int]:
         x, y = mac.cursor()
         return int(x), int(y)
 
     def focused(self) -> TextField | None:
-        element = self._get(self._system, "AXFocusedUIElement")
+        # Asked of the app, not of the whole system: that fails on macOS 15 (-25204).
+        app = _ax().AXUIElementCreateApplication(mac.app_in_front())
+        _ax().AXUIElementSetMessagingTimeout(app, _PATIENCE_S)
+        element = self._get(app, "AXFocusedUIElement")
+        _ax().CFRelease(app)
         if element is None:
             return None
         try:

@@ -174,6 +174,7 @@ def seen():
     if sys.platform == "linux":
         script = ["dbus-run-session", "--", "xvfb-run", "-a", "-s", "-screen 0 1600x900x24", *script]
     env = {k: v for k, v in os.environ.items() if k not in {"QT_QPA_PLATFORM", "QT_QUICK_BACKEND"}}
+    env["PYTHONUTF8"] = "1"  # it prints Arabic letters
     ended = subprocess.run(script, capture_output=True, encoding="utf-8", env=env, timeout=90, check=False)  # noqa: S603
     print(ended.stdout, ended.stderr[-6000:])
     assert ended.returncode == 0

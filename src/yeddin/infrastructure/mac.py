@@ -66,6 +66,7 @@ DOUBLE_CLICK_S, DOUBLE_CLICK_NEAR = 0.5, 5.0
 #: Virtual key codes (Events.h) and media keys (ev_keymap.h).
 _PAGE_KEYS = {SystemKey.PREVIOUS_PAGE: 0x74, SystemKey.NEXT_PAGE: 0x79}
 _EDIT_KEYS = {EditKey.BACKSPACE: 0x33, EditKey.ENTER: 0x24, EditKey.LEFT: 0x7B, EditKey.RIGHT: 0x7C}
+_ON_SCREEN = 1 | 1 << 4  # kCGWindowListOptionOnScreenOnly, kCGWindowListExcludeDesktopElements
 _NON_ACTIVATING = 1 << 7  # NSWindowStyleMaskNonactivatingPanel
 _MEDIA_KEYS = {
     SystemKey.VOLUME_UP: 0,
@@ -119,6 +120,8 @@ def _quartz() -> CDLL:
     q.CGEventCreateKeyboardEvent.restype = c_void_p
     q.CGEventKeyboardSetUnicodeString.argtypes = (c_void_p, ctypes.c_ulong, c_void_p)
     q.CGEventKeyboardSetUnicodeString.restype = None
+    q.CGWindowListCopyWindowInfo.argtypes = (ctypes.c_uint32, ctypes.c_uint32)
+    q.CGWindowListCopyWindowInfo.restype = c_void_p
     q.CGEventSetFlags.argtypes, q.CGEventSetFlags.restype = (c_void_p, ctypes.c_uint64), None
     q.CGEventSetIntegerValueField.argtypes = (c_void_p, c_uint32, c_int64)
     q.CGEventPost.argtypes = (c_uint32, c_void_p)
@@ -456,6 +459,26 @@ def float_everywhere(view: int) -> None:
         send(window, "setLevel:", _ABOVE_THE_MENU_BAR, types=(c_long,), returns=None)
         send(window, "setCollectionBehavior:", _EVERYWHERE, types=(ctypes.c_ulong,), returns=None)
         send(window, "setHidesOnDeactivate:", False, types=(c_bool,), returns=None)
+
+
+def app_in_front() -> int:
+    """The process whose window is above all others, or 0. AppKit knows too, but tells it only to a main thread."""
+    pool = _objc().objc_autoreleasePoolPush()
+    windows = _quartz().CGWindowListCopyWindowInfo(_ON_SCREEN, 0)
+    try:
+        for i in range(send(windows, "count", returns=ctypes.c_ulong) if windows else 0):
+            window = send(windows, "objectAtIndex:", i, types=(ctypes.c_ulong,))
+            layer, owner = (
+                send(send(window, "objectForKey:", _string(key), types=(c_void_p,)), "intValue", returns=ctypes.c_int)
+                for key in ("kCGWindowLayer", "kCGWindowOwnerPID")
+            )
+            if layer == 0:  # not the menu bar, nor the Dock, nor Yeddin's own keyboard
+                return int(owner)
+        return 0
+    finally:
+        if windows:
+            _quartz().CFRelease(windows)
+        _objc().objc_autoreleasePoolPop(pool)
 
 
 def leave_the_keyboard(view: int) -> None:
