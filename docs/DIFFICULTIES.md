@@ -1255,3 +1255,4 @@ A finger that has just flicked down also looks like a fist, and twice muted the 
 - The rule was built on these two recordings, both of one person, and on the cued ones of two people, so its numbers there flatter it. The 20 strangers weren't used to build it, but their number was looked at along the way.
 - The first flick after changing direction is found about half the time, later ones 86%, in 60 mixes cut from the recordings. The mixes change direction far more often than people do, and there one swipe nobody made comes with every six that were asked for.
 - Flicks made with the finger alone, the hand still, are hardly seen by the model. They count only in a row with others.
+- With 15 pictures a second, as in dim light, 71% of the flicks in those mixes are found instead of 77%.
