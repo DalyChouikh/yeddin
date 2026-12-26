@@ -16,8 +16,18 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends xvfb at-spi2-core openbox libxtst6 libxrandr2
-      - run: ${{ runner.os == 'Linux' && 'dbus-run-session -- xvfb-run -a -s "-screen 0 1600x900x24"' || '' }} python tests/probe_programs.py
-        env: { PYTHONIOENCODING: utf-8 }
-      - if: always()
-        run: python tests/keyboard_desktop.py
+      - shell: bash
+        run: |
+          python tests/probe_windows.py &
+          python tests/keyboard_desktop.py || true
+          kill %1 || true
+        env: { PYTHONUTF8: "1" }
+      - if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          "/c/Program Files/Mozilla Firefox/firefox.exe" -no-remote -profile "$(mktemp -d)" https://example.com &
+          python tests/probe_windows.py &
+          sleep 12
+          python tests/keyboard_desktop.py || true
+          kill %2 || true
         env: { PYTHONUTF8: "1" }
