@@ -6,7 +6,7 @@ import pytest
 
 from handmaker import POINT, make_hand
 from yeddin.application.gesture_recognition import NONE, Recognition
-from yeddin.application.swipes import StrokeSwipeDetector
+from yeddin.application.swipes import StrokeSwipeDetector, pace
 from yeddin.domain.features import MOTION_STEPS, POSE_SIZE
 
 FRAME_MS = 33
@@ -95,7 +95,7 @@ def test_a_swipe_counts_with_the_wrist_under_the_edge_of_the_picture(name):
     points = make_hand(extended=POINT, image_xy=tuple(hand.at.tolist())).landmarks
     assert points[0, 1] > 1.0 > points[5:, 1].max(), "the wrist is out of the picture, the fingers aren't"
     hand.move(0.8 * dx, 0.5 * dy, 0.3)
-    hand.rest(0.3)
+    hand.rest(0.8)
     assert hand.labels == [name]
 
 
@@ -180,7 +180,7 @@ def test_a_swipe_that_goes_well_past_home_counts():
     hand.move(0, -0.8, 0.3)
     hand.rest(0.3)
     hand.move(0, 2.0, 0.4)
-    hand.rest(0.5)
+    hand.rest(0.8)
     assert hand.labels == ["up", "down"]
 
 
@@ -189,7 +189,7 @@ def test_a_way_back_that_goes_too_far_needs_a_model_that_is_sure(confidence, lab
     hand = Hand(confidence=confidence)
     hand.move(0, -1.0, 0.25)
     hand.move(0, 1.9, 0.35)
-    hand.rest(0.5)
+    hand.rest(0.8)
     assert hand.labels == labels
 
 
@@ -236,3 +236,76 @@ def test_the_gate_must_have_been_held():
     hand.move(-1.0, 0, 0.3)
     hand.rest(0.5)
     assert hand.labels == ["left"]
+
+
+def flick_up_with_a_run_up(hand, *, stays=0.1):
+    """The finger rests pointing up: down it goes, not very fast, and up in a flick, to where it was."""
+    hand.move(0, 1.2, 0.45)
+    hand.rest(stays)
+    hand.move(0, -1.2, 0.2)
+
+
+@pytest.mark.parametrize("stays", [0.0, 0.2, 0.4])
+def test_the_run_up_of_a_flick_up_is_not_a_swipe_down(stays):
+    hand = Hand(confidence=0.7)
+    for _ in range(4):
+        flick_up_with_a_run_up(hand, stays=stays)
+        hand.rest(0.3)  # too short a rest to be sure where the hand is at home
+    assert hand.labels == ["up"] * 4
+
+
+def test_a_run_up_that_the_model_did_not_see_is_not_needed():
+    class OnlyUp(ToldModel):
+        def predict(self, x):
+            probs = super().predict(x)
+            probs[0, 0] += probs[0, 4]
+            probs[0, 4] = 0
+            return probs
+
+    hand = Hand(detector=StrokeSwipeDetector(OnlyUp(0.7), mirrored=True))
+    flick_up_with_a_run_up(hand)
+    hand.rest(2.5)
+    hand.move(0, 1.2, 0.3)
+    hand.move(0, -1.2, 0.6)  # but this one comes back slowly
+    hand.rest(0.5)
+    assert hand.labels == ["up"]
+
+
+def test_a_swipe_down_counts_as_soon_as_the_hand_comes_back_slowly():
+    hand = Hand(confidence=0.7)
+    hand.move(0, 1.2, 0.3)
+    assert hand.labels == [], "it could still be a run-up"
+    hand.move(0, -1.2, 0.6)
+    assert hand.labels == ["down"]
+
+
+def test_a_swipe_down_counts_when_the_hand_stays_down():
+    hand = Hand(confidence=0.7)
+    hand.move(0, 1.2, 0.3)
+    hand.rest(0.7)
+    assert hand.labels == ["down"]
+    hand.rest(1.0)
+    assert hand.labels == ["down"]
+
+
+def test_a_swipe_down_counts_when_the_hand_is_gone_after_it():
+    hand = Hand(confidence=0.7)
+    hand.move(0, 1.2, 0.3)
+    t = hand.t
+    found = [r for k in range(1, 20) if (r := hand.detector.update(t + k * FRAME_MS, None)) is not None]
+    assert [r.label for r in found] == ["swipe_down"]
+
+
+def test_a_dip_before_a_flick_to_the_side_is_not_a_swipe_down():
+    hand = Hand(confidence=0.7)
+    hand.move(0, 0.8, 0.25)
+    hand.move(1.6, 0, 0.3)
+    hand.rest(1.0)
+    assert hand.labels == ["right"]
+
+
+def test_the_pace_is_the_same_with_a_slow_camera():
+    fast, slow = np.arange(0, 400, 33), np.arange(0, 400, 66)
+    path = lambda t: 1.2 / (1 + np.exp(-(t - 200) / 25))  # noqa: E731
+    assert pace(slow, path(slow)) == pytest.approx(pace(fast, path(fast)), rel=0.12)
+    assert pace(fast, -path(fast)) == 0, "only the way asked for"

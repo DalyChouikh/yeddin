@@ -28,6 +28,8 @@ import numpy.typing as npt
 from record_gestures import POSE_LABELS, ROW_SUFFIX, SWIPES
 
 from yeddin import __version__
+from yeddin.application.gesture_recognition import KNUCKLES
+from yeddin.application.swipes import pace, quickness
 from yeddin.core.paths import data_dir
 from yeddin.domain.features import (
     FEATURES_VERSION,
@@ -37,9 +39,9 @@ from yeddin.domain.features import (
     motion_window,
     pose_vector,
 )
-from yeddin.domain.hand import FloatArray, Handedness
+from yeddin.domain.hand import FloatArray, Handedness, Landmark
 from yeddin.infrastructure.model_store import sha256_of
-from yeddin.infrastructure.recordings import NO_SEGMENT, LabelKind, Recording
+from yeddin.infrastructure.recordings import DISCARDED, NO_SEGMENT, LabelKind, Recording
 
 MANIFEST = Path(__file__).resolve().parents[1] / "dataset" / "recordings.toml"
 FORMAT = 1
@@ -66,6 +68,16 @@ _SWIPE_POINTS = [5, 9, 13, 17, 8, 12, 16, 20]
 WIND_UPS, _WIND_UP_WINDOWS = 2, 8
 _LOOKS_LIKE_A_SWIPE = 0.7
 BEFORE, WOUND, WINDING = "before", "wound", "winding"  # how their groups end: before the swing, after it, during it
+#: A finger that rests pointing up must first go down for a flick up. RUN_UPS of each cued down swipe are played again
+#: that way, slowly down and fast up, and BACKS as they are, fast down and slowly up (``run_up_samples``).
+RUN_UPS, BACKS = 6, 4
+RUN_UP, BACK_UP = "run_up", "back_up"  # how their groups end
+_RUN_UP_WINDOWS = 4
+#: What tells them apart is the pace of the way up, weighed with that of the way down (``quickness``). Of 167 recorded
+#: down swipes, 95% came back up with less than 5.4; of 32 flicks up with a run-up, 94% went up with more than 5.6.
+QUICK, NOT_QUICK = 6.0, 5.0
+_DOWN_PACE, _UP_PACE, _BACK_PACE = (2.5, 10.0), (6.0, 12.0), (1.8, 5.5)  # palm lengths per second
+_STAYS_MS = (0.0, 550.0)  # how long the hand stays down
 
 
 @dataclass(frozen=True, slots=True)
@@ -399,6 +411,122 @@ def wind_up_samples(rec: Recording, prefix: str, out: Samples, skip: frozenset[s
                 add(version, swinging, none, f"{seg.name}/{WINDING}{n + 1}")
 
 
+def followed(points: FloatArray) -> FloatArray:
+    """How far down the hand is, from (n, 21, 3) points, as the app follows it (yeddin.application.swipes): the mean
+    of the knuckles and the index fingertip."""
+    return np.asarray((points[:, KNUCKLES, 1].mean(axis=1) + points[:, Landmark.INDEX_TIP, 1]) / 2)
+
+
+Moments = tuple[float, float, float, float]  # when the hand of a cued swipe left, arrived, left again, was back (ms)
+
+
+def gone_and_back(rec: Recording, segment: int) -> Moments | None:
+    """When the hand of a cued swipe left, arrived, left again and was back, in ms; None if it didn't come back."""
+    extent = swipe_extent(rec, segment)
+    if extent is None:
+        return None
+    first = int(np.flatnonzero(rec.segment == segment)[0])
+    part = np.arange(first, int(np.searchsorted(rec.t_ms, extent[2] + 1500)))
+    part = part[rec.found()[part] & (rec.segment[part] != DISCARDED)]
+    centre = rec.image[part][:, _SWIPE_POINTS, :2].mean(axis=1) * (1 if rec.mirrored else -1, 1)
+    t, travel = rec.t_ms[part].astype(float), centre @ SWIPE_DIRECTIONS[rec.segments[segment].label]
+    travel = travel - np.median(travel[t <= max(extent[0] - 60, t[0])])
+    peak = int(np.argmax(np.where(t <= extent[2] + 1, travel, -np.inf)))
+    there = np.flatnonzero(travel >= 0.95 * travel[peak])
+    left = int(there[(there >= peak) & (t[there] <= extent[2] + 1)].max(initial=peak))
+    after = np.flatnonzero(travel[left:] <= 0.12 * travel[peak])
+    before = np.flatnonzero(travel[:peak] <= 0.05 * travel[peak])
+    if not len(after) or not len(before):
+        return None
+    arrived = int(there[there <= peak][0])
+    return float(t[before[-1]]), float(t[arrived]), float(t[left]), float(t[left + after[0]])
+
+
+def replayed(
+    rec: Recording, moments: Moments, lasts: tuple[float, float, float], creep: float
+) -> tuple[Recording, tuple[float, float, float]]:
+    """The recording with that swipe at another pace: ``lasts`` says how long the hand takes to go
+    there, stays (it already comes back by the share ``creep``) and takes to come back, in ms. The clock is new: 0 is
+    when the hand leaves. Also when it arrives, starts to come back and is back."""
+    began, arrived, left, home = moments
+    marks = np.cumsum((0.0, *lasts))
+    t = np.arange(-MOTION_SECONDS * 1000 - 200, marks[-1] + 700, 1000 / 30)
+    now = np.where(t < 0, began + t, np.interp(t, marks, (began, arrived, left + creep * (home - left), home)))
+    now = np.where(t > marks[-1], home + t - marks[-1], now)
+    seen = rec.found()
+    when = rec.t_ms[seen].astype(float)
+    points = rec.image[seen].reshape(len(when), -1)
+    after = np.clip(np.searchsorted(when, now), 1, len(when) - 1)
+    share = np.clip((now - when[after - 1]) / (when[after] - when[after - 1]), 0, 1)[:, None]
+    image = (points[after - 1] * (1 - share) + points[after] * share).reshape(-1, *rec.image.shape[1:])
+    image[(when[after] - when[after - 1] > 200) | (now < when[0]) | (now > when[-1])] = np.nan
+    n = len(t)
+    version = dataclasses.replace(
+        rec, t_ms=t.round().astype(np.int64), image=image.astype(np.float32), segment=np.zeros(n, np.int16),
+        world=np.full((n, *rec.world.shape[1:]), np.nan, np.float32), n_hands=np.ones(n, np.int8),
+        handedness=np.full(n, str(rec.dominant_hand)), score=np.ones(n, np.float32),
+    )  # fmt: skip
+    return version, (float(marks[1]), float(marks[2]), float(marks[3]))
+
+
+def run_up_samples(rec: Recording, prefix: str, out: Samples, skip: frozenset[str] = frozenset()) -> None:
+    """The cued down swipes as flicks up with a run-up, and, as 'none', as down swipes from which the hand comes back.
+
+    Both are the hand that goes down and comes back up; only the pace differs. Nobody was asked for a run-up, and
+    people do it on their own: with the finger pointing up, there is no other way to flick up. Without these, the
+    model took the run-up for a down swipe and the flick for the hand coming back (DIFFICULTIES.md, 2026-12-26).
+    The run-up itself is left out: until the hand goes up again, it can't be told from a down swipe."""
+    rng = np.random.default_rng(zlib.crc32(prefix.encode()) + 1)
+    none, up = MOTION_CLASSES.index(NONE), MOTION_CLASSES.index("swipe_up")
+    for i, seg in enumerate(rec.segments):
+        if seg.label != "swipe_down" or seg.name.endswith(ROW_SUFFIX) or is_skipped(seg.name, skip):
+            continue
+        moments = gone_and_back(rec, i)
+        if moments is None:
+            continue
+        for n in range(RUN_UPS + BACKS):
+            quick = n < RUN_UPS
+            for _ in range(50):
+                sample = _paced(rec, moments, quick, rng)
+                if sample is not None:
+                    break
+            else:
+                continue
+            version, (_, leaves, back) = sample
+            ends = _window_ends(version.t_ms, leaves + 0.6 * (back - leaves), back + (350 if quick else 500))
+            for k in np.sort(rng.permutation(len(ends))[:_RUN_UP_WINDOWS]):
+                window = motion_window(version.t_ms, version.image, ends[k], version.aspect, mirrored=version.mirrored)
+                if window is not None:
+                    name = f"{RUN_UP if quick else BACK_UP}{n + 1}"
+                    out.add(window, up if quick else none, f"{prefix}/{seg.name}/{name}")
+
+
+def _paced(
+    rec: Recording, moments: Moments, quick: bool, rng: np.random.Generator
+) -> tuple[Recording, tuple[float, float, float]] | None:
+    """The swipe between ``moments`` replayed at a pace drawn at random; None if that pace isn't clearly one or the
+    other, a flick up or the hand coming back."""
+
+    def fastest(version: Recording, first: float, last: float, way: int) -> float:
+        part = (version.t_ms >= first - 40) & (version.t_ms <= last + 40) & version.found()
+        return pace(version.t_ms[part], way * followed(version.image[part]) / palm)
+
+    seen = (rec.t_ms >= moments[0] - 400) & (rec.t_ms <= moments[3]) & rec.found()
+    hand = rec.image[seen][:, [Landmark.WRIST, Landmark.MIDDLE_MCP]] * (rec.aspect, 1, rec.aspect)
+    palm = float(np.median(np.linalg.norm(hand[:, 1] - hand[:, 0], axis=1)))
+    began, arrived, left, home = moments
+    as_recorded = fastest(rec, began, arrived, 1), fastest(rec, left, home, -1)
+    wanted = [np.exp(rng.uniform(*np.log(p))) for p in (_DOWN_PACE, _UP_PACE if quick else _BACK_PACE)]
+    down_ms = max((arrived - began) * as_recorded[0] / wanted[0], 70)
+    up_ms = (home - left) * as_recorded[1] / wanted[1]
+    stay_ms = 0.0 if rng.random() < 1 / 3 else rng.uniform(*_STAYS_MS)
+    creep = rng.uniform(0, 0.3) if stay_ms > 150 and rng.random() < 0.5 else 0.0
+    version, marks = replayed(rec, moments, (down_ms, stay_ms, max(up_ms * (1 - creep), 70)), creep)
+    down, up = fastest(version, 0, marks[0], 1), fastest(version, marks[1], marks[2], -1)
+    like = quickness(up, down)
+    return (version, marks) if (like >= QUICK if quick else like <= NOT_QUICK) else None
+
+
 def ending(groups: npt.NDArray[np.str_], *endings: str) -> npt.NDArray[np.bool_]:
     """Which examples have a group that ends in one of these, whatever its number."""
     return np.array([g.rsplit("/", 1)[-1].rstrip("0123456789") in endings for g in groups.tolist()], bool)
@@ -418,6 +546,7 @@ def build(sources: list[Source], data: Path, out: Path) -> dict[str, object]:
         stats = motion_samples(rec, prefix, source.use, motions, source.skip)
         if LabelKind.MOTION in source.use:
             wind_up_samples(rec, prefix, motions, source.skip)
+            run_up_samples(rec, prefix, motions, source.skip)
         dropped += stats.dropped
         returns += stats.returns
         pauses += stats.pauses

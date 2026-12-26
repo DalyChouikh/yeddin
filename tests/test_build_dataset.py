@@ -9,15 +9,21 @@ from pathlib import Path
 import numpy as np
 import pytest
 from build_dataset import (
+    BACK_UP,
     MOTION_CLASSES,
     POSE_CLASSES,
+    RUN_UP,
     Samples,
     Source,
     build,
+    followed,
+    gone_and_back,
     load_manifest,
     motion_samples,
     named,
     pose_samples,
+    replayed,
+    run_up_samples,
     swipe_extent,
     swipe_extents,
     wind_up_samples,
@@ -25,6 +31,7 @@ from build_dataset import (
 )
 
 from handmaker import FIST, OPEN, make_hand
+from yeddin.application.swipes import quickness
 from yeddin.domain.features import MOTION_SECONDS, MOTION_STEPS, POSE_SIZE
 from yeddin.domain.hand import Handedness, TrackingResult
 from yeddin.infrastructure.recordings import NO_SEGMENT, LabelKind, Recording, RecordingWriter, Segment
@@ -202,6 +209,40 @@ def test_a_wind_up_is_none_and_the_swipe_after_it_is_one(tmp_path: Path) -> None
     kinds = {(g.split("/")[-1].rstrip("0123456789"), MOTION_CLASSES[y]) for g, y in zip(out.group, out.y, strict=True)}
     assert {("before", "none"), ("wound", "swipe_right")} <= kinds
     assert not any(kind in ("before", "winding") and label != "none" for kind, label in kinds)
+
+
+def _record_down(path: Path) -> Recording:
+    """A cued swipe down: 0.3 image heights in 0.3 s, back from 1.0 to 1.4 s."""
+    writer = RecordingWriter((Segment("swipe_down/1", "swipe_down", MOTION, 2.0, "swipe down"),), Handedness.RIGHT)
+    for k in range(round((PAUSE_S + 3.0) * 1000 / FRAME_MS)):
+        s = k * FRAME_MS / 1000 - PAUSE_S
+        hand = make_hand(extended=OPEN, image_xy=(0.5, _swipe_x(max(s, 0.0), 0.3)))
+        writer.add(TrackingResult(k * FRAME_MS, (hand,), 5.0), 0 if 0 <= s < 2.0 else NO_SEGMENT)
+    settings = {"camera": {"mirror": True}, "control": {"dominant_hand": "Right"}}
+    writer.save(path, {"participant": "T1", "created": CREATED, "frame_size": (640, 480), "settings": settings})
+    return Recording.load(path)
+
+
+def test_a_swipe_down_can_be_replayed_at_another_pace(tmp_path: Path) -> None:
+    rec = _record_down(tmp_path / "down.npz")
+    moments = gone_and_back(rec, 0)
+    assert moments is not None
+    assert np.diff(moments) == pytest.approx([300, 300, 400], abs=70)
+    slow, (arrives, leaves, back) = replayed(rec, moments, (600.0, 200.0, 100.0), creep=0.0)
+    assert (arrives, leaves, back) == (600, 800, 900)
+    y = np.interp([0, 300, 600, 800, 900], slow.t_ms, followed(slow.image)) - followed(rec.image)[70]
+    assert y == pytest.approx([0, 0.15, 0.3, 0.3, 0], abs=0.04)
+
+
+def test_a_flick_up_after_a_run_up_is_one_and_the_hand_coming_back_up_is_none(tmp_path: Path) -> None:
+    out = Samples()
+    run_up_samples(_record_down(tmp_path / "down.npz"), PREFIX, out)
+    kinds = {(g.split("/")[-1].rstrip("0123456789"), MOTION_CLASSES[y]) for g, y in zip(out.group, out.y, strict=True)}
+    assert kinds == {(RUN_UP, "swipe_up"), (BACK_UP, "none")}
+
+
+def test_the_faster_the_way_up_and_the_slower_the_way_down_the_more_it_is_a_flick() -> None:
+    assert quickness(8, 4) > quickness(8, 8) > quickness(4, 4) > quickness(4, 8)
 
 
 def test_the_hand_coming_back_is_not_a_swipe(tmp_path: Path) -> None:
