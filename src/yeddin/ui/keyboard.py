@@ -201,8 +201,9 @@ def place_for(size: tuple[int, int], area: QRect, clicked: QPoint) -> QPoint:
     width, height = size
     x = area.left() + (area.width() - width) // 2
     bottom = area.top() + area.height() - height - _MARGIN
-    # A field is higher than the point that was clicked in it, and a list of suggestions opens below.
-    covers = clicked.y() > bottom - 2 * _MARGIN
+    # A field is higher than the point that was clicked in it, and a list of suggestions opens below. What lies outside
+    # the area, like the search box in the taskbar of Windows, is never covered.
+    covers = bottom - 2 * _MARGIN < clicked.y() <= area.bottom()
     return QPoint(x, area.top() + _MARGIN if covers else bottom)
 
 

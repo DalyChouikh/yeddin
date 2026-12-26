@@ -109,6 +109,8 @@ def test_it_lies_at_the_bottom_unless_that_was_clicked():
     area = QRect(0, 0, 1536, 824)
     assert place_for((898, 337), area, QPoint(300, 200)) == QPoint(319, 473)
     assert place_for((898, 337), area, QPoint(300, 600)) == QPoint(319, 14)
+    in_the_taskbar = QPoint(300, 850)
+    assert place_for((898, 337), area, in_the_taskbar) == QPoint(319, 473)
     beside = QRect(1536, 0, 1920, 1040)
     assert beside.contains(QRect(place_for((898, 337), beside, QPoint(1600, 1000)), beside.size() / 4))
 
