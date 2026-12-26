@@ -3,7 +3,7 @@ on: { push: { branches: [claude/wonderful-cannon-jx666g] } }
 permissions: { contents: read }
 jobs:
   probe:
-    strategy: { fail-fast: false, matrix: { runner: [windows-latest, macos-15] } }
+    strategy: { fail-fast: false, matrix: { runner: [macos-15] } }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 12
     steps:
