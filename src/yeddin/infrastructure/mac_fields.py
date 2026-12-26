@@ -10,6 +10,7 @@ if sys.platform != "darwin":
 
 import ctypes
 import logging
+import os
 from ctypes import CDLL, POINTER, byref, c_bool, c_float, c_int32, c_long, c_uint32, c_void_p
 from functools import cache
 
@@ -59,7 +60,10 @@ class AccessibilityFields:
 
     def focused(self) -> TextField | None:
         # Asked of the app, not of the whole system: that fails on macOS 15 (-25204).
-        app = _ax().AXUIElementCreateApplication(mac.app_in_front())
+        front = mac.app_in_front()
+        if front in (0, os.getpid()):  # Yeddin has no text fields, and would have to answer from this thread
+            return None
+        app = _ax().AXUIElementCreateApplication(front)
         _ax().AXUIElementSetMessagingTimeout(app, _PATIENCE_S)
         element = self._get(app, "AXFocusedUIElement")
         _ax().CFRelease(app)

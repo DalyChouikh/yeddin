@@ -3,6 +3,7 @@
 Prints what happened line by line, and as the last line what was seen after each step, as JSON.
 """
 
+import faulthandler
 import json
 import logging
 import os
@@ -23,6 +24,7 @@ from yeddin.ui.app import App, Interface, prepare
 from yeddin.ui.backend import Phase
 
 logging.basicConfig(level=logging.DEBUG)
+faulthandler.dump_traceback_later(60, exit=True)  # where every thread is, if it hangs
 prepare()
 app = App(sys.argv)
 app.setQuitOnLastWindowClosed(False)
@@ -88,6 +90,8 @@ def key(name) -> QQuickItem:
 def press(*names):
     for name in names:
         click(place(key(name)))
+        if name in ("language", "page"):
+            wait(0.3)  # other keys, which have to find their places
 
 
 def read():

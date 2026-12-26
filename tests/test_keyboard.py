@@ -138,8 +138,7 @@ def watch(fields_for, clicks=1):
     for _ in range(clicks):
         watcher.ask()
     time.sleep(0.9)
-    watcher.end()
-    assert watcher.wait(3000)
+    assert watcher.end()
     return heard
 
 

@@ -13,11 +13,12 @@ from __future__ import annotations
 import logging
 import queue
 import sys
+import threading
 import time
 from collections.abc import Callable
-from typing import Any, override
+from typing import Any
 
-from PySide6.QtCore import Property, QLocale, QObject, QPoint, QRect, Qt, QThread, Signal, Slot
+from PySide6.QtCore import Property, QLocale, QObject, QPoint, QRect, Qt, Signal, Slot
 from PySide6.QtGui import QCursor, QGuiApplication
 from PySide6.QtQuick import QQuickWindow
 
@@ -33,6 +34,7 @@ log = logging.getLogger(__name__)
 #: When the system is asked after a click, in seconds. A program needs a moment to move the keyboard; one that has
 #: never been asked before, like a browser, needs a longer one.
 _ASK_AFTER_S = (0.12, 0.3, 0.6)
+_END_WITHIN_S = 2.0
 _MARGIN = 14  # between the keyboard and the edge of the screen
 _LETTER, _SHARE = 76, 0.70  # a letter's width: at most this, and the whole keyboard at most this much of the screen
 
@@ -47,24 +49,36 @@ if sys.platform == "linux":
     _FLAGS |= Qt.WindowType.BypassWindowManagerHint
 
 
-class Watcher(QThread):
-    """Asks what has the keyboard, some time after each click."""
+class Watcher(QObject):
+    """Asks what has the keyboard, some time after each click.
+
+    Its thread is Python's, not Qt's: if a program that hangs still keeps it waiting when Yeddin quits, it is simply
+    left behind, while Qt would end the whole app with a crash.
+    """
 
     answered = Signal(object)  # True: a text field was clicked; False: something else; None: neither
 
-    def __init__(self, build: Callable[[], TextFields], parent: QObject | None = None) -> None:
-        super().__init__(parent)
+    def __init__(self, build: Callable[[], TextFields]) -> None:
+        super().__init__()
         self._build = build
         self._clicks: queue.SimpleQueue[float | None] = queue.SimpleQueue()
+        self._ending = threading.Event()
+        self._thread = threading.Thread(target=self._run, name="text fields", daemon=True)
+
+    def start(self) -> None:
+        self._thread.start()
 
     def ask(self) -> None:
         self._clicks.put(time.monotonic())
 
-    def end(self) -> None:
+    def end(self) -> bool:
+        """Whether it ended in time."""
+        self._ending.set()
         self._clicks.put(None)
+        self._thread.join(_END_WITHIN_S)
+        return not self._thread.is_alive()
 
-    @override
-    def run(self) -> None:
+    def _run(self) -> None:
         try:
             fields = self._build()
         except OSError as exc:
@@ -82,9 +96,9 @@ class Watcher(QThread):
         click = fields.cursor()
         field: TextField | None = None
         for wait in _ASK_AFTER_S:
-            time.sleep(max(at + wait - time.monotonic(), 0))
+            self._ending.wait(max(at + wait - time.monotonic(), 0))
             if not self._clicks.empty():
-                return  # there is a newer click
+                return  # there is a newer click, or it is over
             if (field := fields.focused()) is not None:
                 break
         self.answered.emit(answer_to(field, click))
@@ -93,7 +107,8 @@ class Watcher(QThread):
 class KeyboardModel(QObject):
     """The keys, for ``Keyboard.qml``."""
 
-    changed = Signal()
+    rowsChanged = Signal()
+    shiftChanged = Signal()
     languageChanged = Signal(str)
     closed = Signal()
 
@@ -122,21 +137,24 @@ class KeyboardModel(QObject):
             for row in self._typing.rows()
         ]
 
-    rows = Property(list, _rows, notify=changed)
-    shift = Property(int, lambda self: int(self._typing.shift), notify=changed)
-    language = Property(str, lambda self: self._typing.layout.name, notify=changed)
+    rows = Property(list, _rows, notify=rowsChanged)
+    shift = Property(int, lambda self: int(self._typing.shift), notify=shiftChanged)
+    language = Property(str, lambda self: self._typing.layout.name, notify=rowsChanged)
 
     @Slot(str, str)
     def press(self, kind: str, text: str) -> None:
-        before = self._typing.language, self._typing.signs, self._typing.shift
+        keys = self._typing
+        language, signs, shift = keys.language, keys.signs, keys.shift
         try:
-            self._typing.press(Kind(kind), text)
+            keys.press(Kind(kind), text)
         except OSError as exc:
             log.warning("The key wasn't typed: %s", exc)
-        if self._typing.language != before[0]:
-            self.languageChanged.emit(self._typing.language)
-        if (self._typing.language, self._typing.signs, self._typing.shift) != before:
-            self.changed.emit()
+        if keys.shift is not shift:
+            self.shiftChanged.emit()
+        if (keys.language, keys.signs) != (language, signs):
+            self.rowsChanged.emit()
+        if keys.language != language:
+            self.languageChanged.emit(keys.language)
 
     @Slot()
     def close(self) -> None:
@@ -232,7 +250,7 @@ class Keyboard(QObject):
 
     def _watch(self) -> None:
         if self._watcher is None:
-            self._watcher = Watcher(self._fields, self)
+            self._watcher = Watcher(self._fields)
             self._watcher.answered.connect(self._on_answer)
             self._watcher.start()
 
@@ -241,9 +259,7 @@ class Keyboard(QObject):
             return
         self._watcher = None
         watcher.answered.disconnect(self._on_answer)
-        watcher.finished.connect(watcher.deleteLater)
-        watcher.end()
-        if not watcher.wait(3000):
+        if not watcher.end():
             log.warning("The program that was asked for its text field doesn't answer")
 
     def _place(self) -> None:
