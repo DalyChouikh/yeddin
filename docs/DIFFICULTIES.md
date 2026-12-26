@@ -1242,7 +1242,7 @@ The wait of the entry above was tried in use, on a second screen recording: 81 s
 
 "In time" is within 0.6 s of the finger's fastest moment. In the middle, "previous" now counts 13 ms after it.
 
-**Pinches that weren't.** The pose model takes a finger that points down over a hanging thumb for a pinch, and is sure of it. Measured in the image, those fingertips were 0.24 to 0.40 palm lengths apart, and real pinches 0.08 to 0.20. The limit was 0.40 and is 0.28 now, for the button, the page and the picture on the screen. The page was held for 0.5 s instead of 11, and a pinch shown for 1.8 s instead of 15. Real pinches are held as before: 99.5% of the time, and 84% with the hand turned (86% before).
+**Pinches that weren't.** The pose model takes a finger that points down over a hanging thumb for a pinch, and is sure of it. Measured in the image, those fingertips were 0.24 to 0.40 palm lengths apart, and real pinches 0.08 to 0.20. The limit was 0.40 and is 0.28 now, for the button, the page and the picture on the screen. The page was held for 0.5 s instead of 11, and a pinch shown for 1.8 s instead of 15. Real pinches are held as before: 99.5% of the time, and 75% with the hand turned.
 
 A finger that has just flicked down also looks like a fist, and twice muted the sound. A fist now starts to count one second after a swipe.
 
@@ -1268,7 +1268,7 @@ A finger that has just flicked down also looks like a fist, and twice muted the 
 
 **What changed.**
 - **The thumb is measured against the whole last joint of a folded index** (`domain/geometry.py`). A touch is now 0.05 to 0.24, open 0.29 to 0.45. Pinches in the older recordings measure as before.
-- **A "fist" with the thumb on the folded index is a pinch** (`domain/gestures.py`), if the index tip isn't far below its knuckle and the thumb keeps away from the middle finger. A fist has it the other way round: of 1979 pictures of fists, 4 are taken for a pinch, and none clicks.
+- **A "fist" with the thumb on the folded index is a pinch** (`domain/gestures.py`), if the index tip isn't far below its knuckle and the thumb keeps away from the middle finger. A fist has it the other way round: of 1979 pictures of fists, 14 are taken for a pinch (5 before). One of the 15 recorded fists clicks, for 0.07 s, while the hand is still closing.
 - **Letting go is judged by how much farther apart the fingers are than they were** (`application/pinch.py`): 0.13 for a click, 0.22 for a pinch held longer than half a second.
 - **Two pictures are enough** when the hand is still and the model sure. Some quick pinches have no third.
 - **Play and pause** use the same distance, and one picture that looks like a fist no longer spoils the pinch that follows.
@@ -1280,18 +1280,41 @@ A finger that has just flicked down also looks like a fist, and twice muted the 
 | With the back of the hand to the camera, of 9 | 2 | 6 |
 | From the first touch to the click, in the middle | 70 ms | 33 ms |
 | From the last touch to letting go, in the middle | 330 ms | 100 ms |
-| Left clicks a minute, people who only point (20 for testing, 45 minutes) | 0.07 | 0.04 |
-| The same, all 50 people (53 minutes) | 0.06 | 0.06 |
-| Long pinches held, straight and turned | 99.5% and 84% | 99.6% and 86% |
+| Left clicks a minute, people who only point (20 for testing, 45 minutes) | 0.07 | 0.02 |
+| The same, all 50 people (53 minutes) | 0.09 | 0.06 |
+| Long pinches held, straight and turned | 99.5% and 75% | 99.2% and 87% |
 | Swipes found in the cued recordings, of 419 | 411 | 411 |
 
 In swipe mode, 28 of 47 quick pinches play or pause, and 4 did before. Most of the others are the first of two pinches less than a quarter of a second apart: those two count as one.
 
-**The first attempt clicked too much.** With "fist means pinch" alone, false clicks on the 50 people rose from 0.06 to 0.34 a minute: a hand that sinks into a loose fist after pointing lays its thumb on the index as well. In most of them the last joint of the index didn't point down, so the rule now asks for that, and for a calm hand.
+**A mistake in the measuring.** While this was built, the false clicks were counted with stored answers of the pose model of 1.3.1, not of the one in the app: for the strangers' hands, 28% of the pictures were named differently. "Fist means pinch" alone then seemed to click six times as often as before, so the rule also asks for a folded index and a calm hand. Counted again with the right model, those two conditions make no difference (0.06 a minute with and without). They cost no pinch either, and stay. The table is from the second count.
 
 **What isn't known, or not solved.**
 - The limits were found on this recording, of one person, and the same recording gives the numbers above. The people who only point say something about false clicks, but nothing about real pinches from the front.
 - With 15 pictures a second, as in dim light, 16 to 19 of the 25 are found, because a quick pinch then lasts one or two pictures. Before, it was 3 or 4.
 - Pinches so quick that the finger is hardly lifted in between still count as one.
-- Play or pause that no step asked for: 11 in 72 minutes of the own recordings, 4 before; and 6 in 147 minutes of strangers who do all sorts of gestures, 1 before. Looked at one by one, thumb and index did meet in nearly all of them.
+- Play or pause that nobody asked for: 6 in 37 minutes of strangers who do all sorts of gestures, 3 before. Looked at one by one, thumb and index met each time. In 41 minutes of the own recordings, 4, two of them where pinches were asked for; 1 before.
 - The pose model still doesn't know this pinch. Recordings of it, from more people, would be better than the rule.
+
+## 2026-12-26 · Is 1.4.0 better than 1.3.1?
+
+Both versions, each with its own models, on the same hands:
+
+| | 1.3.1 | 1.4.0 |
+|---|---|---|
+| Quick pinches that click (third recording, of 48) | 2 | 44 |
+| "Next" found in time (first two recordings, of 37) | 6 | 33 |
+| "Previous" found in time (second recording, of 42) | 3 | 29 |
+| Swipes nobody made, those two recordings | 43 | 1 |
+| Swipes on cue, of 419 | 412 | 411 |
+| Swipes nobody made, cued recordings | 36 | 18 |
+| False swipes a minute, 20 people who only point (11 minutes) | 6.1 | 0.18 |
+| False clicks a minute, left and right, the same people (45 minutes) | 21 | 0.15 |
+| Play or pause nobody asked for, the same people (37 minutes) | 0 | 6 |
+| Work per picture in swipe mode, without the hand tracker | 4.7 ms | 4.1 ms |
+
+In the third recording, 1.3.1 pressed the button once and held it for 8.6 seconds, then for 11.8: it never saw the fingers open.
+
+**What got worse.** More quick pinches count, so more unasked ones do too. A flick down on cue is found 50 times of 54 instead of 53, and the slowest tenth of those come 0.4 s later, because Yeddin waits when it isn't sure which way is meant. The right button can't be held any more, and a pinch in the middle of a fast move doesn't click.
+
+**What the table can't say.** The rules of 1.4.0 were built on the three recordings of its first four rows, all of one person. The rows about strangers weren't used to build the rules, but strangers only show what shouldn't count. How well other people's own flicks and pinches are found is not known.

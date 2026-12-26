@@ -4,7 +4,7 @@ What changed in each version, for the people who use Yeddin. The section of a ve
 
 ## 1.4.0
 
-- **Far fewer clicks you didn't make.** Pointing with the thumb near your other fingers, or moving your hand fast, hardly ever clicks now. On 20 people Yeddin had never seen, who only point, false clicks fell from about 20 a minute to one in four minutes. Pinch once your hand has slowed down.
+- **Far fewer clicks you didn't make.** Pointing with the thumb near your other fingers, or moving your hand fast, hardly ever clicks now. On 20 people Yeddin had never seen, who only point, false clicks fell from about 20 a minute to one in six minutes. Pinch once your hand has slowed down.
 - **Pinching with your palm to the camera clicks.** Until now that worked mostly from the side. Quick pinches in a row each count, and the click comes sooner. The same goes for play and pause in swipe mode.
 - **The right click is a tap:** touch your middle finger with your thumb and let go.
 - **"Next" and "previous" both work, without a wait.** To flick up, a finger first swings down, and Yeddin took the swing for the flick. Now it learns within a few flicks which of the two you mean, and counts it while your finger is still moving. When you change from one to the other, the first flick can still be missed.
