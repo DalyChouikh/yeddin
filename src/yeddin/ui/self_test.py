@@ -122,6 +122,8 @@ def run_self_test(folder: Path) -> int:
     def picture(name: str) -> None:
         window.grabWindow().save(str(folder / f"{name}.png"))
         step(name)
+        if name == "live":
+            _picture_keyboard(interface, folder)
 
     _wait(1500)
     _check_fonts()
@@ -136,8 +138,6 @@ def run_self_test(folder: Path) -> int:
     interface.backend.show(packet)
     _wait(1500)
     picture("live")
-    _picture_keyboard(interface, folder)
-    step("keyboard")
     interface.backend._begin_practice()
     interface.backend.show(packet)
     _wait(1500)
