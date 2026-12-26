@@ -73,6 +73,22 @@ def browser(name, command):
     except OSError as exc:
         print("  not there", exc)
         return
+    wanted[0] = "page"
+    end = time.monotonic() + 25
+    while not done[0] and time.monotonic() < end:
+        time.sleep(0.02)
+    if sys.platform == "darwin" and name == "Firefox":
+        try:
+            subprocess.run(["open", "-a", "Firefox"], capture_output=True, timeout=10)
+        except subprocess.TimeoutExpired:
+            print("     couldn't bring it to the front")
+    if "slow" in name:
+        mac_details(True)
+    for _ in range(5):
+        t = time.monotonic()
+        fields.prepare()
+        print("     prepared in", round((time.monotonic() - t) * 1000), "ms")
+        time.sleep(1)
     for id_ in IDS:
         wanted[0], done[0] = id_, ""
         end = time.monotonic() + 25
@@ -129,7 +145,7 @@ def win_details():
     )
 
 
-def mac_details():
+def mac_details(tell=False):
     import ctypes
 
     from yeddin.infrastructure import mac, mac_fields
@@ -141,6 +157,8 @@ def mac_details():
     app = ax.AXUIElementCreateApplication(pid)
     name = subprocess.run(["ps", "-p", str(pid), "-o", "comm="], capture_output=True, text=True).stdout.strip()
     print("     front", pid, name.rsplit("/", 1)[-1])
+    if tell:
+        print("     enhanced:", ax.AXUIElementSetAttributeValue(app, mac_fields._name("AXEnhancedUserInterface"), yes))
 
 
 told = set()
@@ -157,7 +175,7 @@ elif sys.platform == "darwin":
     text = Path(tempfile.mkdtemp()) / "a.txt"
     text.write_text("words")
     browser("Chrome", ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", *CHROMIUM, fresh(), url])
-    browser("Edge", ["/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge", *CHROMIUM, fresh(), url])
+    browser("Edge slow", ["/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge", *CHROMIUM, fresh(), url])
     firefox = "/Applications/Firefox.app/Contents/MacOS/firefox"
     browser("Firefox", [firefox, "-no-remote", "-profile", fox(), url])
     text = Path(tempfile.mkdtemp()) / "a.txt"
