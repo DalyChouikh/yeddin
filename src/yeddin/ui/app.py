@@ -81,7 +81,12 @@ class Interface:
         self._hotkey.activated.connect(self.backend.toggle_control)
         self._hotkey.register()
         self.tray = Tray(self.backend, QIcon(str(ICON)), self.open, leave)
-        self.updates = Updates(self.backend, self.tray.tell_update)  # looks only once it is started
+        self.updates = Updates(self.backend)  # looks by itself only once it is started
+        self.updates.found.connect(self.tray.tell_newer)
+        self.updates.nothing_newer.connect(self.tray.tell_newest)
+        self.updates.failed.connect(self.tray.tell_no_answer)
+        self.updates.checking.connect(self.tray.set_checking)
+        self.tray.checkAsked.connect(self.updates.check_now)
         self.backend.quitAsked.connect(leave)
         self.backend.hideAsked.connect(self._hide)
 

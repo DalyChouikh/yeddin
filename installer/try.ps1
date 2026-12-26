@@ -15,6 +15,15 @@ function Wait-For($seconds, $condition) {
     while ((Get-Date) -lt $end) { if (& $condition) { return $true }; Start-Sleep -Milliseconds 200 }
     return $false
 }
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+function Notification($about) {  # what is written on it, as a screen reader finds it
+    $all = [Windows.Automation.Condition]::TrueCondition
+    foreach ($window in [Windows.Automation.AutomationElement]::RootElement.FindAll("Children", $all)) {
+        if ($window.Current.ClassName -ne "Windows.UI.Core.CoreWindow" -and $window.Current.Name -notmatch "notification") { continue }
+        $parts = @($window.FindAll("Descendants", $all) | ForEach-Object { "$($_.Current.AutomationId)=$($_.Current.Name)" })
+        if ("$parts" -match $about) { return $parts }
+    }
+}
 function Install { (Start-Process $setup $quiet -Wait -PassThru).ExitCode }
 function Shown($process) { $process.Refresh(); -not $process.HasExited -and $process.MainWindowHandle -ne 0 }
 
@@ -75,3 +84,29 @@ $remove = Get-Item "$env:LOCALAPPDATA\Programs\Yeddin\unins000.exe"
 Start-Process $remove.FullName $quiet -Wait
 Check "it can be removed from there" (Wait-For 20 { -not (Test-Path (Split-Path $app)) })
 Check "which ends it" ($fourth.WaitForExit(5000))
+
+# The update most people make: 1.4.0 runs, and the new setup is started over it.
+Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v1.4.0/Yeddin-1.4.0-setup.exe" -OutFile build/last.exe
+Start-Process (Get-Item build/last.exe) $quiet -Wait
+'{"version": 1, "camera": {"zoom": 1.5}}' | Set-Content $settings -Encoding ascii
+$last = Start-Process $app -PassThru
+Check "1.4.0 runs" ((Wait-For 60 { Shown $last }) -and (Get-Item $app).VersionInfo.ProductVersion -eq "1.4.0")
+Check "the new setup installs over it" ((Install) -eq 0)
+Check "1.4.0 had to end for it" ($last.WaitForExit(5000))
+$version = (Get-Item $app).VersionInfo.ProductVersion
+Check "the new version is in its place" ($version -ne "1.4.0" -and $setup.EndsWith("Yeddin-$version-setup.exe"))
+$listed = Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | Where-Object DisplayName -Match "Yeddin"
+Check "Windows lists one Yeddin, the new one" (@($listed).Count -eq 1 -and $listed.DisplayVersion -eq $version)
+
+$now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+(Get-Content $settings -Raw) -replace '"version": 1', "`"version`": 1, `"updates`": {`"newest`": `"99.0.0`", `"asked`": $now}" |
+    Set-Content $settings -Encoding ascii
+$new = Start-Process $app -PassThru
+[void](Wait-For 40 { $script:written = Notification "99\.0\.0"; $null -ne $script:written })
+Write-Output "on the notification: $($written -join ' | ')"
+Check "it was told about the newer version" (Wait-For 20 { (Get-Content $settings -Raw) -match '"told": "99\.0\.0"' })
+Check "with the settings from before" ((Get-Content $settings -Raw) -match "1\.5")
+if ($written) { Check "in Yeddin's name" ("$written" -match "=Yeddin( |$)" -and "$written" -notmatch "Python") }
+Stop-Process $new
+[void]$new.WaitForExit(5000)
+Start-Process $remove.FullName $quiet -Wait

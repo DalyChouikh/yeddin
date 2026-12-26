@@ -10,12 +10,11 @@ from __future__ import annotations
 import json
 import logging
 import time
-from collections.abc import Callable
 
-from PySide6.QtCore import QObject, QTimer, QUrl, Slot
+from PySide6.QtCore import QObject, QTimer, QUrl, Signal, Slot
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkProxy, QNetworkReply, QNetworkRequest
 
-from yeddin.core.version import finished_version
+from yeddin.core.version import finished_version, is_newer
 from yeddin.ui.backend import Backend, Phase
 
 log = logging.getLogger(__name__)
@@ -42,11 +41,18 @@ def _question(address: str) -> QNetworkRequest:
 
 
 class Updates(QObject):
-    """``tell`` shows the notification: once for each version, and never while the camera is on."""
+    """By itself it says only that there is a newer version: once for each, and never while the camera is on. Whoever
+    asks for it with ``check_now`` gets an answer in any case."""
 
-    def __init__(self, backend: Backend, tell: Callable[[str], None], address: str = NEWEST) -> None:
+    found = Signal(str)
+    nothing_newer = Signal()
+    failed = Signal()
+    checking = Signal(bool)  # because it was asked to
+
+    def __init__(self, backend: Backend, address: str = NEWEST) -> None:
         super().__init__(backend)
-        self._backend, self._tell, self._address = backend, tell, address
+        self._backend, self._address = backend, address
+        self._asked_to = False
         self._net = QNetworkAccessManager(self)
         self._net.setProxy(QNetworkProxy(QNetworkProxy.ProxyType.NoProxy))
         self._reply: QNetworkReply | None = None
@@ -66,20 +72,31 @@ class Updates(QObject):
         self._drop()
 
     @Slot()
+    def check_now(self) -> None:
+        self._asked_to = True
+        self.checking.emit(True)
+        self._ask()
+
+    @Slot()
     def _look(self) -> None:
         self._timer.start(LOOK_MS)
         self._tell_if_quiet()
         settings = self._backend.settings.updates
         # A clock that was set back must not keep it from asking.
         asked_today = 0 <= time.time() - settings.asked < DAY_S
-        if settings.check and not asked_today and self._reply is None:
+        if settings.check and not asked_today:
+            self._ask()
+
+    def _ask(self) -> None:
+        if self._reply is None:
             self._reply = self._net.get(_question(self._address))
             self._reply.finished.connect(self._on_answer)
 
     @Slot()
     def _on_options(self) -> None:
         if not self._backend.settings.updates.check:
-            self._drop()
+            if not self._asked_to:
+                self._drop()
         elif self._timer.interval() == LOOK_MS:  # the first look is over, and it may just have been switched on
             self._look()
 
@@ -89,22 +106,35 @@ class Updates(QObject):
         if reply is None:
             return
         reply.deleteLater()
+        asked_to, self._asked_to = self._asked_to, False
+        if asked_to:
+            self.checking.emit(False)
         status = reply.attribute(QNetworkRequest.Attribute.HttpStatusCodeAttribute)
         if status is None:  # no internet, most likely. It wasn't asked, so the next look tries again.
             log.info("GitHub can't be reached: %s", reply.errorString())
+            if asked_to:
+                self.failed.emit()
             return
         newest = _newest_in(bytes(reply.read(_LONGEST_ANSWER).data())) if status == 200 else ""
         log.info("GitHub answered (%s): the newest version is %s", status, newest or "not said")
         self._backend.answered(newest, time.time())
-        self._tell_if_quiet()
+        if not asked_to:
+            self._tell_if_quiet()
+        elif is_newer(newest, str(self._backend.version)):
+            self._say(newest)
+        else:
+            (self.nothing_newer if newest else self.failed).emit()
 
     @Slot()
     def _tell_if_quiet(self) -> None:
         version = self._backend.newer_version
         quiet = self._backend.state in (Phase.IDLE, Phase.ERROR)
         if version and quiet and version != self._backend.settings.updates.told:
-            self._backend.told(version)
-            self._tell(version)
+            self._say(version)
+
+    def _say(self, version: str) -> None:
+        self._backend.told(version)
+        self.found.emit(version)
 
     def _drop(self) -> None:
         reply, self._reply = self._reply, None

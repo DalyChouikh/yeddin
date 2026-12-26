@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 from collections.abc import Callable
 
-from PySide6.QtCore import QObject, QRectF, Qt, Slot
+from PySide6.QtCore import QObject, QRectF, Qt, Signal, Slot
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
@@ -40,22 +40,25 @@ def _menu_bar_icon() -> QIcon:
 class Tray(QObject):
     """``open_window`` and ``leave`` are what the menu's first and last lines do."""
 
+    checkAsked = Signal()  # for a newer version
+
     def __init__(
         self, backend: Backend, icon: QIcon, open_window: Callable[[], None], leave: Callable[[], None]
     ) -> None:
         super().__init__(backend)
         self._backend, self._open_window = backend, open_window
-        self._started_here = False
+        self._started_here = self._checking = False
         self.menu = QMenu()
         first = self.menu.addAction(f"Open {APP_NAME}", open_window)
         self.menu.setDefaultAction(first)
-        self.update = self.menu.addAction("", backend.openDownloads)
         self.menu.addSeparator()
         self.camera = self.menu.addAction("", self._toggle_camera)
         self.control = self.menu.addAction("Control the computer")
         self.control.setCheckable(True)
         self.control.triggered.connect(backend.toggle_control)
         self.menu.addSeparator()
+        self.updates = self.menu.addAction("", self._on_updates)
+        self.updates.setVisible(backend.can_update)
         self.menu.addAction(f"Quit {APP_NAME}", leave)
 
         self.icon = QSystemTrayIcon(_menu_bar_icon() if _MAC else icon, self)
@@ -75,8 +78,26 @@ class Tray(QObject):
         if not _MAC:  # there, the app stays in the Dock as every app does
             self.note(f"{APP_NAME} is still running", "Click its icon to open it, or right-click it to quit.")
 
-    def tell_update(self, version: str) -> None:
+    @Slot(str)
+    def tell_newer(self, version: str) -> None:
         self.note(f"{APP_NAME} {version} is out", "Click here to get it.", self._backend.openDownloads)
+
+    @Slot()
+    def tell_newest(self) -> None:
+        self.note(f"{APP_NAME} is up to date", f"You have version {self._backend.version}.")
+
+    @Slot()
+    def tell_no_answer(self) -> None:
+        self.note(
+            "Couldn't check for updates",
+            "GitHub didn't answer. Click here to look yourself.",
+            self._backend.openDownloads,
+        )
+
+    @Slot(bool)
+    def set_checking(self, checking: bool) -> None:
+        self._checking = checking
+        self._refresh()
 
     def note(self, title: str, text: str, on_click: Callable[[], None] | None = None) -> None:
         self._on_note = on_click or self._open_window
@@ -93,8 +114,11 @@ class Tray(QObject):
         self.camera.setEnabled(phase is not Phase.STOPPING)
         self.control.setEnabled(phase is Phase.LIVE)
         self.control.setChecked(bool(self._backend.enabled))
-        self.update.setText(f"Get {APP_NAME} {self._backend.newer_version}")
-        self.update.setVisible(bool(self._backend.newer_version))
+        newer = self._backend.newer_version
+        self.updates.setText(
+            "Checking for updates" if self._checking else f"Get {APP_NAME} {newer}" if newer else "Check for updates"
+        )
+        self.updates.setEnabled(not self._checking)
         self.icon.setToolTip(f"{APP_NAME}: the camera is on" if running else APP_NAME)
 
     @Slot()
@@ -111,6 +135,13 @@ class Tray(QObject):
     @Slot()
     def _on_note_clicked(self) -> None:
         self._on_note()
+
+    @Slot()
+    def _on_updates(self) -> None:
+        if self._backend.newer_version:
+            self._backend.openDownloads()
+        else:
+            self.checkAsked.emit()
 
     @Slot()
     def _toggle_camera(self) -> None:

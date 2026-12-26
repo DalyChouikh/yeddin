@@ -6,6 +6,8 @@ What changed in each version, for the people who use Yeddin. The section of a ve
 
 **Yeddin tells you when there is a new version.** A notification leads to the download, once for each version and never while the camera is on. After that, a green dot on the settings button reminds you, and the link is at the bottom of the settings. Yeddin downloads nothing by itself.
 
+**To look yourself,** right-click the icon beside the clock and choose **Check for updates**.
+
 - **For this, Yeddin now uses the internet.** Once a day it asks GitHub for the number of the newest version. Nothing about you, your camera or your computer is in the question; GitHub sees the internet address it comes from, as every website does. To switch it off, use **Check for updates** in the settings.
 - **This is the last version you have to hear about yourself.** Older ones can't tell you about new ones.
 

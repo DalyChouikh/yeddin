@@ -59,7 +59,7 @@ The app isn't signed with a paid certificate, so Windows may say *Windows protec
 
 **Ctrl+Alt+G** switches control off and on from any app. **Closing the window** leaves Yeddin running beside the clock: click its icon to open it, right-click it to quit. If you'd rather have the X quit, choose that in the settings, under Close button.
 
-**When a new version is out,** Yeddin tells you. Install it over the old one, and your settings stay.
+**When a new version is out,** Yeddin tells you. You can also right-click its icon beside the clock and choose **Check for updates**. Run the new setup without removing anything: it takes the old version's place, and your settings stay.
 
 **It works best** with light on your hand rather than behind it, and your whole hand in the picture. Sitting far from the camera? Raise **Zoom** in the settings. Does your arm get tired? Lower **Reach**, and smaller movements will cross the screen.
 
@@ -70,11 +70,11 @@ The app isn't signed with a paid certificate, so Windows may say *Windows protec
 
 Both are new in 1.1.0. If something doesn't work, [tell me](https://github.com/DalyChouikh/yeddin/issues). The files are on the [release page](https://github.com/DalyChouikh/yeddin/releases/latest).
 
-**Macs with an Apple chip, macOS 15 or newer.** Open the `.dmg` and drag Yeddin into Applications. The app isn't signed with a paid certificate, so macOS refuses to open it at first: go to System Settings, **Privacy & Security**, scroll down and choose **Open Anyway**. When you press Start, macOS asks for the camera, then for **Accessibility**, which is what lets an app move the mouse.
+**Macs with an Apple chip, macOS 15 or newer.** Open the `.dmg` and drag Yeddin into Applications. The app isn't signed with a paid certificate, so macOS refuses to open it at first: go to System Settings, **Privacy & Security**, scroll down and choose **Open Anyway**. When you press Start, macOS asks for the camera, then for **Accessibility**, which is what lets an app move the mouse. To update, quit Yeddin, drag the new one into Applications and choose **Replace**; macOS then asks for both again.
 
-**Ubuntu, Debian, Mint.** Install the `.deb` with a double click, or with `sudo apt install ./Yeddin-*.deb`.
+**Ubuntu, Debian, Mint.** Install the `.deb` with a double click, or with `sudo apt install ./Yeddin-*.deb`. A newer one takes its place the same way.
 
-**Arch, Fedora and other Linux systems (x64).** Unpack the `.tar.gz` and start `Yeddin` in it. On Arch, first make sure that the libraries it uses are there:
+**Arch, Fedora and other Linux systems (x64).** Unpack the `.tar.gz` and start `Yeddin` in it. To update, quit Yeddin and delete its folder before you unpack the new one. On Arch, first make sure that the libraries it uses are there:
 
 ```bash
 sudo pacman -S --needed mesa libglvnd libxtst libxrandr libxi libxrender wayland xorg-xwayland fontconfig freetype2 dbus glib2

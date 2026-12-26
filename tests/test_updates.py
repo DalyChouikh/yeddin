@@ -117,7 +117,10 @@ class Rig:
     def __init__(self, address, updates=None):
         self.saved, self.told = [], []
         self.backend = Backend(Settings(updates=updates or UpdateSettings()), self.saved.append, "1.5.0")
-        self.updates = Updates(self.backend, self.told.append, address)
+        self.updates = Updates(self.backend, address)
+        self.updates.found.connect(self.told.append)
+        self.updates.nothing_newer.connect(lambda: self.told.append("nothing newer"))
+        self.updates.failed.connect(lambda: self.told.append("no answer"))
         self.updates.start()
 
     @property
@@ -126,6 +129,13 @@ class Rig:
 
     def look(self):
         self.updates._look()
+        self.finish()
+
+    def check_now(self):
+        self.updates.check_now()
+        self.finish()
+
+    def finish(self):
         end = time.monotonic() + 5
         while self.updates._reply is not None and time.monotonic() < end:
             wait(5)
@@ -207,6 +217,9 @@ def test_the_stores_copy_never_asks(rig, github, monkeypatch):
     r = rig(newest="1.6.0")
     assert not r.updates._timer.isActive()
     assert (r.backend.options["canUpdate"], r.backend.newer_version) == (False, "")
+    interface = Interface(Settings(), lambda _: None)
+    assert not interface.tray.updates.isVisible()
+    interface.close()
 
 
 def test_the_notification_waits_until_the_camera_is_off(rig):
@@ -255,6 +268,35 @@ def test_closing_in_the_middle_of_a_question_is_safe(rig, github):
     assert (r.told, r.state.asked) == ([], 0.0)
 
 
+def test_asked_to_check_it_answers_whatever_the_answer_is(rig, github):
+    """Also today for the second time, with the camera on, and with the daily question switched off."""
+    r = rig(asked=time.time(), told="1.6.0", check=False)
+    r.backend._set_phase(Phase.LIVE)
+    r.check_now()
+    github.tag = "v1.5.0"
+    r.check_now()
+    github.status = 403
+    r.check_now()
+    r.updates._address = "http://127.0.0.1:9/latest"
+    r.check_now()
+    assert r.told == ["1.6.0", "nothing newer", "no answer", "no answer"]
+    assert (len(github.asked), r.backend.newer_version) == (3, "")
+
+
+def test_asked_to_check_while_it_already_does_it_asks_once_and_answers(rig, github):
+    github.tag = "v1.5.0"
+    r = rig()
+    said = []
+    r.updates.checking.connect(said.append)
+    r.updates._look()
+    r.updates.check_now()
+    r.backend.setOption("updates", False)  # that ends only what nobody asked for
+    r.finish()
+    assert (len(github.asked), r.told, said) == (1, ["nothing newer"], [True, False])
+    r.backend.setOption("updates", True)
+    assert r.told == ["nothing newer"], "and by itself it stays silent"
+
+
 def test_the_address_is_githubs_and_only_the_interface_that_is_started_asks(app):
     assert NEWEST == "https://api.github.com/repos/DalyChouikh/yeddin/releases/latest"
     interface = Interface(Settings(), lambda _: None)
@@ -270,14 +312,24 @@ def test_the_window_the_icon_and_the_notification_lead_to_the_download(app, monk
     monkeypatch.setattr(tray.icon, "showMessage", lambda title, text, *_: notes.append((title, text)))
     items = window.findChildren(QQuickItem)
     (gear,) = (i for i in items if i.property("news") is not None and i.property("icon") == "settings")
-    assert (tray.update.isVisible(), gear.property("news")) == (False, False)
+    asked = []
+    monkeypatch.setattr(interface.updates, "_ask", lambda: asked.append(tray.updates.isEnabled()))
+    assert (tray.updates.text(), gear.property("news")) == ("Check for updates", False)
+    tray.updates.trigger()
+    assert (asked, tray.updates.text(), tray.updates.isEnabled()) == ([False], "Checking for updates", False)
+    interface.updates.checking.emit(False)
+    interface.updates.nothing_newer.emit()
+    assert (tray.updates.text(), tray.updates.isEnabled()) == ("Check for updates", True)
+    assert notes.pop() == ("Yeddin is up to date", "You have version 1.5.0.")
+    interface.updates.failed.emit()
+    assert notes.pop()[0] == "Couldn't check for updates"
 
     backend.answered("1.6.0", 1.0)
-    assert (tray.update.isVisible(), tray.update.text(), gear.property("news")) == (True, "Get Yeddin 1.6.0", True)
-    tray.tell_update("1.6.0")
+    assert (tray.updates.text(), gear.property("news")) == ("Get Yeddin 1.6.0", True)
+    interface.updates.found.emit("1.6.0")
     assert notes == [("Yeddin 1.6.0 is out", "Click here to get it.")]
     tray._on_note_clicked()
-    tray.update.trigger()
+    tray.updates.trigger()
     (link,) = (i for i in items if i.property("text") == "Get 1.6.0")
     next(i for i in link.childItems() if i.property("name") == "Get Yeddin 1.6.0, in the browser").clicked.emit()
     assert opened == ["https://github.com/DalyChouikh/yeddin/releases/latest"] * 3
@@ -288,7 +340,7 @@ def test_the_window_the_icon_and_the_notification_lead_to_the_download(app, monk
     window.setProperty("sheet", "settings")
     wait(300)
     backend.setOption("updates", False)
-    assert (tray.update.isVisible(), gear.property("news")) == (False, False)
+    assert (tray.updates.text(), gear.property("news")) == ("Check for updates", False)
     interface.close()
     assert [r.message for r in caplog.records if "QML" in r.message] == []
 
