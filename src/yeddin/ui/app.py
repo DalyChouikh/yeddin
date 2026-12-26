@@ -20,6 +20,7 @@ from PySide6.QtWidgets import QApplication
 import yeddin.ui.items  # noqa: F401 - registers the items painted in Python with QML
 from yeddin import APP_NAME, __version__
 from yeddin.core.paths import logs_dir
+from yeddin.core.session import name_on_windows
 from yeddin.core.settings import Settings
 from yeddin.ui.backend import Backend
 from yeddin.ui.hotkey import GlobalHotkey
@@ -147,6 +148,7 @@ class App(QApplication):
 def run_gui(settings: Settings, settings_path: Path, version: str = __version__) -> int:
     sys.excepthook = _log_uncaught
     prepare()
+    name_on_windows(ICON)
     app = App(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(__version__)

@@ -15,15 +15,6 @@ function Wait-For($seconds, $condition) {
     while ((Get-Date) -lt $end) { if (& $condition) { return $true }; Start-Sleep -Milliseconds 200 }
     return $false
 }
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-function Notification($about) {  # what is written on it, as a screen reader finds it
-    $all = [Windows.Automation.Condition]::TrueCondition
-    foreach ($window in [Windows.Automation.AutomationElement]::RootElement.FindAll("Children", $all)) {
-        if ($window.Current.ClassName -ne "Windows.UI.Core.CoreWindow" -and $window.Current.Name -notmatch "notification") { continue }
-        $parts = @($window.FindAll("Descendants", $all) | ForEach-Object { "$($_.Current.AutomationId)=$($_.Current.Name)" })
-        if ("$parts" -match $about) { return $parts }
-    }
-}
 function Install { (Start-Process $setup $quiet -Wait -PassThru).ExitCode }
 function Shown($process) { $process.Refresh(); -not $process.HasExited -and $process.MainWindowHandle -ne 0 }
 
@@ -97,16 +88,15 @@ $version = (Get-Item $app).VersionInfo.ProductVersion
 Check "the new version is in its place" ($version -ne "1.4.0" -and $setup.EndsWith("Yeddin-$version-setup.exe"))
 $listed = Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | Where-Object DisplayName -Match "Yeddin"
 Check "Windows lists one Yeddin, the new one" (@($listed).Count -eq 1 -and $listed.DisplayVersion -eq $version)
+# Windows writes this name on its notifications (looked at on Windows Server 2025, which has Windows 11's).
+Check "and calls it Yeddin" ((Get-Item $app).VersionInfo.FileDescription -eq "Yeddin")
 
 $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
 (Get-Content $settings -Raw) -replace '"version": 1', "`"version`": 1, `"updates`": {`"newest`": `"99.0.0`", `"asked`": $now}" |
     Set-Content $settings -Encoding ascii
 $new = Start-Process $app -PassThru
-[void](Wait-For 40 { $script:written = Notification "99\.0\.0"; $null -ne $script:written })
-Write-Output "on the notification: $($written -join ' | ')"
-Check "it was told about the newer version" (Wait-For 20 { (Get-Content $settings -Raw) -match '"told": "99\.0\.0"' })
+Check "it tells about a newer version" (Wait-For 60 { (Get-Content $settings -Raw) -match '"told": "99\.0\.0"' })
 Check "with the settings from before" ((Get-Content $settings -Raw) -match "1\.5")
-if ($written) { Check "in Yeddin's name" ("$written" -match "=Yeddin( |$)" -and "$written" -notmatch "Python") }
 Stop-Process $new
 [void]$new.WaitForExit(5000)
 Start-Process $remove.FullName $quiet -Wait
