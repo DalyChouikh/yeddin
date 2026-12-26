@@ -14,7 +14,6 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QPoint, QPointF
-from PySide6.QtGui import QCursor
 from PySide6.QtQuick import QQuickItem
 
 from yeddin.application.gesture_control import ControlState, ControlStatus
@@ -42,8 +41,8 @@ def wait(seconds):
         time.sleep(0.005)
 
 
-def buttons():
-    """Pressing and letting go of the real button, where the cursor is."""
+def pointer():
+    """The real mouse, as Yeddin moves it."""
     if sys.platform == "win32":
         from yeddin.infrastructure.win_input import SendInputPointer
 
@@ -57,12 +56,17 @@ def buttons():
     return XTestPointer()
 
 
-mouse = buttons()
+mouse = pointer()
+
+
+def go(at):
+    size = app.primaryScreen().size()
+    mouse.move_to(at.x() / (size.width() - 1), at.y() / (size.height() - 1))
 
 
 def click(at, hold=0.08):
     """As the hand does it."""
-    QCursor.setPos(at)
+    go(at)
     wait(0.15)
     mouse.press(MouseButton.LEFT)
     wait(hold)
@@ -129,7 +133,7 @@ try:
     look("field")
     seen["clear of the field"] = not window.geometry().contains(parts["field"])
     if window.isVisible():
-        QCursor.setPos(place(key("h")))
+        go(place(key("h")))
         wait(0.3)
         picture("keyboard")
         press("shift", "h", "i", "space", "1")
@@ -137,12 +141,12 @@ try:
         press("back")
         look("one less")
         e = place(key("e"))
-        QCursor.setPos(e)
+        go(e)
         wait(0.1)
         mouse.press(MouseButton.LEFT)
         wait(0.7)
         picture("relatives")
-        QCursor.setPos(e - QPoint(0, key("e").property("height")))
+        go(e - QPoint(0, key("e").property("height")))
         wait(0.2)
         mouse.release(MouseButton.LEFT)
         look("a relative")
