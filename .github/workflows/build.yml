@@ -48,10 +48,6 @@ jobs:
       - name: The same with the package for the Microsoft Store
         if: runner.os == 'Windows'
         run: installer/store/try.ps1
-      - name: How Windows names a notification
-        if: runner.os == 'Windows'
-        continue-on-error: true
-        run: python installer/probe.py
       - name: Open it, and let it look for a newer version
         if: runner.os == 'Linux'
         run: |

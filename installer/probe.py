@@ -31,7 +31,7 @@ def show(text: str, own: bool) -> None:
     app = QApplication(sys.argv[:1])
     tray = QSystemTrayIcon(QIcon(str(ICON)))
     tray.show()
-    QTimer.singleShot(1500, lambda: tray.showMessage(text, "Click here to get it.", tray.icon(), 6000))
+    QTimer.singleShot(1000, lambda: tray.showMessage(text, "Click here to get it.", tray.icon(), 8000))
     QTimer.singleShot(20000, app.quit)
     app.exec()
 
@@ -61,32 +61,55 @@ def records() -> None:
         db.close()
 
 
-def look(title: str, command: list[str]) -> None:
-    print(f"===== {title}", flush=True)
-    process = subprocess.Popen(command)  # noqa: S603
+def press(*keys: int) -> None:
+    for key in keys:
+        ctypes.windll.user32.keybd_event(key, 0, 0, 0)
+    for key in reversed(keys):
+        ctypes.windll.user32.keybd_event(key, 0, 2, 0)
+
+
+def picture(name: str) -> None:
     screen = QApplication.primaryScreen()
     area = screen.geometry()
-    shots = []
-    for _ in range(22):
-        time.sleep(1)
-        shots.append(screen.grabWindow(0, area.width() - 420, area.height() - 260, 420, 260).toImage())
-        QApplication.processEvents()
+    image = screen.grabWindow(0, area.width() - 420, 0, 420, area.height()).toImage()
+    buffer = QBuffer()
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    image.save(buffer, "JPG", 60)
+    text = base64.b64encode(buffer.data().data()).decode()
+    print("NAME", name)
+    for i in range(0, len(text), 4000):
+        print("PICTURE", text[i : i + 4000], flush=True)
+
+
+def quiet() -> int:
+    state = ctypes.c_int()
+    ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state))
+    return state.value
+
+
+def look(name: str, command: list[str], close: str = "") -> None:
+    print(f"===== {name}, state {quiet()} (5 is: shown)", flush=True)
+    process = subprocess.Popen(command)  # noqa: S603
+    time.sleep(4)
+    if close:  # its first notification comes when its window is closed
+        for _ in range(20):
+            window = ctypes.windll.user32.FindWindowW(None, close)
+            if window:
+                time.sleep(3)
+                ctypes.windll.user32.PostMessageW(window, 0x10, 0, 0)
+                break
+            time.sleep(1)
+        print("window:", window)
+        time.sleep(3)
+    picture(name + "-banner")
+    press(0x5B, 0x4E)  # Windows+N opens the notification centre
+    time.sleep(3)
+    picture(name + "-centre")
+    press(0x1B)
+    time.sleep(1)
     records()
     process.kill()
     process.wait()
-
-    def differs(image) -> int:
-        a, b = image.scaled(42, 26), shots[0].scaled(42, 26)
-        return sum(a.pixel(x, y) != b.pixel(x, y) for x in range(42) for y in range(26))
-
-    best = max(shots, key=differs)
-    print("changed:", [differs(s) for s in shots])
-    buffer = QBuffer()
-    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
-    best.save(buffer, "JPG", 70)
-    text = base64.b64encode(buffer.data().data()).decode()
-    for i in range(0, len(text), 4000):
-        print("PICTURE", text[i : i + 4000], flush=True)
 
 
 if __name__ == "__main__":
@@ -94,14 +117,6 @@ if __name__ == "__main__":
         show(sys.argv[2], own=sys.argv[3] == "own")
         sys.exit()
     app = QApplication(sys.argv[:1])
-    state = ctypes.c_int()
-    ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state))
-    print("notification state (5 is: shown):", state.value, sys.getwindowsversion())
-    settings = Path(os.environ["LOCALAPPDATA"], "Yeddin/settings.json")
-    settings.parent.mkdir(exist_ok=True)
-    settings.write_text(f'{{"version": 1, "updates": {{"newest": "99.0.0", "asked": {time.time()}}}}}')
-    look("the app", [str(ROOT / "dist/Yeddin/Yeddin.exe")])
-    settings.write_text(f'{{"version": 1, "updates": {{"newest": "98.0.0", "asked": {time.time()}}}}}')
-    look("yeddin from source", [sys.executable, "-m", "yeddin"])
+    look("app", [str(Path(os.environ["LOCALAPPDATA"], "Programs/Yeddin/Yeddin.exe"))], close="Yeddin")
     look("python", [sys.executable, __file__, "show", "Plain 97.0.0 is out", "plain"])
-    look("python with a name", [sys.executable, __file__, "show", "Named 96.0.0 is out", "own"])
+    look("named", [sys.executable, __file__, "show", "Named 96.0.0 is out", "own"])
