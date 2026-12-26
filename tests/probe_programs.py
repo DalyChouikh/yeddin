@@ -2,6 +2,7 @@
 """Temporary: what real programs say of their text fields."""
 
 import http.server
+import logging
 import os
 import shutil
 import subprocess
@@ -20,7 +21,8 @@ PAGE = """<title>Fields</title><body><p id=page tabindex=-1>Words</p><input id=i
 <script>async function go(){for(;;){let id=await(await fetch('/next')).text();
 document.getElementById(id).focus();await fetch('/done?'+id+document.hasFocus());await new Promise(r=>setTimeout(r,50))}};go()
 </script>"""
-IDS = "input password search textarea editable textbox readonly checkbox button select link page input".split()
+logging.basicConfig(level=logging.DEBUG, format="    %(message)s", stream=sys.stdout)
+IDS = "input textarea editable textbox readonly button page".split()
 wanted, done = [""], [""]
 
 
@@ -50,12 +52,16 @@ fields = build_fields()
 
 def ask(name):
     start, tries = time.monotonic(), []
-    for wait in (0.12, 0.3, 0.6, 1.5):
+    for wait in (0.12, 0.6):
         time.sleep(max(start + wait - time.monotonic(), 0))
         t = time.monotonic()
         tries.append((fields.focused(), round((time.monotonic() - t) * 1000)))
         if tries[-1][0] is not None:
             break
+    if sys.platform == "win32":
+        win_details()
+    if sys.platform == "darwin":
+        mac_details()
     print(f"  {name:22} {'FIELD' if tries[-1][0] is not None else 'no':6} {tries}", flush=True)
 
 
@@ -95,6 +101,49 @@ def fresh():
     return "--user-data-dir=" + tempfile.mkdtemp()
 
 
+def win_details():
+    """All that UI Automation says of the element with the keyboard."""
+    from ctypes import byref, c_void_p
+
+    from yeddin.infrastructure import win_fields as w
+
+    e = c_void_p()
+    w._call(fields._automation, w._GET_FOCUSED_ELEMENT, (c_void_p,), byref(e))
+    names = {30003: "kind", 30009: "keyboard", 30040: "text", 30043: "value", 30046: "read-only", 30022: "offscreen"}
+    names |= {30149: "edit pattern", 30119: "text2"}
+    print(
+        "    ",
+        {n: fields._property(e, k) for k, n in names.items()},
+        "text writable:",
+        fields._text_is_writable(e),
+        flush=True,
+    )
+
+
+def mac_details():
+    import ctypes
+
+    from yeddin.infrastructure import mac, mac_fields
+
+    ax = mac_fields._ax()
+    ax.AXIsProcessTrusted.restype = ctypes.c_bool
+    ax.AXUIElementCreateApplication.argtypes, ax.AXUIElementCreateApplication.restype = (ctypes.c_int,), ctypes.c_void_p
+    ax.AXUIElementSetAttributeValue.argtypes = (ctypes.c_void_p,) * 3
+    yes = ctypes.c_void_p.in_dll(ax, "kCFBooleanTrue")
+    space = mac.send(mac.cocoa_class("NSWorkspace"), "sharedWorkspace")
+    pid = mac.send(mac.send(space, "frontmostApplication"), "processIdentifier", returns=ctypes.c_int)
+    app = ax.AXUIElementCreateApplication(pid)
+    print("     trusted", ax.AXIsProcessTrusted(), "front", pid)
+    for name in (None, "AXManualAccessibility", "AXEnhancedUserInterface"):
+        if name:
+            print("     set", name, ax.AXUIElementSetAttributeValue(app, mac_fields._name(name), yes))
+            time.sleep(0.6)
+        out = ctypes.c_void_p()
+        err = ax.AXUIElementCopyAttributeValue(app, mac_fields._name("AXFocusedUIElement"), ctypes.byref(out))
+        role = fields._text(out.value, "AXRole") if out.value else None
+        print("     app's focus:", err, role, flush=True)
+
+
 if sys.platform == "win32":
     files = [Path(os.environ[v]) for v in ("ProgramFiles", "ProgramFiles(x86)")]
 
@@ -102,7 +151,11 @@ if sys.platform == "win32":
         return next((str(f / end) for f in files if (f / end).exists()), end)
 
     browser("Chrome", [find("Google/Chrome/Application/chrome.exe"), *CHROMIUM, fresh(), url])
-    browser("Edge", [find("Microsoft/Edge/Application/msedge.exe"), *CHROMIUM, fresh(), url])
+    if False:
+        browser("Edge", [find("Microsoft/Edge/Application/msedge.exe"), *CHROMIUM, fresh(), url])
+    browser("Firefox", [find("Mozilla Firefox/firefox.exe"), "-no-remote", "-profile", tempfile.mkdtemp(), url])
+    subprocess.run(["taskkill", "/f", "/im", "chrome.exe"], capture_output=True)
+    time.sleep(2)
     browser("Firefox", [find("Mozilla Firefox/firefox.exe"), "-no-remote", "-profile", tempfile.mkdtemp(), url])
     program("Notepad", ["notepad.exe"])
     program("Explorer", ["explorer.exe", "C:\\"])
@@ -128,6 +181,9 @@ $f.add_Shown({{ $t.Start() }}); $f.ShowDialog()"""
             ask(now)
         time.sleep(0.02)
 elif sys.platform == "darwin":
+    text = Path(tempfile.mkdtemp()) / "a.txt"
+    text.write_text("words")
+    program("TextEdit", ["open", "-a", "TextEdit", str(text)])
     browser("Chrome", ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", *CHROMIUM, fresh(), url])
     browser("Edge", ["/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge", *CHROMIUM, fresh(), url])
     firefox = "/Applications/Firefox.app/Contents/MacOS/firefox"
