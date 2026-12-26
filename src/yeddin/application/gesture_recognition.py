@@ -28,7 +28,7 @@ import numpy.typing as npt
 
 from yeddin.domain.features import MOTION_SECONDS, MOTION_STEPS, POSE_SIZE, motion_window, pose_vector, view_points
 from yeddin.domain.geometry import HandFeatures
-from yeddin.domain.gestures import NO_PINCH, Pose, PoseReading
+from yeddin.domain.gestures import NO_PINCH, Pose, PoseReading, is_front_pinch
 from yeddin.domain.hand import NUM_LANDMARKS, FloatArray, Hand
 from yeddin.domain.ports import GestureClassifier
 
@@ -109,8 +109,8 @@ class PoseRecognizer:
 
 class ModelPoseClassifier:
     """The pose model behind the ``PoseClassifier`` port: the pose it names (``Pose.NONE`` for a class the app doesn't
-    know) and the probability of each pose. What looks like an index pinch with the fingertips apart is a
-    pointing finger."""
+    know) and the probability of each pose. Two things the fingertips know better: an index pinch with the tips apart
+    is a pointing finger, and what looks like a fist can be an index pinch seen from the front."""
 
     def __init__(self, recognizer: PoseRecognizer) -> None:
         self._recognizer = recognizer
@@ -118,11 +118,16 @@ class ModelPoseClassifier:
         self._poses = [Pose(c) if c in known else Pose.NONE for c in recognizer.classes]
 
     def read(self, hand: Hand, features: HandFeatures) -> PoseReading:
-        probs = self._recognizer.probabilities(hand)
-        pose = self._poses[int(probs.argmax())]
+        chances = dict.fromkeys(self._poses, 0.0)
+        for pose, chance in zip(self._poses, self._recognizer.probabilities(hand).tolist(), strict=True):
+            chances[pose] += chance
+        if is_front_pinch(features):
+            chances[Pose.PINCH_INDEX] = chances.get(Pose.PINCH_INDEX, 0.0) + chances.get(Pose.FIST, 0.0)
+            chances[Pose.FIST] = 0.0
+        pose = max(chances, key=chances.__getitem__)
         if pose is Pose.PINCH_INDEX and features.touch_index > NO_PINCH:
             pose = Pose.POINT
-        return PoseReading(pose, dict(zip(self._poses, probs.tolist(), strict=True)))
+        return PoseReading(pose, chances)
 
 
 class PoseGate:

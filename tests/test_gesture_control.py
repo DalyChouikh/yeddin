@@ -16,13 +16,16 @@ FRAME_MS = 33
 
 
 class ScriptedPoses:
-    """Names whatever pose the test set."""
+    """Names whatever pose the test set; ``sure``: with a probability, as the model does."""
 
     def __init__(self):
         self.pose = Pose.NONE
+        self.sure = False
 
     def read(self, hand, features):
-        return PoseReading(self.pose)
+        return (
+            PoseReading(self.pose, {Pose.PINCH_INDEX: 0.02, self.pose: 0.95}) if self.sure else PoseReading(self.pose)
+        )
 
 
 class ScriptedSwipes:
@@ -195,6 +198,37 @@ def test_a_quick_pinch_in_swipe_mode_plays_or_pauses():
     assert rig.hold(Pose.POINT, 0.2).action == "Play, pause"
     assert rig.keys.taps == [SystemKey.PLAY_PAUSE]
     assert rig.scrolls() == []
+
+
+def test_a_quick_pinch_from_the_front_plays_or_pauses():
+    """There the open fingers are only 0.32 palm lengths apart, and the touching ones may look 0.22 apart."""
+    rig = Rig()
+    rig.to_swipe()
+    rig.poses.sure = True
+    rig.hold(Pose.POINT, 0.5, pinch="index", gap=0.029)
+    rig.hold(Pose.PINCH_INDEX, 0.15, pinch="index", gap=0.0195)
+    rig.hold(Pose.POINT, 0.5, pinch="index", gap=0.029)
+    assert rig.keys.taps == [SystemKey.PLAY_PAUSE]
+
+
+def test_two_quick_pinches_in_a_row_play_or_pause_once():
+    rig = Rig()
+    rig.to_swipe()
+    rig.poses.sure = True
+    for _ in range(2):
+        rig.hold(Pose.PINCH_INDEX, 0.1, pinch="index")
+        rig.hold(Pose.POINT, 0.13)
+    rig.hold(Pose.POINT, 0.4)
+    assert rig.keys.taps == [SystemKey.PLAY_PAUSE]
+
+
+def test_one_frame_that_looks_like_a_fist_does_not_spoil_the_next_quick_pinch():
+    rig = Rig()
+    rig.to_swipe()
+    rig.hold(Pose.FIST, 0.033, pinch="index")
+    rig.hold(Pose.PINCH_INDEX, 0.15, pinch="index")
+    rig.hold(Pose.POINT, 0.5)
+    assert rig.keys.taps == [SystemKey.PLAY_PAUSE]
 
 
 def test_what_is_not_a_quick_pinch():

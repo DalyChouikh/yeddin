@@ -80,7 +80,7 @@ _TOUCH_SLOP = 0.12  # palm lengths a pinch moves before the page follows, so a s
 #: frames and half of them. A pointing hand rests its thumb near the index finger, so the fingertips must have met
 #: (``_TAP_TOUCH``, palm lengths), having been apart just before (``_TAP_OPEN``) and being apart again after.
 _TAP_S, _TAP_TRAVEL, _TAP_SURE = 0.5, 0.2, 0.5
-_TAP_TOUCH, _TAP_OPEN, _TAP_OPEN_S = 0.20, 0.40, 0.4
+_TAP_TOUCH, _TAP_OPEN, _TAP_OPEN_S = 0.24, 0.30, 0.4
 #: Then it waits this long, in case the fingers only brushed as the hand set off for a swipe: a hand that moves farther
 #: than this (palm lengths) meanwhile isn't pinching to play or pause. Nor is one that comes back after a swipe.
 _TAP_WAIT_S, _TAP_LEAVES = 0.25, 0.25
@@ -451,6 +451,10 @@ class GestureController:
         where = (x * hand.aspect, anchor[1])
         if features.touch_index >= _TAP_OPEN:
             self._open_at = now
+        if reading.pose in _STILL and self._hold.pose not in _STILL:
+            self._pinch.miss()  # one frame named a still pose, as in mouse mode
+            self._wait_for_tap(now, where)
+            return
         if reading.pose in _STILL:
             self._pinch.watch(now, features, reading)
             self._let_go(now)

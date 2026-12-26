@@ -10,8 +10,16 @@ from yeddin.domain.gestures import Pose, PoseReading
 FRAME_S = 1 / 30
 
 
-def fingers(index=1.0, middle=1.0):
-    return HandFeatures(index, middle, (False, True, False, False, False), touch_index=index, touch_middle=middle)
+def fingers(index=1.0, middle=1.0, *, folded=False, height=1.0):
+    return HandFeatures(
+        index,
+        middle,
+        (False, True, False, False, False),
+        touch_index=index,
+        touch_middle=middle,
+        folded=folded,
+        index_height=height,
+    )
 
 
 def model(pose, chance=0.97):
@@ -53,7 +61,50 @@ def middle():
 
 # ------------------------------------------------------------------------------------------ the left button
 def test_a_pinch_counts_in_its_third_frame(index):
-    assert index.feed(fingers(index=0.1), model(Pose.PINCH_INDEX), 3) == [False, False, True]
+    assert index.feed(fingers(index=0.1), model(Pose.PINCH_INDEX, 0.7), 3) == [False, False, True]
+
+
+def test_a_sure_pinch_of_a_still_hand_counts_in_its_second_frame(index):
+    """A quick pinch at 30 pictures a second often has no third."""
+    assert index.feed(fingers(index=0.1), model(Pose.PINCH_INDEX), 2) == [False, True]
+    index.open()
+    assert index.feed(fingers(index=0.1), model(Pose.PINCH_INDEX), 3, speed=1.0) == [False, False, True]
+
+
+def test_one_frame_never_clicks(index):
+    assert not any(index.feed(fingers(index=0.1), model(Pose.PINCH_INDEX)))
+    assert not any(index.open())
+
+
+def test_quick_pinches_from_the_front_are_clicks_of_their_own(index):
+    """Seen from the front the open fingers are only 0.32 apart, less than a held pinch may open from the side."""
+    presses, held = 0, False
+    for _ in range(4):
+        for gap, pose, frames in ((0.32, Pose.POINT, 4), (0.12, Pose.PINCH_INDEX, 3)):
+            for now_held in index.feed(fingers(index=gap, folded=True, height=0.0), model(pose), frames):
+                presses += now_held and not held
+                held = now_held
+    assert presses == 4
+
+
+def test_a_drag_may_open_a_little_more_than_a_click(index):
+    index.feed(fingers(index=0.1), model(Pose.PINCH_INDEX), 5)
+    assert index.feed(fingers(index=0.28), model(Pose.PINCH_INDEX), 2) == [True, False]
+    index.open()
+    index.feed(fingers(index=0.1), model(Pose.PINCH_INDEX), 30)
+    assert all(index.feed(fingers(index=0.28), model(Pose.PINCH_INDEX), 5))
+
+
+def test_a_folded_index_needs_a_calm_hand(index):
+    """A hand that sinks into a loose fist looks the same, but moves."""
+    folded = fingers(index=0.1, folded=True, height=0.0)
+    assert not any(index.feed(folded, model(Pose.PINCH_INDEX, 0.7), 20, speed=1.8))
+    index.open()
+    assert index.feed(folded, model(Pose.PINCH_INDEX, 0.7), 3, speed=1.0)[-1]
+
+
+def test_an_index_flicked_down_over_the_thumb_does_not_click(index):
+    assert not any(index.feed(fingers(index=0.1, height=-0.5), model(Pose.PINCH_INDEX), 30))
 
 
 def test_a_pinch_seen_from_the_side_counts_when_the_model_is_sure(index):
@@ -92,7 +143,7 @@ def test_speed_does_not_drop_what_is_dragged(index):
 
 def test_a_thumb_that_rests_near_the_index_does_not_click(index):
     """Nearer by a little than it already was: the fingers haven't closed, unless the model is sure."""
-    index.feed(fingers(index=0.3), model(Pose.POINT), 30)
+    index.feed(fingers(index=0.28), model(Pose.POINT), 30)
     assert not any(index.feed(fingers(index=0.15), model(Pose.PINCH_INDEX, 0.7), 30))
 
 

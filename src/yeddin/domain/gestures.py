@@ -55,6 +55,21 @@ OPEN_PALM_MIN_PINCH = 0.45
 #: 95th percentile; docs/DIFFICULTIES.md, 2026-12-26).
 NO_PINCH = 0.28
 
+#: An index pinch in a hand that faces the camera: to the pose model it is a fist, because the index folds down. The
+#: fingers touch, as above; the index tip isn't far below its knuckle (in palm lengths, half of the fists had it under
+#: -0.36, half of these pinches above 0); and the thumb keeps away from the middle finger, across which a fist lays it.
+FRONT_PINCH_HEIGHT, FRONT_PINCH_MIDDLE = -0.15, 0.42
+
+
+def is_front_pinch(features: HandFeatures) -> bool:
+    return (
+        features.folded
+        and features.touch_index < NO_PINCH
+        and features.index_height > FRONT_PINCH_HEIGHT
+        and features.touch_middle > FRONT_PINCH_MIDDLE
+    )
+
+
 #: A fist: all four fingertips closer to the wrist than this (palm lengths, image). Measured on real recordings: a
 #: held fist gave 0.83-0.90 for the index; pinches, drags and normal use never had all four below 1.2 for more than
 #: 0.2 s, while the index alone went down to 0.87 during a held pinch, so one finger is not enough.

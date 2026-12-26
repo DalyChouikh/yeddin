@@ -11,8 +11,9 @@ DIFFICULTIES.md, 2026-12-26), so a click is also a movement (``_Closing``): the 
 stay closed for a moment, and the hand doesn't fly meanwhile. Those false clicks were made at 9 palm lengths a second
 in the middle, 95% of the real ones under 4.
 
-- **The left button** (``PinchDetector``) is held while the thumb and the index touch: a click, or a drag. Letting go is
-  judged by the more generous limits only, so what is dragged isn't dropped when the hand speeds up.
+- **The left button** (``PinchDetector``) is held while the thumb and the index touch: a click, or a drag. How far open
+  fingers are depends on the view: 0.40-0.50 from the side, 0.30-0.35 from the front. So it lets go by how much farther
+  apart they are than they were; the hand's speed doesn't count, or it would drop what is dragged.
 - **The right click** (``MiddleTap``) is a tap: the thumb touches the middle finger *and leaves it again*. A pointing
   hand rests its thumb there, in 48% of the frames of 30 people who point, so touching can't be the sign.
 
@@ -45,10 +46,20 @@ class _Limits:
 _TOUCHES, _HOLDS = _Limits(0.05, NO_PINCH, 2), _Limits(0.14, 0.34, 1)
 #: Under this distance the fingertips overlap in the image: whatever the model says, they haven't let go.
 _CONTACT = 0.20
+#: They have let go when, for two frames, they are this much farther apart than at their nearest. A pinch held longer is
+#: a drag, and gets more room. The nearest point rises slowly, as the hand turns.
+_OPENS, _DRAG_OPENS, _DRAG_S, _NEAREST_RISES = 0.13, 0.22, 0.5, 0.3  # palm lengths; seconds; palm lengths per second
 _RELEASE_FRAMES = 2
 _TOUCH_S = 0.06  # the fingers stay closed this long before it counts: three frames at 30 a second
+#: Two are enough when the model is this sure and the hand this still: else 4 of 48 recorded pinches were missed.
+_QUICK_S, _QUICK_SURE, _QUICK_STILL = 0.03, 0.8, 0.4
 _CLOSING_S = 0.6  # and were apart at most this long before
-_APART, _FAST = 0.35, 2.5  # palm lengths; palm lengths per second
+_APART, _FAST = 0.30, 2.5  # palm lengths; palm lengths per second
+#: A folded index is also what a hand makes that sinks into a loose fist, so there the hand must be calmer. In the
+#: recorded pinches from the front it never did more than 1.16.
+_FAST_FOLDED = 1.2
+#: An index that hangs this far below its knuckle has been flicked down over the thumb; 98% of real pinches are above.
+_HANGS = -0.3
 _SURE, _SURE_S = 0.9, 0.4  # a pinch this sure for this long counts, also when it closed while the hand was flying
 
 _TAP_APART, _TAP_TOUCH, _TAP_FAST = 0.42, 0.24, 2.0
@@ -72,7 +83,12 @@ class _Closing:
         """A frame in which the fingers weren't looked at: what touched before it doesn't count on."""
         self._touching = False
 
-    def update(self, now: float, distance: float, touches: bool) -> bool:
+    def open(self, now: float) -> None:
+        """They have just let go."""
+        self.reset()
+        self._apart_at = now
+
+    def update(self, now: float, distance: float, touches: bool, needs: float = _TOUCH_S) -> bool:
         if distance >= self._apart:
             self._apart_at = now
         if not touches:
@@ -80,7 +96,7 @@ class _Closing:
             return False
         if not self._touching:
             self._touching, self._since = True, now
-        return now - self._since >= _TOUCH_S and now - self._apart_at <= _CLOSING_S
+        return now - self._since >= needs and now - self._apart_at <= _CLOSING_S
 
 
 class PinchDetector:
@@ -91,7 +107,8 @@ class PinchDetector:
         self._closing = _Closing(_APART)
         self._closed = self._blocked = False
         self._opened = 0  # frames
-        self._sure_since = math.inf
+        self._nearest = self._sure_since = math.inf
+        self._open_at = self._seen_at = -math.inf
 
     @property
     def held(self) -> bool:
@@ -101,18 +118,26 @@ class PinchDetector:
         """Whether the pinch is held in this frame; ``speed`` is the hand's, in palm lengths per second."""
         touch, chance = features.touch_index, _chance(features, reading)
         if self._closed:
-            opened = touch > max(_CONTACT, self._limit(_HOLDS, chance) + self._gap)
+            self._nearest = min(touch, self._nearest + _NEAREST_RISES * (now - self._seen_at))
+            room = _OPENS if now - self._open_at < _DRAG_S else _DRAG_OPENS
+            opened = touch > max(_CONTACT, min(self._limit(_HOLDS, chance) + self._gap, self._nearest + room))
             self._opened = self._opened + 1 if opened else 0  # one bad frame doesn't drop what is dragged
             if self._opened >= _RELEASE_FRAMES:
                 self._closed = self._blocked = False
-                self._closing.reset()
+                self._closing.open(now)
         else:
-            touches = touch < self._limit(_TOUCHES, chance)
-            if not touches or (chance or 0.0) < _SURE:
+            sure = chance or 0.0
+            touches = touch < self._limit(_TOUCHES, chance) and features.index_height > _HANGS
+            if not touches or sure < _SURE:
                 self._sure_since = now
+            self._nearest = min(touch, self._nearest) if touches else math.inf
+            calm = speed <= (_FAST_FOLDED if features.folded else _FAST)
+            needs = _QUICK_S if sure >= _QUICK_SURE and speed <= _QUICK_STILL else _TOUCH_S
             # both are asked in every frame, because both remember
-            closed = self._closing.update(now, touch, touches and speed <= _FAST)
+            closed = self._closing.update(now, touch, touches and calm, needs)
             self._closed, self._opened = closed or now - self._sure_since >= _SURE_S, 0
+            self._open_at = now
+        self._seen_at = now
         return self.held
 
     def watch(self, now: float, features: HandFeatures, reading: PoseReading) -> None:
@@ -131,7 +156,8 @@ class PinchDetector:
         self._closing.reset()
         self._closed = self._blocked = False
         self._opened = 0
-        self._sure_since = math.inf
+        self._nearest = self._sure_since = math.inf
+        self._open_at = self._seen_at = -math.inf
 
     def _limit(self, limits: _Limits, chance: float | None) -> float:
         return self._on if chance is None else limits.at(chance)

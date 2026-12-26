@@ -53,4 +53,19 @@ def make_hand(
 
 OPEN = frozenset({"thumb", "index", "middle", "ring", "pinky"})
 FIST: frozenset[str] = frozenset()
+
+
+def front_pinch(*, gap: float = 0.0, drop: float = 0.0) -> Hand:
+    """An index pinch in a hand that faces the camera: the index folds down over the thumb, its tip below the thumb's.
+    ``gap``: metres between the thumb and the index; ``drop``: how much lower the index hangs."""
+    hand = make_hand(extended=frozenset({"index"}))
+    w = hand.world.copy()
+    x = float(w[L.INDEX_MCP, 0]) - 0.015  # it leans away from the other fingers
+    w[L.INDEX_PIP], w[L.INDEX_DIP], w[L.INDEX_TIP] = (x, 0.12, 0), (x, 0.115 - drop, 0), (x, 0.085 - drop, 0)
+    w[L.THUMB_IP], w[L.THUMB_TIP] = (x - 0.03, 0.08, 0), (x - gap, 0.108 - drop, 0)
+    image = hand.landmarks.copy()
+    image[:, 0], image[:, 1] = 0.5 + (w[:, 0] - w[L.INDEX_MCP, 0]), 0.5 - (w[:, 1] - w[L.INDEX_MCP, 1])
+    return Hand(landmarks=image, world=w, handedness=hand.handedness, score=hand.score)
+
+
 POINT = frozenset({"index"})

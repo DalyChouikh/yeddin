@@ -1,8 +1,8 @@
 import pytest
 
-from handmaker import FIST, OPEN, POINT, make_hand
+from handmaker import FIST, OPEN, POINT, front_pinch, make_hand
 from yeddin.domain.geometry import hand_features
-from yeddin.domain.gestures import Pose, RulePoseClassifier
+from yeddin.domain.gestures import Pose, RulePoseClassifier, is_front_pinch
 
 
 def test_open_hand_features():
@@ -45,6 +45,30 @@ def test_fist_is_told_apart_from_a_pinch_with_curled_fingers():
     classifier = RulePoseClassifier()
     assert classifier.classify(pinch, hand_features(pinch)) is not Pose.FIST
     assert classifier.classify(fist, hand_features(fist)) is Pose.FIST
+
+
+def test_a_pinch_from_the_front_touches_beside_the_index_tip():
+    """The folded index reaches past the thumb: their tips are apart although they touch."""
+    f = hand_features(front_pinch())
+    assert f.folded
+    assert f.pinch_index > 0.25, "the tips"
+    assert f.touch_index < 0.05, "the thumb and the last part of the index"
+    assert is_front_pinch(f)
+
+
+def test_a_front_pinch_needs_the_thumb_on_the_index():
+    f = hand_features(front_pinch(gap=0.035))
+    assert f.folded
+    assert f.touch_index > 0.3
+    assert not is_front_pinch(f)
+
+
+def test_neither_a_fist_nor_a_straight_index_is_a_front_pinch():
+    assert not is_front_pinch(hand_features(make_hand(extended=FIST)))
+    assert not is_front_pinch(hand_features(front_pinch(drop=0.05))), "the index hangs far below its knuckle"
+    straight = hand_features(make_hand(extended=POINT, pinch="index"))
+    assert not straight.folded
+    assert not is_front_pinch(straight)
 
 
 def test_reach_is_short_for_curled_fingers():

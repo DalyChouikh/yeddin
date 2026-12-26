@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from handmaker import FIST, OPEN, make_hand
+from handmaker import FIST, OPEN, front_pinch, make_hand
 from yeddin.application.gesture_recognition import (
     NONE,
     ModelPoseClassifier,
@@ -213,6 +213,35 @@ def test_an_index_pinch_with_the_fingertips_apart_is_a_pointing_finger() -> None
     reading = classifier.read(apart, hand_features(apart))
     assert reading.pose is Pose.POINT, "not the next likely pose: a fist would let go of what is held"
     assert reading.chance(Pose.PINCH_INDEX) == pytest.approx(0.7), "what the model said stays known"
+
+
+def test_what_looks_like_a_fist_can_be_an_index_pinch_from_the_front() -> None:
+    class Fist(_PoseModel):
+        classes = ("pinch_index", "fist", "point")
+
+        def predict(self, x: np.ndarray) -> np.ndarray:
+            return np.tile(np.array([0.1, 0.8, 0.1], np.float32), (len(x), 1))
+
+    classifier = ModelPoseClassifier(PoseRecognizer(Fist(), mirrored=True))
+    pinch, fist = front_pinch(), make_hand(extended=FIST)
+    reading = classifier.read(pinch, hand_features(pinch))
+    assert reading.pose is Pose.PINCH_INDEX
+    assert reading.chance(Pose.PINCH_INDEX) == pytest.approx(0.9)
+    assert reading.chance(Pose.FIST) == 0.0
+    assert classifier.read(fist, hand_features(fist)).pose is Pose.FIST
+
+
+def test_poses_the_app_does_not_know_count_together() -> None:
+    """Only a model of one's own has any; two of them must not hide behind each other."""
+
+    class Own(_PoseModel):
+        classes = ("wave", "point", "shaka")
+
+        def predict(self, x: np.ndarray) -> np.ndarray:
+            return np.tile(np.array([0.6, 0.3, 0.1], np.float32), (len(x), 1))
+
+    hand = make_hand(extended=frozenset({"index"}))
+    assert ModelPoseClassifier(PoseRecognizer(Own(), mirrored=True)).read(hand, hand_features(hand)).pose is Pose.NONE
 
 
 def _feed_shapes(detector: SwipeDetector, frames: list[tuple[float, frozenset[str]]]) -> list[tuple[int, Recognition]]:

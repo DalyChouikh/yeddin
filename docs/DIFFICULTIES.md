@@ -1256,3 +1256,42 @@ A finger that has just flicked down also looks like a fist, and twice muted the 
 - The first flick after changing direction is found about half the time, later ones 86%, in 60 mixes cut from the recordings. The mixes change direction far more often than people do, and there one swipe nobody made comes with every six that were asked for.
 - Flicks made with the finger alone, the hand still, are hardly seen by the model. They count only in a row with others.
 - With 15 pictures a second, as in dim light, 71% of the flicks in those mixes are found instead of 77%.
+
+## 2026-12-26 · Pinches seen from the front
+
+"I am trying to pinch to click, and it is not detecting it most of the time, but it is detecting it good sideways." A third screen recording shows it: 27 seconds of quick pinches, first with the palm to the camera and the index up, then from the side, then with the back of the hand. Every touch was marked by hand, picture by picture, and the hand points were read back from the drawing of the app itself, so that a replay sees what the app saw. The replay clicks at the same moments as the app had.
+
+**What was wrong.** From the front, the index folds down over the thumb, and three things follow:
+- **The distance was measured to the wrong place.** The tracker puts the tip of the folded index *past* the thumb. The two tips were 0.27 to 0.39 palm lengths apart while the fingers touched, and 0.31 to 0.40 while they were open. No limit can tell those apart.
+- **The pose model calls it a fist,** and is 80 to 100% sure. It has never been shown a pinch from the front.
+- **Open is less open.** From the side the fingers part by 0.40 to 0.50 between two quick pinches, from the front by 0.30 to 0.35. The button wanted 0.35 to be ready for a click, and 0.46 to let go, so two quick pinches from the side often became one long one.
+
+**What changed.**
+- **The thumb is measured against the whole last joint of a folded index** (`domain/geometry.py`). A touch is now 0.05 to 0.24, open 0.29 to 0.45. Pinches in the older recordings measure as before.
+- **A "fist" with the thumb on the folded index is a pinch** (`domain/gestures.py`), if the index tip isn't far below its knuckle and the thumb keeps away from the middle finger. A fist has it the other way round: of 1979 pictures of fists, 4 are taken for a pinch, and none clicks.
+- **Letting go is judged by how much farther apart the fingers are than they were** (`application/pinch.py`): 0.13 for a click, 0.22 for a pinch held longer than half a second.
+- **Two pictures are enough** when the hand is still and the model sure. Some quick pinches have no third.
+- **Play and pause** use the same distance, and one picture that looks like a fist no longer spoils the pinch that follows.
+
+| | Before | Now |
+|---|---|---|
+| Pinches from the front that click, of 25 | 4 | 25 |
+| From the side, of 14 | 8 | 13 |
+| With the back of the hand to the camera, of 9 | 2 | 6 |
+| From the first touch to the click, in the middle | 70 ms | 33 ms |
+| From the last touch to letting go, in the middle | 330 ms | 100 ms |
+| Left clicks a minute, people who only point (20 for testing, 45 minutes) | 0.07 | 0.04 |
+| The same, all 50 people (53 minutes) | 0.06 | 0.06 |
+| Long pinches held, straight and turned | 99.5% and 84% | 99.6% and 86% |
+| Swipes found in the cued recordings, of 419 | 411 | 411 |
+
+In swipe mode, 28 of 47 quick pinches play or pause, and 4 did before. Most of the others are the first of two pinches less than a quarter of a second apart: those two count as one.
+
+**The first attempt clicked too much.** With "fist means pinch" alone, false clicks on the 50 people rose from 0.06 to 0.34 a minute: a hand that sinks into a loose fist after pointing lays its thumb on the index as well. In most of them the last joint of the index didn't point down, so the rule now asks for that, and for a calm hand.
+
+**What isn't known, or not solved.**
+- The limits were found on this recording, of one person, and the same recording gives the numbers above. The people who only point say something about false clicks, but nothing about real pinches from the front.
+- With 15 pictures a second, as in dim light, 16 to 19 of the 25 are found, because a quick pinch then lasts one or two pictures. Before, it was 3 or 4.
+- Pinches so quick that the finger is hardly lifted in between still count as one.
+- Play or pause that no step asked for: 11 in 72 minutes of the own recordings, 4 before; and 6 in 147 minutes of strangers who do all sorts of gestures, 1 before. Looked at one by one, thumb and index did meet in nearly all of them.
+- The pose model still doesn't know this pinch. Recordings of it, from more people, would be better than the rule.
