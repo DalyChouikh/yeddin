@@ -1321,7 +1321,7 @@ In the third recording, 1.3.1 pressed the button once and held it for 8.6 second
 
 ## 2026-12-26 · A keyboard for the hand (1.6.0)
 
-**Why not the system's own.** Windows, GNOME and macOS each have one, but none can be relied on to come up for a click made by an app, and its keys are made for fingers on glass. Qt's own keyboard is under the GPL or a paid licence, which doesn't fit Yeddin's. So the keyboard is Yeddin's: large keys, and a key counts for the place where the fingers met, not where they came apart.
+**Why not the system's own.** I found no documented way for an app to bring up Windows' touch keyboard, and people report that the known tricks often fail on Windows 11. GNOME's isn't meant to be called from outside. Qt's own keyboard is under the GPL or a paid licence, which doesn't fit Yeddin's. So the keyboard is Yeddin's: large keys, and a key counts for the place where the fingers met, not where they came apart.
 
 **Typing isn't pressing keys.** The computer may have a French layout while Yeddin's keyboard shows Arabic. Windows and macOS take characters as they are. X11 doesn't: a character that the layout lacks is lent an unused key for the moment. On Wayland only the characters of the desktop's own layout can be typed.
 
