@@ -315,8 +315,19 @@ def test_a_dip_before_a_flick_to_the_side_is_not_a_swipe_down():
     assert hand.labels == ["right"]
 
 
-def test_the_pace_is_the_same_with_a_slow_camera():
-    fast, slow = np.arange(0, 400, 33), np.arange(0, 400, 66)
-    path = lambda t: 1.2 / (1 + np.exp(-(t - 200) / 25))  # noqa: E731
-    assert pace(slow, path(slow)) == pytest.approx(pace(fast, path(fast)), rel=0.12)
-    assert pace(fast, -path(fast)) == 0, "only the way asked for"
+def test_the_pace_is_the_fastest_tenth_of_a_second_one_way():
+    t = np.arange(0, 400, 33)
+    y = 1.2 / (1 + np.exp(-(t - 200) / 25))
+    fastest = 1.2 * 10 * (2 / (1 + np.exp(-50 / 25)) - 1)
+    assert pace(t, y) == pytest.approx(fastest, rel=0.05)
+    assert pace(t, -y) == 0, "only the way asked for"
+
+
+def test_a_slow_camera_tells_a_run_up_from_a_swipe_down_too(monkeypatch):
+    monkeypatch.setitem(globals(), "FRAME_MS", 66)
+    hand = Hand(confidence=0.7)
+    flick_up_with_a_run_up(hand)
+    hand.rest(1.0)
+    hand.move(0, 1.2, 0.3)
+    hand.move(0, -1.2, 0.6)
+    assert hand.labels == ["up", "down"]
