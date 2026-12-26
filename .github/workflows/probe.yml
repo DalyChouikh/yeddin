@@ -18,3 +18,6 @@ jobs:
           sudo apt-get install -y -q --no-install-recommends xvfb at-spi2-core openbox libxtst6 libxrandr2
       - run: ${{ runner.os == 'Linux' && 'dbus-run-session -- xvfb-run -a -s "-screen 0 1600x900x24"' || '' }} python tests/probe_programs.py
         env: { PYTHONIOENCODING: utf-8 }
+      - if: always()
+        run: python tests/keyboard_desktop.py
+        env: { PYTHONUTF8: "1" }

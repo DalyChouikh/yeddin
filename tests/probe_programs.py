@@ -22,7 +22,7 @@ PAGE = """<title>Fields</title><body><p id=page tabindex=-1>Words</p><input id=i
 document.getElementById(id).focus();await fetch('/done?'+id+document.hasFocus());await new Promise(r=>setTimeout(r,50))}};go()
 </script>"""
 logging.basicConfig(level=logging.DEBUG, format="    %(message)s", stream=sys.stdout)
-IDS = "input textarea editable textbox readonly button page".split()
+IDS = "input button textarea button input readonly".split()
 wanted, done = [""], [""]
 
 
@@ -52,7 +52,7 @@ fields = build_fields()
 
 def ask(name):
     start, tries = time.monotonic(), []
-    for wait in (0.12, 0.6):
+    for wait in (0.12, 0.6, 1.5):
         time.sleep(max(start + wait - time.monotonic(), 0))
         t = time.monotonic()
         tries.append((fields.focused(), round((time.monotonic() - t) * 1000)))
@@ -97,6 +97,15 @@ def program(name, command, seconds=4.0):
 CHROMIUM = ["--no-first-run", "--no-default-browser-check", "--disable-sync", "--disable-component-update"]
 
 
+def fox():
+    """A Firefox profile without its welcome."""
+    folder = Path(tempfile.mkdtemp())
+    names = "browser.preonboarding.enabled browser.aboutwelcome.enabled browser.shell.checkDefaultBrowser"
+    names += " datareporting.policy.dataSubmissionEnabled browser.startup.homepage_override.once"
+    (folder / "user.js").write_text("".join(f'user_pref("{n}", false);\n' for n in names.split()))
+    return str(folder)
+
+
 def fresh():
     return "--user-data-dir=" + tempfile.mkdtemp()
 
@@ -132,13 +141,6 @@ def mac_details():
     app = ax.AXUIElementCreateApplication(pid)
     name = subprocess.run(["ps", "-p", str(pid), "-o", "comm="], capture_output=True, text=True).stdout.strip()
     print("     front", pid, name.rsplit("/", 1)[-1])
-    if fields.focused() is None and name not in told:
-        for attribute in ("AXManualAccessibility", "AXEnhancedUserInterface"):
-            print("     set", attribute, ax.AXUIElementSetAttributeValue(app, mac_fields._name(attribute), yes))
-            for _ in range(4):
-                time.sleep(0.4)
-                print("     then:", fields.focused(), flush=True)
-        told.add(name)
 
 
 told = set()
@@ -150,47 +152,18 @@ if sys.platform == "win32":
     def find(end):
         return next((str(f / end) for f in files if (f / end).exists()), end)
 
-    browser("Firefox", [find("Mozilla Firefox/firefox.exe"), "-no-remote", "-profile", tempfile.mkdtemp(), url])
-    subprocess.run(["taskkill", "/f", "/im", "firefox.exe"], capture_output=True)
-    time.sleep(2)
-    browser("Chrome", [find("Google/Chrome/Application/chrome.exe"), *CHROMIUM, fresh(), url])
-    program("Notepad", ["notepad.exe"])
-    program("Explorer", ["explorer.exe", "C:\\"])
-    program("Console", ["conhost.exe", "cmd.exe"])
-    said = Path(tempfile.mkdtemp()) / "said"
-    script = f"""
-Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.TopMost = $true; $n = @()
-foreach ($k in 'TextBox','ReadOnlyTextBox','RichTextBox','ReadOnlyRichTextBox','ComboBox','ListCombo','Button') {{
-  $c = New-Object ("Windows.Forms." + ($k -replace 'ReadOnly','' -replace 'ListCombo','ComboBox')); $c.Name = $k
-  if ($k -like 'ReadOnly*') {{ $c.ReadOnly = $true }}; if ($k -eq 'ListCombo') {{ $c.DropDownStyle = 'DropDownList' }}
-  $c.Height = 24; $c.Top = 28 * $n.Count; $f.Controls.Add($c); $n += $c }}
-$script:i = 0; $t = New-Object Windows.Forms.Timer; $t.Interval = 2500
-$t.add_Tick({{ if ($script:i -ge $n.Count) {{ $f.Close(); return }}; $f.Activate(); $n[$script:i].Focus()
-  [IO.File]::WriteAllText('{said}', $n[$script:i].Name); $script:i++ }})
-$f.add_Shown({{ $t.Start() }}); $f.ShowDialog()"""
-    process = subprocess.Popen(["powershell", "-STA", "-Command", script], stdout=subprocess.DEVNULL)
-    print("Windows Forms")
-    last = ""
-    while process.poll() is None:
-        now = said.read_text() if said.exists() else ""
-        if now and now != last:
-            last = now
-            ask(now)
-        time.sleep(0.02)
+    browser("Firefox", [find("Mozilla Firefox/firefox.exe"), "-no-remote", "-profile", fox(), url])
 elif sys.platform == "darwin":
     text = Path(tempfile.mkdtemp()) / "a.txt"
     text.write_text("words")
-    program("TextEdit", ["open", "-a", "TextEdit", str(text)])
     browser("Chrome", ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", *CHROMIUM, fresh(), url])
     browser("Edge", ["/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge", *CHROMIUM, fresh(), url])
     firefox = "/Applications/Firefox.app/Contents/MacOS/firefox"
-    browser("Firefox", [firefox, "-no-remote", "-profile", tempfile.mkdtemp(), url])
-    browser("Safari", ["open", "-a", "Safari", url])
+    browser("Firefox", [firefox, "-no-remote", "-profile", fox(), url])
     text = Path(tempfile.mkdtemp()) / "a.txt"
     text.write_text("words")
-    program("TextEdit", ["open", "-a", "TextEdit", str(text)])
 else:
     subprocess.Popen(["openbox"])
     browser("Chrome", [shutil.which("google-chrome") or "google-chrome", *CHROMIUM, fresh(), url])
-    browser("Firefox", [shutil.which("firefox") or "firefox", "-no-remote", "-profile", tempfile.mkdtemp(), url])
+    browser("Firefox", [shutil.which("firefox") or "firefox", "-no-remote", "-profile", fox(), url])
 os._exit(0)
