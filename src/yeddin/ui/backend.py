@@ -81,6 +81,7 @@ class Backend(QObject):
     frameChanged = Signal()
     statsChanged = Signal()
     practiceChanged = Signal()
+    clicked = Signal()  # the hand clicked with the left button
     hideAsked = Signal()
     quitAsked = Signal()
     _answered = Signal(bool)  # from the thread that asked for permission
@@ -108,6 +109,7 @@ class Backend(QObject):
         self._asking = False
         self._answered.connect(self._on_answered)
         self._fps = self._latency = 0.0
+        self._clicks = 0
         self.image: QImage | None = None
         self.hands: tuple[Hand, ...] = ()
         self.doing = StatusModel(settings.interface.hint_seconds, self)
@@ -179,6 +181,7 @@ class Backend(QObject):
             "natural": s.control.natural_scroll,
             "slides": s.control.swipes_for == "slides",
             "overlay": s.interface.screen_overlay,
+            "keyboard": s.interface.keyboard,
             "stays": s.interface.stay_when_closed,
             "canStay": self.has_tray(),
             "updates": s.updates.check,
@@ -210,10 +213,10 @@ class Backend(QObject):
                 s = replace(s, control=replace(s.control, natural_scroll=bool(value)))
             case "slides":
                 s = replace(s, control=replace(s.control, swipes_for="slides" if value else "videos"))
-            case "overlay":
-                s = replace(s, interface=replace(s.interface, screen_overlay=bool(value)))
-            case "stays":
-                s = replace(s, interface=replace(s.interface, stay_when_closed=bool(value)))
+            case "overlay" | "keyboard" | "stays":
+                field = {"overlay": "screen_overlay", "stays": "stay_when_closed"}.get(name, name)
+                changed: dict[str, Any] = {field: bool(value)}
+                s = replace(s, interface=replace(s.interface, **changed))
             case "updates":
                 s = replace(s, updates=replace(s.updates, check=bool(value)))
             case _:
@@ -226,6 +229,12 @@ class Backend(QObject):
         ends = not (self._settings.interface.stay_when_closed and self.has_tray())
         (self.quitAsked if ends else self.hideAsked).emit()
         return ends
+
+    def keyboard_speaks(self, language: str) -> None:
+        self._settings = replace(
+            self._settings, interface=replace(self._settings.interface, keyboard_language=language)
+        )
+        self._save()
 
     def explained(self) -> None:
         self._settings = replace(self._settings, interface=replace(self._settings.interface, stay_explained=True))
@@ -424,7 +433,11 @@ class Backend(QObject):
                 self._settings = replace(self._settings, interface=replace(self._settings.interface, practised=True))
                 self._save()
             self._practice.show(frame.tracking, packet.frame.control, self._settings.control.dominant_hand)
+        clicks, before = packet.frame.control.clicks, self._clicks
+        self._clicks = clicks
         self.frameChanged.emit()
+        if clicks > before and self._practice is None:
+            self.clicked.emit()
 
     @Slot(str)
     def _on_status(self, text: str) -> None:

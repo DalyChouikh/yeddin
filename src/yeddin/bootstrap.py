@@ -14,7 +14,7 @@ from yeddin.application.swipes import StrokeSwipeDetector
 from yeddin.core.paths import models_dir
 from yeddin.core.session import on_wayland
 from yeddin.core.settings import Settings
-from yeddin.domain.ports import HandTracker, KeyOutput, PointerOutput
+from yeddin.domain.ports import HandTracker, KeyOutput, PointerOutput, TextFields, TextOutput
 from yeddin.infrastructure.bundled_models import MOTION_MODEL, POSE_MODEL, load_bundled
 from yeddin.infrastructure.model_store import HAND_LANDMARKER, ProgressCallback, ensure_model
 
@@ -89,6 +89,40 @@ def build_keys() -> KeyOutput:
     from yeddin.infrastructure.x11 import XTestKeys
 
     return XTestKeys()
+
+
+def build_text() -> TextOutput:
+    """What the on-screen keyboard types with."""
+    if sys.platform == "win32":
+        from yeddin.infrastructure.win_input import SendInputText
+
+        return SendInputText()
+    if sys.platform == "darwin":
+        from yeddin.infrastructure.mac import QuartzText
+
+        return QuartzText()
+    if on_wayland():
+        from yeddin.infrastructure.uinput import UInputText
+
+        return UInputText()
+    from yeddin.infrastructure.x11 import XTestText
+
+    return XTestText()
+
+
+def build_fields() -> TextFields:
+    """What notices text fields. Raises OSError where the system has no such service."""
+    if sys.platform == "win32":
+        from yeddin.infrastructure.win_fields import AutomationFields
+
+        return AutomationFields()
+    if sys.platform == "darwin":
+        from yeddin.infrastructure.mac_fields import AccessibilityFields
+
+        return AccessibilityFields()
+    from yeddin.infrastructure.linux_fields import AtSpiFields
+
+    return AtSpiFields()
 
 
 def build_controller(

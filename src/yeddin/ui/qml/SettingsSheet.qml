@@ -12,7 +12,7 @@ Sheet {
                 if (row.pointedAt && row.tip && !aiming) return row
         return null
     }
-    sheetHeight: 484 + (o.canStay ? 46 : 0) + (o.canUpdate ? 46 : 0)
+    sheetHeight: 530 + (o.canStay ? 46 : 0) + (o.canUpdate ? 46 : 0)
 
     Flickable {
         id: list
@@ -108,6 +108,11 @@ Sheet {
                 name: "Show status on the desktop"
                 tip: "The coloured edge, and the small panel in the corner, while the camera is on."
                 Toggle { anchors.verticalCenter: parent.verticalCenter; name: "Show status on the desktop"; checked: sheet.o.overlay; onToggled: on => sheet.app.setOption("overlay", on) }
+            }
+            SettingRow {
+                name: "Keyboard on the screen"
+                tip: "Appears when your hand clicks into a text field. Pinch its keys to type."
+                Toggle { anchors.verticalCenter: parent.verticalCenter; name: "Keyboard on the screen"; checked: sheet.o.keyboard; onToggled: on => sheet.app.setOption("keyboard", on) }
             }
             SettingRow {
                 visible: sheet.o.canStay

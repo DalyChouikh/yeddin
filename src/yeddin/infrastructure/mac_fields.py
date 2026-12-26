@@ -1,0 +1,107 @@
+"""Whether the keyboard is in a text field, on a Mac: asks Apple's accessibility interface, as VoiceOver does. It needs
+the permission that Yeddin already has for the mouse."""
+
+from __future__ import annotations
+
+import sys
+
+if sys.platform != "darwin":
+    raise ImportError("This interface only exists on a Mac")
+
+import ctypes
+import logging
+from ctypes import CDLL, POINTER, byref, c_bool, c_float, c_int32, c_long, c_uint32, c_void_p
+from functools import cache
+
+from yeddin.domain.ports import TextField
+from yeddin.infrastructure import mac
+
+log = logging.getLogger(__name__)
+
+_PATIENCE_S = 1.5
+_ROLES = {"AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"}
+_POINT, _SIZE = 1, 2  # AXValueType
+_UTF8 = 0x08000100
+
+
+@cache
+def _ax() -> CDLL:
+    a = CDLL(mac._FRAMEWORKS.format("ApplicationServices"))
+    a.AXUIElementCreateSystemWide.restype = c_void_p
+    a.AXUIElementSetMessagingTimeout.argtypes = (c_void_p, c_float)
+    a.AXUIElementCopyAttributeValue.argtypes = (c_void_p, c_void_p, POINTER(c_void_p))
+    a.AXUIElementCopyAttributeValue.restype = c_int32
+    a.AXUIElementIsAttributeSettable.argtypes = (c_void_p, c_void_p, POINTER(ctypes.c_ubyte))
+    a.AXUIElementIsAttributeSettable.restype = c_int32
+    a.AXValueGetValue.argtypes, a.AXValueGetValue.restype = (c_void_p, c_uint32, c_void_p), c_bool
+    a.CFStringCreateWithCString.argtypes = (c_void_p, ctypes.c_char_p, c_uint32)
+    a.CFStringCreateWithCString.restype = c_void_p
+    a.CFStringGetCString.argtypes = (c_void_p, ctypes.c_char_p, c_long, c_uint32)
+    a.CFStringGetCString.restype = ctypes.c_ubyte
+    a.CFRelease.argtypes, a.CFRelease.restype = (c_void_p,), None
+    return a
+
+
+@cache
+def _name(text: str) -> int:
+    return int(_ax().CFStringCreateWithCString(None, text.encode(), _UTF8))
+
+
+class AccessibilityFields:
+    """Implements the ``TextFields`` port on a Mac."""
+
+    def __init__(self) -> None:
+        self._system = _ax().AXUIElementCreateSystemWide()
+        _ax().AXUIElementSetMessagingTimeout(self._system, _PATIENCE_S)
+
+    def close(self) -> None:
+        _ax().CFRelease(self._system)
+
+    def cursor(self) -> tuple[int, int]:
+        x, y = mac.cursor()
+        return int(x), int(y)
+
+    def focused(self) -> TextField | None:
+        element = self._get(self._system, "AXFocusedUIElement")
+        if element is None:
+            return None
+        try:
+            role = self._text(element, "AXRole")
+            settable = ctypes.c_ubyte()
+            _ax().AXUIElementIsAttributeSettable(element, _name("AXValue"), byref(settable))
+            log.debug("The keyboard is in a control of kind %s, writable: %s", role, bool(settable))
+            if role not in _ROLES or not settable:
+                return None
+            return self._place(element)
+        finally:
+            _ax().CFRelease(element)
+
+    def _get(self, element: int, attribute: str) -> int | None:
+        value = c_void_p()
+        failed = _ax().AXUIElementCopyAttributeValue(element, _name(attribute), byref(value))
+        if failed or not value.value:
+            log.debug("No %s (%d)", attribute, failed)
+            return None
+        return value.value
+
+    def _text(self, element: int, attribute: str) -> str:
+        value = self._get(element, attribute)
+        if value is None:
+            return ""
+        text = ctypes.create_string_buffer(128)
+        _ax().CFStringGetCString(value, text, len(text), _UTF8)
+        _ax().CFRelease(value)
+        return text.value.decode()
+
+    def _place(self, element: int) -> TextField:
+        numbers = []
+        for attribute, kind in (("AXPosition", _POINT), ("AXSize", _SIZE)):
+            value = self._get(element, attribute)
+            if value is None:
+                return TextField()
+            pair = (ctypes.c_double * 2)()
+            _ax().AXValueGetValue(value, kind, pair)
+            _ax().CFRelease(value)
+            numbers += [int(n) for n in pair]
+        x, y, width, height = numbers
+        return TextField(x, y, x + width, y + height)

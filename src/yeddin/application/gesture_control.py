@@ -115,6 +115,7 @@ class ControlStatus:
     cursor: Point | None = None  # normalised desktop coordinates, in mouse mode
     button: MouseButton | None = None  # currently held button
     action: str = ""  # the last action, for ACTION_SHOWN_S
+    clicks: int = 0  # left clicks so far, so that none is missed when a frame is
 
 
 class SwipeSource(Protocol):
@@ -592,7 +593,7 @@ class GestureController:
         cursor = self._cursor.cursor if self._state is ControlState.MOUSE else None
         return ControlStatus(
             self._state, pose, progress, goal if progress > 0 else None, features, anchor, cursor,
-            self._cursor.button, action,
+            self._cursor.button, action, self._cursor.clicks,
         )  # fmt: skip
 
     def _enter(self, state: ControlState) -> None:

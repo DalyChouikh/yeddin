@@ -116,6 +116,7 @@ class CursorControl:
         self._cursor: Point | None = None
         self._pinned_from: Point | None = None  # where the hand was when a click pinned the cursor
         self._released_at = -math.inf
+        self.clicks = 0  # left clicks so far, without the drags
 
     @property
     def button(self) -> MouseButton | None:
@@ -146,8 +147,10 @@ class CursorControl:
         x, y = self._normalised(cursor)
         self._pointer.move_to(x, y, (velocity[0] / self._aspect, velocity[1]))
         if self._button is not None and held is not self._button:
+            clicked = self._button is MouseButton.LEFT and self._pinned_from is not None
             self.release_button()
             self._released_at = now
+            self.clicks += clicked
             if self._pinned_from is not None:
                 self._pinned_from = self._hand  # it was a click: leave room for a second one
         elif held is not None and self._button is None:

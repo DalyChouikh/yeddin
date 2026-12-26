@@ -17,11 +17,13 @@ import logging
 import os
 import select
 import threading
+import time
 from collections.abc import Callable
 from ctypes import CFUNCTYPE, POINTER, byref, c_char_p, c_int, c_uint, c_ulong, c_void_p
+from dataclasses import dataclass
 from typing import Any
 
-from yeddin.domain.ports import MouseButton, SystemKey
+from yeddin.domain.ports import EditKey, MouseButton, SystemKey
 from yeddin.infrastructure.display import Display, around
 
 log = logging.getLogger(__name__)
@@ -40,6 +42,9 @@ _KEYSYMS = {
     SystemKey.PREVIOUS_PAGE: 0xFF55,
     SystemKey.NEXT_PAGE: 0xFF56,
 }
+_EDIT_KEYSYMS = {EditKey.BACKSPACE: 0xFF08, EditKey.ENTER: 0xFF0D, EditKey.LEFT: 0xFF51, EditKey.RIGHT: 0xFF53}
+_SHIFT_L, _LEVEL3 = 0xFFE1, 0xFE03  # the keys for a layout's second and third characters
+_LATIN_9 = {0x13BC: "Œ", 0x13BD: "œ", 0x13BE: "Ÿ", 0x20AC: "€"}
 _MODIFIERS = {"shift": 1 << 0, "ctrl": 1 << 2, "alt": 1 << 3, "win": 1 << 6}
 _CAPS_LOCK, _NUM_LOCK = 1 << 1, 1 << 4
 _KEY_PRESS = 2
@@ -77,6 +82,22 @@ class _ErrorEvent(ctypes.Structure):
     )
 
 
+class _XkbState(ctypes.Structure):
+    """XkbStateRec."""
+
+    _fields_ = (
+        ("group", ctypes.c_ubyte),
+        ("locked_group", ctypes.c_ubyte),
+        ("base_group", ctypes.c_ushort),
+        ("latched_group", ctypes.c_ushort),
+        ("mods", ctypes.c_ubyte),
+        ("base_mods", ctypes.c_ubyte),
+        ("latched_mods", ctypes.c_ubyte),
+        ("locked_mods", ctypes.c_ubyte),
+        ("rest", ctypes.c_ubyte * 16),
+    )
+
+
 _ErrorHandler = CFUNCTYPE(c_int, c_void_p, POINTER(_ErrorEvent))
 
 
@@ -93,6 +114,11 @@ def _libraries() -> tuple[ctypes.CDLL, ctypes.CDLL, ctypes.CDLL]:
     x.XNextEvent.argtypes = (c_void_p, c_void_p)
     x.XSetErrorHandler.argtypes, x.XSetErrorHandler.restype = (c_void_p,), c_void_p
     x.XSync.argtypes = (c_void_p, c_int)
+    x.XkbKeycodeToKeysym.argtypes = (c_void_p, ctypes.c_ubyte, c_int, c_int)
+    x.XkbKeycodeToKeysym.restype = c_ulong
+    x.XkbGetState.argtypes = (c_void_p, c_uint, POINTER(_XkbState))
+    x.XDisplayKeycodes.argtypes = (c_void_p, POINTER(c_int), POINTER(c_int))
+    x.XChangeKeyboardMapping.argtypes = (c_void_p, c_int, c_int, POINTER(c_ulong), c_int)
     for name in ("XFlush", "XCloseDisplay", "XConnectionNumber", "XPending"):
         getattr(x, name).argtypes = (c_void_p,)
     test.XTestQueryExtension.argtypes = (c_void_p, *(POINTER(c_int),) * 4)
@@ -139,6 +165,12 @@ class Connection:
 
     def keycode(self, keysym: int) -> int:
         return int(self.x.XKeysymToKeycode(self.display, keysym))
+
+    def keycodes(self) -> tuple[int, int]:
+        """The first keycode, and the one after the last."""
+        first, last = c_int(), c_int()
+        self.x.XDisplayKeycodes(self.display, byref(first), byref(last))
+        return first.value, last.value + 1
 
     def flush(self) -> None:
         self.x.XFlush(self.display)
@@ -223,6 +255,103 @@ class XTestKeys:
     def __del__(self) -> None:
         if hasattr(self, "_c"):
             self._c.close()
+
+
+def char_of(keysym: int) -> str:
+    """The character of a key's name (keysymdef.h), or "" if it isn't one."""
+    if 0x20 <= keysym <= 0x7E or 0xA0 <= keysym <= 0xFF:
+        return chr(keysym)
+    if 0x5AC <= keysym <= 0x5F2:  # Arabic, from the time before Unicode
+        return chr(keysym - 0x5A0 + 0x600)
+    if 0x01000100 <= keysym <= 0x0110FFFF:
+        return chr(keysym - 0x01000000)
+    return _LATIN_9.get(keysym, "")
+
+
+@dataclass(frozen=True, slots=True)
+class Stroke:
+    code: int  # the X keycode
+    level: int = 0  # 1 with Shift, 2 with AltGr, 3 with both
+
+
+def keymap(c: Connection) -> dict[str, Stroke]:
+    """How to type each character of the layout in use."""
+    state = _XkbState()
+    c.x.XkbGetState(c.display, 0x100, byref(state))
+    found: dict[str, Stroke] = {}
+    for level in range(4):
+        for code in range(*c.keycodes()):
+            char = char_of(c.x.XkbKeycodeToKeysym(c.display, code, state.group, level))
+            if char:
+                found.setdefault(char, Stroke(code, level))
+    return found
+
+
+class XTestText:
+    """Implements the ``TextOutput`` port on X11. Characters that the layout lacks are lent a key that nobody uses."""
+
+    def __init__(self) -> None:
+        self._c = Connection()
+        first, end = self._c.keycodes()
+        self._spare = [code for code in range(first, end) if self._unused(code)][-8:]
+        self._lent: dict[str, int] = {}
+
+    def type(self, text: str) -> None:
+        known = keymap(self._c)
+        caps = self._caps_lock()
+        for char in text:
+            stroke = known.get(char)
+            if stroke is None or (caps and char.isalpha()):
+                stroke = Stroke(self._lend(char))
+            self._press(stroke)
+
+    def tap(self, key: EditKey) -> None:
+        self._press(Stroke(self._c.keycode(_EDIT_KEYSYMS[key])))
+
+    def _unused(self, code: int) -> bool:
+        return not any(self._c.x.XkbKeycodeToKeysym(self._c.display, code, 0, level) for level in range(2))
+
+    def _caps_lock(self) -> bool:
+        state = _XkbState()
+        self._c.x.XkbGetState(self._c.display, 0x100, byref(state))
+        return bool(state.locked_mods & _CAPS_LOCK)
+
+    def _lend(self, char: str) -> int:
+        """Kept, as programs learn of a changed key only later: typing it at once and taking it back would race."""
+        if char in self._lent:
+            return self._lent[char]
+        if not self._spare:
+            log.warning("No key is free for a character that this layout lacks")
+            return 0
+        if len(self._lent) == len(self._spare):
+            del self._lent[next(iter(self._lent))]
+        code = next(code for code in self._spare if code not in self._lent.values())
+        self._lent[char] = code
+        self._map(code, ord(char) if ord(char) < 0x100 else 0x01000000 + ord(char))
+        time.sleep(0.03)
+        return code
+
+    def _map(self, code: int, keysym: int) -> None:
+        # The same with and without Shift: a pair of a small and a capital letter would follow Caps Lock.
+        self._c.x.XChangeKeyboardMapping(self._c.display, code, 2, (c_ulong * 2)(keysym, keysym), 1)
+        self._c.x.XSync(self._c.display, 0)
+
+    def _press(self, stroke: Stroke) -> None:
+        if not stroke.code or not self._c.display:
+            return
+        held = [self._c.keycode(k) for bit, k in ((1, _SHIFT_L), (2, _LEVEL3)) if stroke.level & bit]
+        keys = [(code, True) for code in (*held, stroke.code)]
+        keys += [(code, False) for code, _ in reversed(keys)]
+        for code, down in keys:
+            self._c.test.XTestFakeKeyEvent(self._c.display, code, down, 0)
+        self._c.flush()
+
+    def close(self) -> None:
+        if self._c.display:
+            for code in self._lent.values():
+                self._map(code, 0)
+            self._lent.clear()
+        self._c.close()
 
 
 class XHotkey:

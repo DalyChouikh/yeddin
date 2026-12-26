@@ -107,6 +107,21 @@ def test_index_pinch_is_left_click_and_drag():
     assert h.pointer.clicks() == [("press", MouseButton.LEFT), ("release", MouseButton.LEFT)]
 
 
+def test_a_click_is_counted_once_and_a_drag_never():
+    """After a click, Yeddin looks for a text field."""
+    h = Harness()
+    h.wake()
+    still, pinching = make_hand(extended=POINT), make_hand(extended=POINT, pinch="index")
+    h.feed(still, seconds=0.5)
+    assert h.feed(pinching, seconds=0.2).clicks == 0
+    assert h.feed(still, seconds=1.0).clicks == 1
+    h.feed(pinching, seconds=0.2)
+    h.feed(make_hand(extended=POINT, pinch="index", image_xy=(0.6, 0.5)), seconds=0.4)
+    assert h.feed(make_hand(extended=POINT, image_xy=(0.6, 0.5)), seconds=1.0).clicks == 1
+    h.feed(make_hand(extended=POINT, pinch="middle", image_xy=(0.6, 0.5)), seconds=0.3)
+    assert h.feed(make_hand(extended=POINT, image_xy=(0.6, 0.5)), seconds=0.5).clicks == 1
+
+
 def test_a_tap_on_the_middle_finger_is_a_right_click():
     h = Harness()
     h.wake()

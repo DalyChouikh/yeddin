@@ -16,7 +16,7 @@ import ctypes
 import logging
 from ctypes import wintypes
 
-from yeddin.domain.ports import MouseButton, SystemKey
+from yeddin.domain.ports import EditKey, MouseButton, SystemKey
 from yeddin.infrastructure.display import Display
 
 log = logging.getLogger(__name__)
@@ -36,6 +36,7 @@ YEDDIN_EXTRA_INFO = 0x59454444  # "YEDD"
 
 KEYEVENTF_EXTENDEDKEY = 0x0001
 KEYEVENTF_KEYUP = 0x0002
+KEYEVENTF_UNICODE = 0x0004
 #: Virtual-key codes (winuser.h). They are extended keys.
 _KEY_CODES = {
     SystemKey.VOLUME_DOWN: 0xAE,
@@ -46,6 +47,14 @@ _KEY_CODES = {
     SystemKey.PREVIOUS_TRACK: 0xB1,
     SystemKey.NEXT_PAGE: 0x22,
     SystemKey.PREVIOUS_PAGE: 0x21,
+}
+
+#: Virtual-key code, and whether it is an extended key.
+_EDIT_KEYS = {
+    EditKey.BACKSPACE: (0x08, 0),
+    EditKey.ENTER: (0x0D, 0),
+    EditKey.LEFT: (0x25, KEYEVENTF_EXTENDEDKEY),
+    EditKey.RIGHT: (0x27, KEYEVENTF_EXTENDEDKEY),
 }
 
 _BUTTON_FLAGS = {
@@ -170,6 +179,32 @@ class SendInputKeys:
         events = [
             INPUT(INPUT_KEYBOARD, _InputUnion(ki=KEYBDINPUT(vk, 0, flags, 0, YEDDIN_EXTRA_INFO)))
             for flags in (KEYEVENTF_EXTENDEDKEY, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP)
+        ]
+        _send_inputs(self._user32, events)
+
+
+class SendInputText:
+    """Implements the ``TextOutput`` port on Windows: characters as they are, whatever the keyboard's layout."""
+
+    def __init__(self) -> None:
+        self._user32 = _user32()
+
+    def type(self, text: str) -> None:
+        units = memoryview(text.encode("utf-16-le")).cast("H")
+        self._send([(0, unit, KEYEVENTF_UNICODE) for unit in units])
+
+    def tap(self, key: EditKey) -> None:
+        code, extended = _EDIT_KEYS[key]
+        self._send([(code, self._user32.MapVirtualKeyW(code, 0), extended)])
+
+    def close(self) -> None:
+        """Nothing to give back."""
+
+    def _send(self, keys: list[tuple[int, int, int]]) -> None:
+        events = [
+            INPUT(INPUT_KEYBOARD, _InputUnion(ki=KEYBDINPUT(vk, scan, flags | up, 0, YEDDIN_EXTRA_INFO)))
+            for vk, scan, flags in keys
+            for up in (0, KEYEVENTF_KEYUP)
         ]
         _send_inputs(self._user32, events)
 

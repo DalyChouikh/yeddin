@@ -24,7 +24,7 @@ import subprocess
 from collections.abc import Iterable
 from functools import cache
 
-from yeddin.domain.ports import ControlNotAllowedError, MouseButton, SystemKey
+from yeddin.domain.ports import ControlNotAllowedError, EditKey, MouseButton, SystemKey
 from yeddin.infrastructure.display import ABSOLUTE_MAX, Display
 
 log = logging.getLogger(__name__)
@@ -57,6 +57,9 @@ _KEYS = {
     SystemKey.PREVIOUS_PAGE: 104,
     SystemKey.NEXT_PAGE: 109,
 }
+_EDIT_KEYS = {EditKey.BACKSPACE: 14, EditKey.ENTER: 28, EditKey.LEFT: 105, EditKey.RIGHT: 106}
+_SHIFT, _ALTGR = 42, 100
+_X_OFFSET = 8  # an X keycode is the kernel's plus this
 # linux/uinput.h
 UI_DEV_CREATE, UI_DEV_SETUP, UI_ABS_SETUP = 0x5501, 0x405C5503, 0x401C5504
 UI_SET_EVBIT, UI_SET_KEYBIT, UI_SET_RELBIT, UI_SET_ABSBIT = 0x40045564, 0x40045565, 0x40045566, 0x40045567
@@ -170,3 +173,44 @@ class UInputKeys:
     def tap(self, key: SystemKey) -> None:
         for down in (1, 0):
             self._device.send((EV_KEY, _KEYS[key], down))
+
+
+@cache
+def _typewriter() -> Device:
+    return Device("Yeddin keyboard", 3, range(1, 128), pointer=False)
+
+
+class UInputText:
+    """Implements the ``TextOutput`` port on Wayland. A device has keys, not characters: only those of the desktop's
+    own layout can be typed. Its X server for older programs knows the layout."""
+
+    def __init__(self) -> None:
+        self._device = _typewriter()
+
+    def type(self, text: str) -> None:
+        from yeddin.infrastructure.x11 import Connection, keymap
+
+        connection = Connection()
+        try:
+            known = keymap(connection)
+        finally:
+            connection.close()
+        for char in text:
+            stroke = known.get(char)
+            if stroke is None:
+                log.warning("The desktop's keyboard layout lacks a character")
+                continue
+            held = [key for bit, key in ((1, _SHIFT), (2, _ALTGR)) if stroke.level & bit]
+            self._press([*held, stroke.code - _X_OFFSET])
+
+    def tap(self, key: EditKey) -> None:
+        self._press([_EDIT_KEYS[key]])
+
+    def close(self) -> None:
+        """The device goes with Yeddin."""
+
+    def _press(self, keys: list[int]) -> None:
+        for key in keys:
+            self._device.send((EV_KEY, key, 1))
+        for key in reversed(keys):
+            self._device.send((EV_KEY, key, 0))

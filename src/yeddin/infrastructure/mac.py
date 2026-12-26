@@ -36,7 +36,7 @@ from enum import IntEnum
 from functools import cache
 from typing import Any
 
-from yeddin.domain.ports import ControlNotAllowedError, MouseButton, SystemKey
+from yeddin.domain.ports import ControlNotAllowedError, EditKey, MouseButton, SystemKey
 from yeddin.infrastructure.display import Display, around
 
 log = logging.getLogger(__name__)
@@ -65,6 +65,8 @@ DOUBLE_CLICK_S, DOUBLE_CLICK_NEAR = 0.5, 5.0
 
 #: Virtual key codes (Events.h) and media keys (ev_keymap.h).
 _PAGE_KEYS = {SystemKey.PREVIOUS_PAGE: 0x74, SystemKey.NEXT_PAGE: 0x79}
+_EDIT_KEYS = {EditKey.BACKSPACE: 0x33, EditKey.ENTER: 0x24, EditKey.LEFT: 0x7B, EditKey.RIGHT: 0x7C}
+_NON_ACTIVATING = 1 << 7  # NSWindowStyleMaskNonactivatingPanel
 _MEDIA_KEYS = {
     SystemKey.VOLUME_UP: 0,
     SystemKey.VOLUME_DOWN: 1,
@@ -115,6 +117,9 @@ def _quartz() -> CDLL:
     q.CGEventCreateScrollWheelEvent2.restype = c_void_p
     q.CGEventCreateKeyboardEvent.argtypes = (c_void_p, ctypes.c_uint16, c_bool)
     q.CGEventCreateKeyboardEvent.restype = c_void_p
+    q.CGEventKeyboardSetUnicodeString.argtypes = (c_void_p, ctypes.c_ulong, c_void_p)
+    q.CGEventKeyboardSetUnicodeString.restype = None
+    q.CGEventSetFlags.argtypes, q.CGEventSetFlags.restype = (c_void_p, ctypes.c_uint64), None
     q.CGEventSetIntegerValueField.argtypes = (c_void_p, c_uint32, c_int64)
     q.CGEventPost.argtypes = (c_uint32, c_void_p)
     q.CGEventPost.restype = None
@@ -375,6 +380,26 @@ class QuartzKeys:
         _objc().objc_autoreleasePoolPop(pool)
 
 
+class QuartzText:
+    """Implements the ``TextOutput`` port on a Mac: characters as they are, whatever the keyboard's layout."""
+
+    def type(self, text: str) -> None:
+        for char in text:
+            units = char.encode("utf-16-le")
+            for down in (True, False):
+                event = _quartz().CGEventCreateKeyboardEvent(None, 0, down)
+                _quartz().CGEventSetFlags(event, 0)  # a Command key held meanwhile would make it a shortcut
+                _quartz().CGEventKeyboardSetUnicodeString(event, len(units) // 2, units)
+                _post(event)
+
+    def tap(self, key: EditKey) -> None:
+        for down in (True, False):
+            _post(_quartz().CGEventCreateKeyboardEvent(None, _EDIT_KEYS[key], down))
+
+    def close(self) -> None:
+        """Nothing to give back."""
+
+
 # --------------------------------------------------------------------------------------------------- shortcut
 _Handler = CFUNCTYPE(c_int32, c_void_p, c_void_p, c_void_p)
 
@@ -431,3 +456,11 @@ def float_everywhere(view: int) -> None:
         send(window, "setLevel:", _ABOVE_THE_MENU_BAR, types=(c_long,), returns=None)
         send(window, "setCollectionBehavior:", _EVERYWHERE, types=(ctypes.c_ulong,), returns=None)
         send(window, "setHidesOnDeactivate:", False, types=(c_bool,), returns=None)
+
+
+def leave_the_keyboard(view: int) -> None:
+    """A click on the window of this NSView leaves the app in front where it is, and with it the keyboard."""
+    window = send(view, "window")
+    if window:
+        style = send(window, "styleMask", returns=ctypes.c_ulong)
+        send(window, "setStyleMask:", style | _NON_ACTIVATING, types=(ctypes.c_ulong,), returns=None)

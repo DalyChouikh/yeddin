@@ -41,6 +41,7 @@ class Tray(QObject):
     """``open_window`` and ``leave`` are what the menu's first and last lines do."""
 
     checkAsked = Signal()  # for a newer version
+    keyboardAsked = Signal()
 
     def __init__(
         self, backend: Backend, icon: QIcon, open_window: Callable[[], None], leave: Callable[[], None]
@@ -56,6 +57,7 @@ class Tray(QObject):
         self.control = self.menu.addAction("Control the computer")
         self.control.setCheckable(True)
         self.control.triggered.connect(backend.toggle_control)
+        self.keyboard = self.menu.addAction("Show the keyboard", self.keyboardAsked.emit)
         self.menu.addSeparator()
         self.updates = self.menu.addAction("", self._on_updates)
         self.updates.setVisible(backend.can_update)
@@ -113,6 +115,7 @@ class Tray(QObject):
         self.camera.setText("Turn the camera off" if running else "Turn the camera on")
         self.camera.setEnabled(phase is not Phase.STOPPING)
         self.control.setEnabled(phase is Phase.LIVE)
+        self.keyboard.setEnabled(phase is Phase.LIVE)
         self.control.setChecked(bool(self._backend.enabled))
         newer = self._backend.newer_version
         self.updates.setText(

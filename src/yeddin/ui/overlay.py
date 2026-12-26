@@ -34,7 +34,7 @@ if sys.platform == "linux":  # exactly where they are put, over the desktop's ow
     _FLAGS |= Qt.WindowType.BypassWindowManagerHint
 
 
-def _float(window: QWindow) -> None:
+def float_window(window: QWindow) -> None:
     """Keep ``window`` over every other one, whichever app is in front."""
     if sys.platform == "darwin" and QGuiApplication.platformName() == "cocoa":
         from yeddin.infrastructure.mac import float_everywhere
@@ -122,7 +122,7 @@ class ScreenEdges(QObject):
                 strip.set_color(color)
                 strip.setOpacity(opacity)
                 strip.show()
-                _float(strip)
+                float_window(strip)
 
     @Slot(QScreen)
     def _forget(self, screen: QScreen) -> None:
@@ -139,7 +139,7 @@ class Overlay(QObject):
         self._backend, self._island = backend, island
         self.edges = ScreenEdges(backend.settings.interface.edge_width, self)
         island.setFlags(_FLAGS)
-        island.visibleChanged.connect(lambda shown: _float(island) if shown else None)
+        island.visibleChanged.connect(lambda shown: float_window(island) if shown else None)
         for signal in (
             backend.phaseChanged, backend.optionsChanged, backend.practiceChanged,
             island.edgeChanged, island.edgeOpacityChanged,  # type: ignore[attr-defined]

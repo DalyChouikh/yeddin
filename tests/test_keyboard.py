@@ -1,0 +1,201 @@
+"""The keyboard on the screen: its keys, when it comes and where it goes, and typing into another program with it."""
+
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+import pytest
+from PySide6.QtCore import QPoint, QRect, Qt
+
+from yeddin.application.keyboard import LAYOUTS, Kind, Shift, Typing, answer_to, languages_for, rows_of
+from yeddin.domain.ports import EditKey, TextField
+from yeddin.ui.keyboard import Watcher, place_for
+
+
+class Paper:
+    """What was typed."""
+
+    def __init__(self):
+        self.text = ""
+        self.keys = []
+
+    def type(self, text):
+        self.text += text
+
+    def tap(self, key):
+        self.keys.append(key)
+
+    def close(self): ...
+
+
+@pytest.fixture
+def paper():
+    return Paper()
+
+
+def typing(paper, language="en"):
+    return Typing(paper, tuple(LAYOUTS), language)
+
+
+# ------------------------------------------------------------------------------------------------- the keys
+def test_every_letter_of_the_three_languages_is_there():
+    alphabets = {
+        "en": "abcdefghijklmnopqrstuvwxyz",
+        "fr": "abcdefghijklmnopqrstuvwxyzàâäæçéèêëîïôœùûüÿ",
+        "ar": "ابتثجحخدذرزسشصضطظعغفقكلمنهويءأإآؤئةىڨڤپ",
+    }
+    for language, letters in alphabets.items():
+        keys = [k for row in rows_of(LAYOUTS[language], signs=False) for k in row]
+        reach = {k.text for k in keys} | {c for k in keys for c in k.more}
+        assert set(letters) <= reach, language
+
+
+@pytest.mark.parametrize("signs", [False, True])
+@pytest.mark.parametrize("language", LAYOUTS)
+def test_no_row_is_wider_than_the_keyboard_and_no_key_is_there_twice(language, signs):
+    rows = rows_of(LAYOUTS[language], signs=signs)
+    assert max(sum(k.width for k in row) for row in rows) == 11.5
+    chars = [k.text for row in rows for k in row if k.kind is Kind.CHAR]
+    assert len(chars) == len(set(chars))
+
+
+def test_shift_counts_for_one_letter_and_twice_for_all(paper):
+    keys = typing(paper)
+    keys.press(Kind.SHIFT)
+    for c in "ab":
+        keys.press(Kind.CHAR, c)
+    keys.press(Kind.SHIFT)
+    keys.press(Kind.SHIFT)
+    for c in "cd":
+        keys.press(Kind.CHAR, c)
+    assert (paper.text, keys.shift) == ("AbCD", Shift.LOCKED)
+    keys.press(Kind.SHIFT)
+    assert keys.shift is Shift.OFF
+
+
+def test_the_other_keys(paper):
+    keys = typing(paper)
+    for kind in (Kind.BACK, Kind.ENTER, Kind.LEFT, Kind.RIGHT):
+        keys.press(kind)
+    assert paper.keys == [EditKey.BACKSPACE, EditKey.ENTER, EditKey.LEFT, EditKey.RIGHT]
+    keys.press(Kind.SHIFT)
+    keys.press(Kind.PAGE)
+    assert keys.signs and keys.shift is Shift.OFF
+    keys.press(Kind.LANGUAGE)
+    assert (keys.language, keys.signs) == ("fr", False)
+
+
+def test_the_systems_own_languages_come_first():
+    assert languages_for(["fr-TN", "ar_TN", "de-DE"]) == ("fr", "ar", "en")
+    assert languages_for(["de-DE"]) == ("en", "fr", "ar")
+    assert Typing(Paper(), ("fr", "en"), "").language == "fr"
+    assert Typing(Paper(), ("fr", "en"), "en").language == "en"
+
+
+# ------------------------------------------------------------------------------------------ when, and where
+def test_what_a_click_does_to_the_keyboard():
+    field = TextField(100, 100, 300, 130)
+    assert answer_to(field, (150, 110)) is True
+    assert answer_to(TextField(), (5, 5)) is True  # it doesn't say where it is
+    assert answer_to(None, (150, 110)) is False
+    assert answer_to(field, (500, 500)) is None  # a button that leaves the keyboard in the field
+
+
+def test_it_lies_at_the_bottom_unless_that_was_clicked():
+    area = QRect(0, 0, 1536, 824)
+    assert place_for((898, 337), area, QPoint(300, 200)) == QPoint(319, 473)
+    assert place_for((898, 337), area, QPoint(300, 600)) == QPoint(319, 14)
+    beside = QRect(1536, 0, 1920, 1040)
+    assert beside.contains(QRect(place_for((898, 337), beside, QPoint(1600, 1000)), beside.size() / 4))
+
+
+class Fields:
+    def __init__(self, *answers):
+        self.answers, self.asked, self.ended = list(answers), 0, False
+        self.thread = threading.get_ident()
+
+    def cursor(self):
+        return 10, 10
+
+    def focused(self):
+        assert threading.get_ident() == self.thread
+        self.asked += 1
+        return self.answers.pop(0) if self.answers else None
+
+    def close(self):
+        self.ended = True
+
+
+def watch(fields_for, clicks=1):
+    heard = []
+    watcher = Watcher(fields_for)
+    watcher.answered.connect(heard.append, type=Qt.ConnectionType.DirectConnection)
+    watcher.start()
+    for _ in range(clicks):
+        watcher.ask()
+    time.sleep(0.9)
+    watcher.end()
+    assert watcher.wait(3000)
+    return heard
+
+
+def test_a_slow_program_is_asked_again():
+    made = []
+
+    def build():
+        made.append(Fields(None, TextField()))
+        return made[0]
+
+    assert watch(build) == [True]
+    assert (made[0].asked, made[0].ended) == (2, True)
+
+
+def test_only_the_last_of_quick_clicks_is_looked_at():
+    assert watch(lambda: Fields(TextField(), TextField()), clicks=3) == [True]
+
+
+def test_no_service_no_keyboard():
+    def build():
+        raise OSError("there is none")
+
+    assert watch(build) == []
+
+
+# ----------------------------------------------------------------------------------------- the real thing
+@pytest.fixture(scope="module")
+def seen():
+    if not os.environ.get("YEDDIN_DESKTOP_TESTS"):
+        pytest.skip("opens windows; set YEDDIN_DESKTOP_TESTS=1 to run it")
+    script = [sys.executable, str(Path(__file__).with_name("keyboard_desktop.py"))]
+    if sys.platform == "linux":
+        script = ["dbus-run-session", "--", "xvfb-run", "-a", "-s", "-screen 0 1600x900x24", *script]
+    env = {k: v for k, v in os.environ.items() if k not in {"QT_QPA_PLATFORM", "QT_QUICK_BACKEND"}}
+    ended = subprocess.run(script, capture_output=True, encoding="utf-8", env=env, timeout=90, check=False)  # noqa: S603
+    print(ended.stdout, ended.stderr[-6000:])
+    assert ended.returncode == 0
+    return json.loads(ended.stdout.splitlines()[-1])
+
+
+def test_it_comes_for_a_text_field_only(seen):
+    shown = {step: seen[step]["shown"] for step in ("button", "read only", "field", "button again")}
+    assert shown == {"button": False, "read only": False, "field": True, "button again": False}
+    assert seen["clear of the field"]
+
+
+def test_it_types_and_leaves_the_keyboard_where_it_is(seen):
+    texts = [seen[step]["text"] for step in ("typed", "one less", "a relative", "Arabic")]
+    assert texts == ["Hi 1", "Hi ", "Hi é", "Hi ضé"]
+    assert all(seen[step]["keyboard"] for step in ("typed", "one less", "a relative", "Arabic", "mouse mode"))
+
+
+def test_it_is_there_in_mouse_mode_only_and_closes(seen):
+    shown = {
+        step: seen[step]["shown"] for step in ("swipe mode", "mouse mode", "from the tray", "closed", "camera off")
+    }
+    assert shown == {
+        "swipe mode": False, "mouse mode": True, "from the tray": True, "closed": False, "camera off": False,
+    }  # fmt: skip

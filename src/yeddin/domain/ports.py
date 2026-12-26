@@ -7,6 +7,7 @@ lets an adapter be swapped (another camera API, another hand model) without touc
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
 
@@ -129,3 +130,51 @@ class KeyOutput(Protocol):
     """Presses keys: media and volume keys act on the whole system, page keys on the window in front."""
 
     def tap(self, key: SystemKey) -> None: ...
+
+
+class EditKey(StrEnum):
+    BACKSPACE = "backspace"
+    ENTER = "enter"
+    LEFT = "left"
+    RIGHT = "right"
+
+
+class TextOutput(Protocol):
+    """Writes into whatever has the keyboard, as if typed there."""
+
+    def type(self, text: str) -> None: ...
+
+    def tap(self, key: EditKey) -> None: ...
+
+    def close(self) -> None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class TextField:
+    """Where a text field is on the desktop, in the system's own coordinates. Empty if it doesn't say."""
+
+    left: int = 0
+    top: int = 0
+    right: int = 0
+    bottom: int = 0
+
+    def __bool__(self) -> bool:
+        return self.right > self.left and self.bottom > self.top
+
+    def holds(self, x: int, y: int) -> bool:
+        return self.left <= x < self.right and self.top <= y < self.bottom
+
+
+class TextFields(Protocol):
+    """Knows whether the keyboard is in a text field. Use it from the thread that made it: the app that is asked may
+    take its time."""
+
+    def cursor(self) -> tuple[int, int]:
+        """Where the mouse is, in the coordinates of ``TextField``."""
+        ...
+
+    def focused(self) -> TextField | None:
+        """The text field that has the keyboard, or None if something else has it."""
+        ...
+
+    def close(self) -> None: ...

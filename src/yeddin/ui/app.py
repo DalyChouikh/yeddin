@@ -24,6 +24,7 @@ from yeddin.core.session import name_on_windows
 from yeddin.core.settings import Settings
 from yeddin.ui.backend import Backend
 from yeddin.ui.hotkey import GlobalHotkey
+from yeddin.ui.keyboard import Keyboard
 from yeddin.ui.overlay import Overlay
 from yeddin.ui.single import OnlyOne
 from yeddin.ui.title_bar import TitleBar
@@ -78,6 +79,7 @@ class Interface:
         self.island = self._load("Island.qml", status=self.backend.doing)
         self.title_bar = TitleBar(self.window)
         self.overlay = Overlay(self.backend, self.island)
+        self.keyboard = Keyboard(self.backend, lambda model: self._load("Keyboard.qml", keys=model))
         self._hotkey = GlobalHotkey(settings.control.hotkey, self.backend)
         self._hotkey.activated.connect(self.backend.toggle_control)
         self._hotkey.register()
@@ -88,6 +90,7 @@ class Interface:
         self.updates.failed.connect(self.tray.tell_no_answer)
         self.updates.checking.connect(self.tray.set_checking)
         self.tray.checkAsked.connect(self.updates.check_now)
+        self.tray.keyboardAsked.connect(self.keyboard.open)
         self.backend.quitAsked.connect(leave)
         self.backend.hideAsked.connect(self._hide)
 
@@ -127,6 +130,7 @@ class Interface:
         self._hotkey.unregister()
         self.window.hide()
         self.overlay.close()
+        self.keyboard.end()
         stopped = self.backend.close()
         if stopped:
             del self._engine  # the windows go before the backend they are bound to
