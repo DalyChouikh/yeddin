@@ -558,8 +558,8 @@ def test_the_self_test_reports_a_problem_and_ends(app, tmp_path, monkeypatch):
         def __init__(self, *_: object) -> None:
             logging.getLogger("yeddin").warning("a font is missing")
             self.window = SimpleNamespace(
-                grabWindow=lambda: QImage(4, 4, QImage.Format.Format_RGB32), setProperty=lambda *_: None, findChild=lambda *_: None,
-                showMinimized=lambda: None, resize=lambda *_: None,
+                grabWindow=lambda: QImage(4, 4, QImage.Format.Format_RGB32), setProperty=lambda *_: None,
+                showMinimized=lambda: None, resize=lambda *_: None, findChild=lambda *_: None,
             )  # fmt: skip
             self.keyboard = SimpleNamespace(window=self.window)
             signal = SimpleNamespace(emit=lambda: None)
