@@ -4,7 +4,9 @@
   program that is asked may take its time.
 - The window (``qml/Keyboard.qml``) takes clicks but never the focus: the text field keeps the keyboard.
 - It lies at the bottom of the screen, or at the top when it would cover the place that was clicked.
-- It is there only in mouse mode, the one mode in which the hand can press its keys.
+- It is there only in mouse mode, the one mode in which the hand can press its keys. When that ends it is gone, and
+  only another click brings it back: nobody expects a keyboard after waking Yeddin up.
+- It goes when the text field it came for has lost the keyboard, whatever took it, like a window that closed.
 - What is typed goes straight to the system (``TextOutput``). It is never kept, nor logged.
 """
 
@@ -18,14 +20,14 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from PySide6.QtCore import Property, QLocale, QObject, QPoint, QRect, Qt, Signal, Slot
+from PySide6.QtCore import Property, QLocale, QObject, QPoint, QRect, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QCursor, QGuiApplication
 from PySide6.QtQuick import QQuickWindow
 
 from yeddin.application.gesture_control import ControlState
 from yeddin.application.keyboard import Kind, Typing, answer_to, languages_for
-from yeddin.bootstrap import build_fields, build_text
-from yeddin.domain.ports import TextField, TextFields, TextOutput
+from yeddin.bootstrap import build_fields, build_layers, build_text
+from yeddin.domain.ports import TextField, TextFields, TextOutput, WindowLayers
 from yeddin.ui.backend import Backend
 from yeddin.ui.overlay import float_window
 
@@ -34,7 +36,10 @@ log = logging.getLogger(__name__)
 #: When the system is asked after a click, in seconds. A program needs a moment to move the keyboard; one that has
 #: never been asked before, like a browser, needs a longer one.
 _ASK_AFTER_S = (0.12, 0.3, 0.6)
-_PREPARE_EVERY_S = 1.0
+_LOOK_EVERY_S = 1.0
+#: The keyboard goes when so many looks in a row found no text field: one alone may be a program that is busy.
+_GONE_AFTER = 2
+_IN_SIGHT_EVERY_MS = 400
 _END_WITHIN_S = 2.0
 _MARGIN = 14  # between the keyboard and the edge of the screen
 _LETTER, _SHARE = 76, 0.70  # a letter's width: at most this, and the whole keyboard at most this much of the screen
@@ -51,19 +56,20 @@ if sys.platform == "linux":
 
 
 class Watcher(QObject):
-    """Asks what has the keyboard, some time after each click.
+    """Asks what has the keyboard, some time after each click, and now and then while the keyboard is on the screen.
 
     Its thread is Python's, not Qt's: if a program that hangs still keeps it waiting when Yeddin quits, it is simply
     left behind, while Qt would end the whole app with a crash.
     """
 
-    answered = Signal(object)  # True: a text field was clicked; False: something else; None: neither
+    answered = Signal(object)  # True: a text field was clicked; False: something else has the keyboard; None: neither
 
     def __init__(self, build: Callable[[], TextFields]) -> None:
         super().__init__()
         self._build = build
         self._clicks: queue.SimpleQueue[float | None] = queue.SimpleQueue()
-        self._ending = threading.Event()
+        self._ending, self._following = threading.Event(), threading.Event()
+        self._missing = 0  # looks in a row that found no text field
         self._thread = threading.Thread(target=self._run, name="text fields", daemon=True)
 
     def start(self) -> None:
@@ -71,6 +77,13 @@ class Watcher(QObject):
 
     def ask(self) -> None:
         self._clicks.put(time.monotonic())
+
+    def follow(self, on: bool) -> None:
+        """Whether to tell when the text field has lost the keyboard."""
+        if on:
+            self._following.set()
+        else:
+            self._following.clear()
 
     def end(self) -> bool:
         """Whether it ended in time."""
@@ -89,8 +102,9 @@ class Watcher(QObject):
             while True:
                 fields.prepare()
                 try:
-                    at = self._clicks.get(timeout=_PREPARE_EVERY_S)
+                    at = self._clicks.get(timeout=_LOOK_EVERY_S)
                 except queue.Empty:
+                    self._look_again(fields)
                     continue
                 if at is None:
                     break
@@ -109,7 +123,15 @@ class Watcher(QObject):
                 return  # there is a newer click, or it is over
             if (field := fields.focused()) is not None:
                 break
+        self._missing = 0
         self.answered.emit(answer_to(field, click))
+
+    def _look_again(self, fields: TextFields) -> None:
+        lost = self._following.is_set() and fields.focused() is None
+        self._missing = self._missing + 1 if lost else 0
+        if self._missing >= _GONE_AFTER and self._clicks.empty():
+            self._missing = 0
+            self.answered.emit(False)
 
 
 class KeyboardModel(QObject):
@@ -193,15 +215,20 @@ class Keyboard(QObject):
         window_for: Callable[[KeyboardModel], QQuickWindow],
         fields: Callable[[], TextFields] = build_fields,
         text: Callable[[], TextOutput] = build_text,
+        layers: Callable[[int], WindowLayers | None] = build_layers,
     ) -> None:
         super().__init__(backend)
         self._backend, self._fields = backend, fields
-        self._opened = False
+        self._build_layers = layers
+        self._layers: WindowLayers | None = None
+        self._in_sight = QTimer(self, interval=_IN_SIGHT_EVERY_MS)
+        self._opened = self._in_mouse_mode = False
         self._watcher: Watcher | None = None
         self.model = KeyboardModel(text, backend.settings.interface.keyboard_language, self)
         self.window = window_for(self.model)
         self.window.setFlags(_FLAGS)
         self.window.visibleChanged.connect(self._on_visible)
+        self._in_sight.timeout.connect(self._keep_in_sight)
         self.model.closed.connect(self.close)
         self.model.languageChanged.connect(backend.keyboard_speaks)
         backend.clicked.connect(self._on_click)
@@ -214,14 +241,17 @@ class Keyboard(QObject):
         return bool(self.window.property("wanted"))
 
     @Slot()
-    def open(self) -> None:
+    def open(self, for_a_field: bool = False) -> None:
+        """From the menu it stays until it is closed; for a text field, as long as that has the keyboard."""
         self._opened = True
+        self._follow(for_a_field)
         self._place()
         self._refresh()
 
     @Slot()
     def close(self) -> None:
         self._opened = False
+        self._follow(False)
         self._refresh()
 
     def end(self) -> None:
@@ -240,21 +270,27 @@ class Keyboard(QObject):
     @Slot(object)
     def _on_answer(self, opens: bool | None) -> None:
         if opens is True:
-            self.open()
+            self.open(for_a_field=True)
         elif opens is False:
             self.close()
 
     @Slot()
     def _refresh(self) -> None:
         live = self._backend.live and self._backend.practice is None
-        if not live:
+        mouse = self._backend.doing.property("mode") == ControlState.MOUSE.value
+        if not live or (self._in_mouse_mode and not mouse):
             self._opened = False
+            self._follow(False)
+        self._in_mouse_mode = mouse
         if live and self._backend.settings.interface.keyboard:
             self._watch()
         elif self._watcher is not None:
             self._stop_watching()
-        mode = self._backend.doing.property("mode")
-        self.window.setProperty("wanted", self._opened and mode == ControlState.MOUSE.value)
+        self.window.setProperty("wanted", self._opened and mouse)
+
+    def _follow(self, on: bool) -> None:
+        if self._watcher is not None:
+            self._watcher.follow(on)
 
     def _watch(self) -> None:
         if self._watcher is None:
@@ -283,9 +319,23 @@ class Keyboard(QObject):
 
     @Slot(bool)
     def _on_visible(self, shown: bool) -> None:
-        if shown:
-            float_window(self.window)
-            if sys.platform == "darwin" and QGuiApplication.platformName() == "cocoa":
-                from yeddin.infrastructure.mac import leave_the_keyboard
+        if not shown:
+            self._in_sight.stop()
+            if self._layers is not None:
+                self._layers.give_back()
+            return
+        float_window(self.window)
+        if sys.platform == "darwin" and QGuiApplication.platformName() == "cocoa":
+            from yeddin.infrastructure.mac import leave_the_keyboard
 
-                leave_the_keyboard(int(self.window.winId()))
+            leave_the_keyboard(int(self.window.winId()))
+        if QGuiApplication.platformName() == "windows":
+            self._layers = self._layers or self._build_layers(int(self.window.winId()))
+        if self._layers is not None:
+            self._keep_in_sight()
+            self._in_sight.start()
+
+    @Slot()
+    def _keep_in_sight(self) -> None:
+        if self._layers is not None:
+            self._layers.keep_in_sight()

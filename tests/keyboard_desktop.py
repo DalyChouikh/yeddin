@@ -23,7 +23,7 @@ from yeddin.ui.app import App, Interface, prepare
 from yeddin.ui.backend import Phase
 
 logging.basicConfig(level=logging.DEBUG)
-faulthandler.dump_traceback_later(60, exit=True)  # where every thread is, if it hangs
+faulthandler.dump_traceback_later(100, exit=True)  # where every thread is, if it hangs
 prepare()
 app = App(sys.argv)
 app.setQuitOnLastWindowClosed(False)
@@ -115,6 +115,58 @@ def picture(name):
         app.primaryScreen().grabWindow(0).save(str(Path(folder) / f"{name}.png"))
 
 
+def search():
+    """Into Windows' own search, whose window lies in a layer above every program's."""
+    import ctypes
+    from ctypes import byref, c_int, c_void_p, wintypes
+
+    from yeddin.infrastructure.win_fields import _GET_FOCUSED_ELEMENT, _GET_PROPERTY, AutomationFields, _call, _Variant
+
+    user32, windows, s_key, up = ctypes.WinDLL("user32"), 0x5B, 0x53, 2
+    user32.GetForegroundWindow.restype = c_void_p
+    user32.GetWindowRect.argtypes = (c_void_p, c_void_p)
+    fields = AutomationFields()
+
+    def strike(*those):
+        for k in those:
+            user32.keybd_event(k, 0, 0, 0)
+        for k in reversed(those):
+            user32.keybd_event(k, 0, up, 0)
+
+    def bottom():
+        r = wintypes.RECT()
+        user32.GetWindowRect(user32.GetForegroundWindow(), byref(r))
+        return r.bottom
+
+    def value():
+        element, answer = c_void_p(), _Variant()
+        _call(fields._automation, _GET_FOCUSED_ELEMENT, (c_void_p,), byref(element))
+        _call(element, _GET_PROPERTY, (c_int, c_void_p), 30045, byref(answer))  # UIA_ValueValuePropertyId
+        return ctypes.c_wchar_p.from_buffer(answer, 8).value
+
+    strike(windows, s_key)
+    wait(6)  # the first time, it takes its time
+    box = fields.focused()
+    print("the search box:", box, "its window's bottom:", bottom(), flush=True)
+    if not box:
+        return None
+    before = bottom()
+    click(QPoint((box.left + box.right) // 2, (box.top + box.bottom) // 2))
+    wait(2.5)
+    picture("search")
+    there = {"shown": window.isVisible(), "lower": bottom() < before}
+    if window.isVisible():
+        press("h", "i")
+        wait(1)
+        picture("search-typed")
+        there |= {"text": value(), "still shown": window.isVisible()}
+    strike(0x1B)
+    wait(0.5)
+    strike(0x1B)
+    wait(4.5)
+    return there | {"after it": window.isVisible()}
+
+
 report = Path(tempfile.mkdtemp()) / "report"
 backend._set_phase(Phase.LIVE)
 backend.doing.show(ControlStatus(ControlState.MOUSE))
@@ -161,6 +213,9 @@ try:
         backend.doing.show(ControlStatus(ControlState.MOUSE))
         wait(0.4)
         look("mouse mode")
+        click(parts["field"])
+        wait(1.2)
+        look("field again")
         click(parts["button"])
         wait(1.2)
         look("button again")
@@ -168,6 +223,18 @@ try:
         look("from the tray")
         click(window.position() + QPoint(window.width() - 30, 16))
         look("closed")
+        click(parts["field"])
+        wait(1.2)
+        press("enter")
+        wait(4)
+        look("the field has lost it")
+        interface.tray.keyboard.trigger()
+        wait(4)
+        look("from the tray, without a field")
+        keyboard.close()
+        if sys.platform == "win32":
+            seen["search"] = search()
+            print("search", seen["search"], flush=True)
 finally:
     program.kill()
 backend._set_phase(Phase.IDLE)

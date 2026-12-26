@@ -165,6 +165,18 @@ class TextField:
         return self.left <= x < self.right and self.top <= y < self.bottom
 
 
+class WindowLayers(Protocol):
+    """Keeps one of Yeddin's windows in sight while another program is in front."""
+
+    def keep_in_sight(self) -> None:
+        """To be called now and then while the window is there."""
+        ...
+
+    def give_back(self) -> None:
+        """The window has gone: undo what was done to the windows of others."""
+        ...
+
+
 class TextFields(Protocol):
     """Knows whether the keyboard is in a text field. Use it from the thread that made it: the app that is asked may
     take its time."""

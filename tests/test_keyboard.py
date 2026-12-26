@@ -157,6 +157,28 @@ def test_a_slow_program_is_asked_again():
     assert (made[0].asked, made[0].prepared, made[0].ended) == (2, True, True)
 
 
+def test_it_tells_when_the_field_has_lost_the_keyboard(monkeypatch):
+    monkeypatch.setattr("yeddin.ui.keyboard._LOOK_EVERY_S", 0.05)
+    heard, made = [], []
+
+    def build():
+        made.append(Fields(TextField(), TextField(), None, TextField(), None, None, None))
+        return made[0]
+
+    watcher = Watcher(build)
+    watcher.answered.connect(heard.append, type=Qt.ConnectionType.DirectConnection)
+    watcher.follow(True)
+    watcher.start()
+    watcher.ask()
+    time.sleep(0.6)
+    watcher.follow(False)
+    asked = made[0].asked
+    time.sleep(0.2)
+    assert watcher.end()
+    assert heard[:2] == [True, False]  # one look without an answer says nothing, two do
+    assert made[0].asked <= asked + 1  # and nobody is asked while there is no keyboard
+
+
 def test_only_the_last_of_quick_clicks_is_looked_at():
     assert watch(lambda: Fields(TextField(), TextField()), clicks=3) == [True]
 
@@ -178,7 +200,7 @@ def seen():
         script = ["dbus-run-session", "--", "xvfb-run", "-a", "-s", "-screen 0 1600x900x24", *script]
     env = {k: v for k, v in os.environ.items() if k not in {"QT_QPA_PLATFORM", "QT_QUICK_BACKEND"}}
     env["PYTHONUTF8"] = "1"  # it prints Arabic letters
-    ended = subprocess.run(script, capture_output=True, encoding="utf-8", env=env, timeout=90, check=False)  # noqa: S603
+    ended = subprocess.run(script, capture_output=True, encoding="utf-8", env=env, timeout=120, check=False)  # noqa: S603
     print(ended.stdout, ended.stderr[-6000:])
     assert ended.returncode == 0
     return json.loads(ended.stdout.splitlines()[-1])
@@ -199,9 +221,19 @@ def test_it_types_and_leaves_the_keyboard_where_it_is(seen):
 
 
 def test_it_is_there_in_mouse_mode_only_and_closes(seen):
-    shown = {
-        step: seen[step]["shown"] for step in ("swipe mode", "mouse mode", "from the tray", "closed", "camera off")
-    }
-    assert shown == {
-        "swipe mode": False, "mouse mode": True, "from the tray": True, "closed": False, "camera off": False,
-    }  # fmt: skip
+    steps = ("swipe mode", "mouse mode", "field again", "from the tray", "closed", "camera off")
+    # It is gone when mouse mode ends, and only a click brings it back.
+    assert [seen[step]["shown"] for step in steps] == [False, False, True, True, False, False]
+
+
+def test_it_goes_when_the_field_loses_the_keyboard(seen):
+    assert not seen["the field has lost it"]["shown"]
+    assert seen["from the tray, without a field"]["shown"]  # asked for, so it stays
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows' own search")
+def test_it_types_into_the_search_of_windows(seen):
+    """Its window lies in a layer above every program's: it is made lower, so that the keys can be seen and clicked."""
+    if seen["search"] is None:
+        pytest.skip("this Windows has no search that opens")
+    assert seen["search"] == {"shown": True, "lower": True, "text": "hi", "still shown": True, "after it": False}

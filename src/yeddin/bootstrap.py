@@ -14,7 +14,7 @@ from yeddin.application.swipes import StrokeSwipeDetector
 from yeddin.core.paths import models_dir
 from yeddin.core.session import on_wayland
 from yeddin.core.settings import Settings
-from yeddin.domain.ports import HandTracker, KeyOutput, PointerOutput, TextFields, TextOutput
+from yeddin.domain.ports import HandTracker, KeyOutput, PointerOutput, TextFields, TextOutput, WindowLayers
 from yeddin.infrastructure.bundled_models import MOTION_MODEL, POSE_MODEL, load_bundled
 from yeddin.infrastructure.model_store import HAND_LANDMARKER, ProgressCallback, ensure_model
 
@@ -123,6 +123,15 @@ def build_fields() -> TextFields:
     from yeddin.infrastructure.linux_fields import AtSpiFields
 
     return AtSpiFields()
+
+
+def build_layers(window: int) -> WindowLayers | None:
+    """What keeps the window with this number in sight. None where being above all others is enough."""
+    if sys.platform == "win32":
+        from yeddin.infrastructure.win_layers import Layers
+
+        return Layers(window)
+    return None
 
 
 def build_controller(

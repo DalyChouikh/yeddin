@@ -1,5 +1,6 @@
 """A program with a text field, for keyboard_desktop.py: python text_program.py REPORT. It writes into REPORT, as JSON,
-what is in the field, whether it has the keyboard, and where its parts are on the screen."""
+what is in the field, whether it has the keyboard, and where its parts are on the screen. Return in the field gives the
+keyboard to the button."""
 
 import json
 import sys
@@ -14,6 +15,7 @@ window.setWindowTitle("Text")
 window.setGeometry(60, 60, 420, 200)
 field, fixed, button = QLineEdit(window), QLineEdit("fixed", window), QPushButton("Button", window)
 fixed.setReadOnly(True)
+field.returnPressed.connect(button.setFocus)
 for part, y in ((field, 20), (fixed, 70), (button, 120)):
     part.setGeometry(20, y, 380, 36)
 window.show()
