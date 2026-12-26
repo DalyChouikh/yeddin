@@ -12,7 +12,7 @@ Sheet {
                 if (row.pointedAt && row.tip && !aiming) return row
         return null
     }
-    sheetHeight: 530 + (o.canStay ? 46 : 0) + (o.canUpdate ? 46 : 0)
+    sheetHeight: 500 + (o.canStay ? 43 : 0) + (o.canUpdate ? 43 : 0)
 
     Flickable {
         id: list

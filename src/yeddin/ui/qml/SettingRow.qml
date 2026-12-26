@@ -12,7 +12,7 @@ Item {
         return item === row
     }
     default property alias control: slot.data
-    implicitHeight: 46
+    implicitHeight: 43
     width: parent ? parent.width : 0
     HoverHandler { id: hover }
     Label { id: label; anchors { left: parent.left; verticalCenter: parent.verticalCenter } text: row.name }

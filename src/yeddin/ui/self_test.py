@@ -89,6 +89,14 @@ def _check_secure_connections() -> None:
         log.warning("no secure connections: Qt has only %s", QSslSocket.availableBackends())
 
 
+def _picture_keyboard(interface: Interface, folder: Path) -> None:
+    keyboard = interface.keyboard.window
+    keyboard.setProperty("wanted", True)
+    _wait(700)
+    keyboard.grabWindow().save(str(folder / "keyboard.png"))
+    keyboard.setProperty("wanted", False)
+
+
 def run_self_test(folder: Path) -> int:
     folder.mkdir(parents=True, exist_ok=True)
     stuck = (folder / "stuck.txt").open("w", encoding="utf-8")
@@ -128,12 +136,8 @@ def run_self_test(folder: Path) -> int:
     interface.backend.show(packet)
     _wait(1500)
     picture("live")
-    keyboard = interface.keyboard.window
-    keyboard.setProperty("wanted", True)
-    _wait(700)
-    keyboard.grabWindow().save(str(folder / "keyboard.png"))
+    _picture_keyboard(interface, folder)
     step("keyboard")
-    keyboard.setProperty("wanted", False)
     interface.backend._begin_practice()
     interface.backend.show(packet)
     _wait(1500)
