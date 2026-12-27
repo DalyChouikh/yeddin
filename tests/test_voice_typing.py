@@ -119,9 +119,19 @@ def test_what_comes_after_the_field_has_gone_is_not_written():
 def test_a_forgotten_microphone_is_closed():
     desk = Desk()
     desk.voice.start("en")
-    desk.say((21, 0))
+    desk.say((21, 0.01))
     desk.ends()
     assert desk.states[-1] == (Voice.OFF, "")
+
+
+def test_a_muted_microphone_is_told_from_a_quiet_room():
+    for seconds, level, silent in ((3, 0, True), (3, 0.0001, False), (0.3, 0, False)):
+        desk = Desk()
+        desk.voice.start("en")
+        desk.say((seconds, level))
+        desk.voice.stop()
+        desk.ends()
+        assert bool(desk.states[-1][1]) == silent
 
 
 def test_it_says_when_something_breaks_and_can_be_started_again():

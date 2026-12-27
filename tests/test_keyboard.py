@@ -205,7 +205,9 @@ def seen():
     env = {k: v for k, v in os.environ.items() if k not in {"QT_QPA_PLATFORM", "QT_QUICK_BACKEND"}}
     env["PYTHONUTF8"] = "1"  # it prints Arabic letters
     ended = subprocess.run(script, capture_output=True, encoding="utf-8", env=env, timeout=120, check=False)  # noqa: S603
-    print(ended.stdout, ended.stderr[-6000:])
+    # When the windows close, their parts complain that what they showed has gone.
+    errors = "\n".join(line for line in ended.stderr.splitlines() if "of null" not in line)
+    print(ended.stdout, errors[-6000:])
     assert ended.returncode == 0
     return json.loads(ended.stdout.splitlines()[-1])
 

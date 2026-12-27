@@ -91,25 +91,32 @@ class VoiceTyping:
         self._changed(Voice.LISTENING, "")
         problem = ""
         try:
-            self._listen(language)
+            if not self._listen(language):
+                problem = "The microphone is silent"
         except Exception:
             log.exception("Voice typing ended")
             problem = "Something went wrong"
         self._microphone.stop()
         self._changed(Voice.OFF, problem)
 
-    def _listen(self, language: str) -> None:
+    def _listen(self, language: str) -> bool:
+        """Whether the microphone works: one that is muted or not allowed gives nothing but zeros."""
         phrases = Phrases(self._detector)
         quiet, wrote = 0, False
+        sounds, zeros = False, 0  # zeros: how many before the first sound
         while (samples := self._heard.get()) is not None:
+            sounds = sounds or bool(samples.any())
+            zeros += 0 if sounds else len(samples)
             for phrase in phrases.hear(samples):
                 wrote |= self._write(phrase, language, wrote)
             quiet = 0 if phrases.speaking else quiet + len(samples)
             if quiet > _FORGOTTEN_S * RATE:
-                return
+                break
+        silent = not sounds and zeros > RATE
         if (last := phrases.end()) is not None and not self._unwanted.is_set():
             self._changed(Voice.WRITING, "")
             self._write(last, language, wrote)
+        return not silent or self._unwanted.is_set()
 
     def _write(self, phrase: Samples, language: str, follows: bool) -> bool:
         if self._unwanted.is_set():
