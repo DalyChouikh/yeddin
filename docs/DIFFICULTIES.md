@@ -1434,9 +1434,9 @@ The first try in front of a laptop: understood well, but slow. Whisper works on 
 | | English | French | 10 s of speech | Download | Memory while in use |
 |---|---|---|---|---|---|
 | Whisper small | 6.2% | 15.8% | 3.4 s | 264 MB | 470 MB |
-| Parakeet, 8 bits | **4.9%** | **6.6%** | **0.5 s** | 671 MB | 850 MB |
+| Parakeet, 8 bits | **4.9%** | **6.6%** | **0.5 s** | 672 MB | 850 MB |
 
-With the special instructions of newer processors hidden from it, as on an ordinary laptop, 10 seconds take it 0.6 s, a short sentence 0.2 s. The model leaves the memory five minutes after its last use. It doesn't know Arabic, which stays with Whisper.
+With the special instructions of newer processors hidden from it, as on an ordinary laptop, 10 seconds take it 0.6 s, a short sentence 0.2 s. It doesn't know Arabic, which stays with Whisper.
 
 **The rest of the wait.** The pause that ends a phrase is 0.7 s instead of 1 s, which costs read sentences no accuracy. The model reads as soon as 0.35 s of silence hint at an end, and what it read is used if nothing else is said. The microphone opens at once, while the model is still being loaded. Measured in the whole app, from the last sound to the text in another program's field: 0.7 to 1.3 s. The hand is followed at the same speed meanwhile (11 ms a picture alone, 11 to 17 ms while it reads).
 
@@ -1454,7 +1454,7 @@ With the special instructions of newer processors hidden from it, as on an ordin
 - **Reports.** Microsoft's own ONNX Runtime for Windows reports its use through Windows. The one in sherpa-onnx is built without that, and the build now stops if a file that does it gets in.
 - **A damaged file ends the program,** without a word: the engine calls exit. So the files are checked before each loading. The same would happen if Windows' own, older ONNX Runtime was in the program first; then voice typing says that it doesn't start.
 - **A press of the key was lost** when it came in the moment after the last phrase: the thread had said that it was off, but was still there. A busy computer showed it in a test.
-- **671 MB don't always arrive in one go.** A broken download now goes on where it stopped.
+- **672 MB don't always arrive in one go.** A broken download now goes on where it stopped.
 
 **What isn't known.** Single words from people with an accent, and French spoken freely, are not measured. The times are from this project's test computer.
 
@@ -1484,3 +1484,27 @@ FLEURS is among the data that NVIDIA trained it with, so the second line counts 
 **Does anything leave the computer?** Yeddin was run with every connection watched (`strace`), from the microphone to the text in another program. There was none to the internet. But the run from the source showed one to Google: only the packaged app had the silenced MediaPipe. Now both do, and GitHub watches the packaged app in the same way each time it is built.
 
 **What isn't known.** How well it understands Arabic spoken freely in front of a laptop, and how it does with other accents.
+
+## 2026-12-27 · The microphone that kept the first language, and a gigabyte that didn't come back (1.6.0)
+
+Found by using it: with the Arabic keyboard and an open microphone, a change to English went on writing Arabic. **Show the keyboard** in the icon's menu did nothing. And how much memory voice typing takes had never been looked at in the whole app.
+
+**The language** was fixed when the microphone opened. Now the change goes into the queue of sound itself, so what was said before the key is still written in the old language, and what comes after it in the new one. A model is loaded only when somebody speaks, because the globe goes through all three languages. Tried with the real models, the microphone open all the time: Arabic, English, French, Arabic, each written 0.6 to 0.9 s after its last word.
+
+**The menu's line** only worked while the hand was in mouse mode, and even then the keyboard was gone after half a second: the click on the menu made Yeddin ask whether that was a text field. The test had called the line instead of clicking it, and so had never seen it. Now it clicks, by hand and by mouse. Qt's menus on Linux ignore a pointer that jumps, so the test's mouse has to travel.
+
+**The memory** that only Yeddin uses, in MB, on the test computer:
+
+| | Linux |
+|---|---|
+| The window, camera off | 207 |
+| With the hand tracker | 346 |
+| Voice typing, English and French | 1446 |
+| Voice typing, Arabic | 1271 |
+| After it, before | 961 |
+| After it, now | 353 |
+
+- **What a model had freed stayed with the program** on Linux: its C library keeps it for later. One call gives it back. A test measures this on all three systems.
+- **A model leaves the memory one minute after its last use,** not five, and there is never more than one. Coming back takes 2 to 3 s, during which the microphone already listens.
+- **A smaller model was tried and left.** Canary 180M flash (NVIDIA, CC BY 4.0, 207 MB to download) takes half the memory, 520 to 605 MB. But it gets 8.7% of the English and 9.2% of the French words wrong, where Parakeet gets 4.9% and 6.9%, and it has to be told the language: told English while French is spoken, it translates.
+- **Finding out the language by itself was tried and left,** since it needs both models at once: 1.6 GB, and a download that many would never use. In read sentences it was right after two seconds, in accented English in 4 of 9.

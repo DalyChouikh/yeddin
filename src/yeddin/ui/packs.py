@@ -39,6 +39,7 @@ class Pack(QObject):
         super().__init__(parent)
         self.model, self.languages = model, languages
         self.share, self._problem = 0.0, ""  # share: what has arrived
+        self._alone = threading.Lock()  # one that was stopped may still wait for the network, and it is the same file
         self._wanted: threading.Event | None = None  # while it is downloaded; cleared, the download ends
         self._quitting = False
         self._there = model.is_there()
@@ -114,7 +115,9 @@ class Pack(QObject):
 
         problem = ""
         try:
-            self.model.download(moved)
+            with self._alone:
+                moved(0, 1)
+                self.model.download(moved)
         except (_GaveUpError, PausedError):
             return
         except Exception as exc:

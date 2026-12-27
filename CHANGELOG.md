@@ -9,7 +9,7 @@ What changed in each version, for the people who use Yeddin. The section of a ve
 - **English, French and Arabic.** The globe goes from one to the next, and Yeddin remembers your choice. Your computer's own languages come first.
 - **Hold a letter** for its relatives: e for é, è, ê and ë. Hold Backspace to go on deleting. Shift twice keeps capitals on.
 - **It stays out of the way:** at the bottom of the screen, or at the top if you clicked down there. Hold its upper edge to move it. It closes when you click something else, or with its ×.
-- **Some programs don't say when a text field was clicked.** For those, choose **Show the keyboard** from the icon beside the clock.
+- **Some programs don't say when a text field was clicked.** For those, choose **Show the keyboard** from the icon beside the clock. It then stays until you hide it, and your mouse can press its keys too.
 - To switch it off, use **Keyboard on the screen** in the settings.
 
 **Or speak.** Pinch the keyboard's microphone, talk, and Yeddin writes it, in the keyboard's language.
@@ -17,7 +17,10 @@ What changed in each version, for the people who use Yeddin. The section of a ve
 - **Without the "um"s:** hesitations and words said twice are left out.
 - **About a second after you stop,** the sentence is there.
 - **Arabic is standard Arabic.** Tunisian and other dialects come out mostly wrong.
-- **Your voice stays on your computer.** It becomes text there, and nothing is saved or sent. For that, Yeddin downloads a speech model once, after asking you: 671 MB for English and French, 682 MB for Arabic.
+- **The globe changes what you speak too,** also while the microphone is open.
+- **Your voice stays on your computer.** It becomes text there, and nothing is saved or sent.
+- **Download only the languages you speak:** 672 MB for English and French, 682 MB for Arabic, once. The microphone asks you first, or get them in the settings, where you can also remove them. The menu beside the clock and the settings button show how far a download is, and a notification tells you when it is done.
+- **It needs about 1 GB of memory while you speak,** and gives it back a minute after you stop.
 - The microphone is open only while its key is lit. It closes when you pinch the key again, when the keyboard goes, or after 20 seconds without a word.
 
 **Yeddin now looks at your fingertips.** Until now it measured how far apart two points on your hand were, and that can't tell touching fingers from nearly touching ones. A small network now sees it in the camera's picture. In two recordings with 131 pinches, 124 click instead of 62, and 1 click comes without a touch instead of 11. The same goes for play and pause.

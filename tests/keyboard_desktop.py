@@ -308,6 +308,8 @@ try:
         click(parts["button"])
         wait(1.2)
         look("button again")
+        keyboard.close()  # or the line would hide it
+        wait(0.4)
         menu_line(by_hand=True)
         wait(2.5)
         look("from the menu")

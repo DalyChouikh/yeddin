@@ -1,4 +1,4 @@
-"""The real speech models, 671 and 682 MB: only where YEDDIN_SPEECH_MODELS names the folder that keeps them."""
+"""The real speech models, 672 and 682 MB: only where YEDDIN_SPEECH_MODELS names the folder that keeps them."""
 
 import json
 import os
@@ -30,8 +30,8 @@ def test_only_letters_of_the_languages_in_use(tmp_path):
     assert changed == before + scores.tobytes() + after
 
 
-KEPT = Path(os.environ.get("YEDDIN_SPEECH_MODELS") or "nowhere")
-needs_the_models = pytest.mark.skipif(not KEPT.is_dir(), reason="no folder for the speech models")
+KEPT = Path(os.environ.get("YEDDIN_SPEECH_MODELS") or "nowhere")  # what isn't there yet is downloaded
+needs_the_models = pytest.mark.skipif("YEDDIN_SPEECH_MODELS" not in os.environ, reason="no folder for speech models")
 
 
 def spoken(model, name, sha256):
