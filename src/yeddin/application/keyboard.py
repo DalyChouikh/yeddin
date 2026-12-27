@@ -15,6 +15,8 @@ from enum import IntEnum, StrEnum
 
 from yeddin.domain.ports import EditKey, TextField, TextOutput
 
+type Box = tuple[int, int, int, int]  # left, top, right, bottom
+
 
 class Kind(StrEnum):
     CHAR = "char"
@@ -158,6 +160,19 @@ def languages_for(wanted: list[str]) -> tuple[str, ...]:
     """The keyboards on offer, those of the system's own languages (``wanted``, like "fr-TN") first."""
     own = dict.fromkeys(code for name in wanted if (code := name.replace("_", "-").split("-")[0].lower()) in LAYOUTS)
     return tuple(dict.fromkeys([*own, *LAYOUTS]))
+
+
+def caret_was_clicked(caret: Box, before: Box | None, click: tuple[int, int], *, over_text: bool | None) -> bool:
+    """Whether a click was one into the text field with the text cursor ``caret``, which is all that the program tells.
+    ``before``: the text cursor before the click. ``over_text``: whether the mouse had the shape for text, if known."""
+    if over_text:
+        return True
+    (left, top, right, bottom), (x, y) = caret, click
+    line = bottom - top
+    same_line = top - line / 2 <= y <= bottom + line / 2
+    if caret != before:  # a program that has its own mouse shape there; a button that opens a field lies elsewhere
+        return same_line or over_text is None
+    return same_line and left - 2 * line <= x <= right + 2 * line  # further away there may be a button, like "Send"
 
 
 def answer_to(field: TextField | None, click: tuple[int, int]) -> bool | None:

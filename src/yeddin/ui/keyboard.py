@@ -126,8 +126,8 @@ class Watcher(QObject):
             self._ending.wait(max(at + wait - time.monotonic(), 0))
             if not self._clicks.empty():
                 return  # there is a newer click, or it is over
-            if (field := fields.focused()) is not None:
-                break
+            if answer_to(field := fields.focused(), click):
+                break  # otherwise the program may not be there yet
         self._missing = 0
         self.answered.emit(answer_to(field, click))
 

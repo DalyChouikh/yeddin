@@ -11,7 +11,16 @@ from pathlib import Path
 import pytest
 from PySide6.QtCore import QPoint, QRect, Qt
 
-from yeddin.application.keyboard import LAYOUTS, Kind, Shift, Typing, answer_to, languages_for, rows_of
+from yeddin.application.keyboard import (
+    LAYOUTS,
+    Kind,
+    Shift,
+    Typing,
+    answer_to,
+    caret_was_clicked,
+    languages_for,
+    rows_of,
+)
 from yeddin.domain.ports import EditKey, TextField
 from yeddin.ui.keyboard import Watcher, place_for
 
@@ -115,6 +124,26 @@ def test_it_lies_at_the_bottom_unless_that_was_clicked():
     assert beside.contains(QRect(place_for((898, 337), beside, QPoint(1600, 1000)), beside.size() / 4))
 
 
+FIELD = (100, 200, 101, 220)  # its text cursor
+
+
+@pytest.mark.parametrize(
+    ("before", "click", "over_text", "clicked"),
+    [
+        (None, (400, 210), True, True),
+        (FIELD, (400, 500), True, True),  # the empty part of a large field that already had the keyboard
+        (None, (400, 210), False, True),  # a field where the mouse keeps its arrow
+        (FIELD, (110, 215), False, True),
+        (FIELD, (400, 210), False, False),  # "Send", beside the field
+        (None, (400, 500), False, False),  # "Reply", which opens a field elsewhere
+        ((100, 300, 101, 320), (400, 500), None, True),  # no mouse to be seen
+        (FIELD, (400, 500), None, False),
+    ],
+)
+def test_a_click_into_a_field_is_told_by_its_text_cursor_and_the_mouse(before, click, over_text, clicked):
+    assert caret_was_clicked(FIELD, before, click, over_text=over_text) is clicked
+
+
 class Fields:
     def __init__(self, *answers):
         self.answers, self.asked, self.ended = list(answers), 0, False
@@ -157,6 +186,12 @@ def test_a_slow_program_is_asked_again():
 
     assert watch(build) == [True]
     assert (made[0].asked, made[0].prepared, made[0].ended) == (2, True, True)
+
+
+def test_a_field_that_gets_the_keyboard_late_is_noticed():
+    """At first, the program still names the one that had it before."""
+    assert watch(lambda: Fields(TextField(200, 200, 300, 220), TextField(0, 0, 50, 20))) == [True]
+    assert watch(lambda: Fields(*[TextField(200, 200, 300, 220)] * 3)) == [None]
 
 
 def test_it_tells_when_the_field_has_lost_the_keyboard(monkeypatch):
@@ -254,3 +289,21 @@ def test_it_types_into_the_search_of_windows(seen):
     if seen["search"] is None:
         pytest.skip("this Windows has no search that opens")
     assert seen["search"] == {"shown": True, "lower": True, "text": "hi", "still shown": True, "after it": False}
+
+
+CHROME = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
+
+
+@pytest.mark.skipif(
+    not (os.environ.get("YEDDIN_DESKTOP_TESTS") and CHROME.is_file()), reason="needs Chrome, on Windows"
+)
+def test_a_large_page_in_chrome_goes_on_while_yeddin_asks():
+    """Asked through UI Automation, this page stood still for up to three seconds."""
+    script = [sys.executable, str(Path(__file__).with_name("browser_desktop.py")), str(CHROME)]
+    ended = subprocess.run(script, capture_output=True, encoding="utf-8", timeout=110, check=False)  # noqa: S603
+    print(ended.stdout, ended.stderr[-3000:])
+    found = json.loads(ended.stdout.splitlines()[-1])
+    expected = {"field": True, "letter": True, "send": None, "button": False, "fixed": False, "words": False}
+    assert found["said"] == expected
+    assert found["reports"] > 10
+    assert found["longest"] < 700

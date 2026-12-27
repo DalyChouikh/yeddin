@@ -211,7 +211,8 @@ def search():
     import ctypes
     from ctypes import byref, c_int, c_void_p, wintypes
 
-    from yeddin.infrastructure.win_fields import _GET_FOCUSED_ELEMENT, _GET_PROPERTY, AutomationFields, _call, _Variant
+    from yeddin.infrastructure.win_com import Variant, call
+    from yeddin.infrastructure.win_fields import _GET_FOCUSED_ELEMENT, _GET_PROPERTY, AutomationFields
 
     user32, windows, s_key, up = ctypes.WinDLL("user32"), 0x5B, 0x53, 2
     user32.GetForegroundWindow.restype = c_void_p
@@ -230,9 +231,9 @@ def search():
         return r.bottom
 
     def value():
-        element, answer = c_void_p(), _Variant()
-        _call(fields._automation, _GET_FOCUSED_ELEMENT, (c_void_p,), byref(element))
-        _call(element, _GET_PROPERTY, (c_int, c_void_p), 30045, byref(answer))  # UIA_ValueValuePropertyId
+        element, answer = c_void_p(), Variant()
+        call(fields._automation, _GET_FOCUSED_ELEMENT, (c_void_p,), byref(element))
+        call(element, _GET_PROPERTY, (c_int, c_void_p), 30045, byref(answer))  # UIA_ValueValuePropertyId
         return ctypes.c_wchar_p.from_buffer(answer, 8).value
 
     strike(windows, s_key)
