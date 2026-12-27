@@ -292,11 +292,10 @@ def test_it_types_into_the_search_of_windows(seen):
 
 
 CHROME = Path("C:/Program Files/Google/Chrome/Application/chrome.exe")
+TRIED = "YEDDIN_DESKTOP_TESTS" in os.environ and CHROME.is_file()
 
 
-@pytest.mark.skipif(
-    not (os.environ.get("YEDDIN_DESKTOP_TESTS") and CHROME.is_file()), reason="needs Chrome, on Windows"
-)
+@pytest.mark.skipif(not TRIED, reason="opens Chrome on Windows; set YEDDIN_DESKTOP_TESTS=1 to run it")
 def test_a_large_page_in_chrome_goes_on_while_yeddin_asks():
     """Asked through UI Automation, this page stood still for up to three seconds."""
     script = [sys.executable, str(Path(__file__).with_name("browser_desktop.py")), str(CHROME)]

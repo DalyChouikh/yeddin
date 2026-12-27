@@ -5,26 +5,6 @@ on:
 permissions:
   contents: read
 jobs:
-  caret:
-    name: ${{ matrix.name }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: Chrome fields, exe: 'C:\Program Files\Google\Chrome\Application\chrome.exe', what: "fields smooth:caret:6000:1:14" }
-          - { name: Chrome smooth, exe: 'C:\Program Files\Google\Chrome\Application\chrome.exe', what: "smooth:caret:6000:60:14 smooth:today:6000:60:14" }
-          - { name: Edge smooth, exe: 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', what: "smooth:caret:6000:1:14 smooth:today:6000:1:14" }
-          - { name: Firefox fields, exe: 'C:\Program Files\Mozilla Firefox\firefox.exe', what: "fields fields:today" }
-          - { name: Firefox smooth, exe: 'C:\Program Files\Mozilla Firefox\firefox.exe', what: "smooth:caret:6000:1:14 smooth:today:6000:1:14 smooth:today:6000:60:14" }
-    runs-on: windows-latest
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with: { python-version: "3.13", cache: pip, cache-dependency-path: "requirements*.txt" }
-      - run: pip install -r requirements.txt
-      - run: pip install --no-deps -e .
-      - run: python experiment/caret.py "${{ matrix.exe }}" ${{ matrix.what }}
   page:
     name: ${{ matrix.system }} ${{ matrix.browser }}
     strategy:
@@ -35,6 +15,7 @@ jobs:
           - { system: macOS, runner: macos-15, browser: Safari }
           - { system: macOS, runner: macos-15, browser: Firefox }
           - { system: Linux, runner: ubuntu-24.04, browser: firefox }
+          - { system: Windows, runner: windows-latest, browser: 'C:\Program Files\Mozilla Firefox\firefox.exe' }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 12
     steps:
@@ -47,4 +28,4 @@ jobs:
           sudo apt-get install -y -q --no-install-recommends xvfb at-spi2-core openbox libegl1 libgles2 libxcb-cursor0
       - run: pip install -r requirements.txt
       - run: pip install --no-deps -e .
-      - run: ${{ runner.os == 'Linux' && 'dbus-run-session -- xvfb-run -a -s "-screen 0 1600x900x24"' || '' }} python experiment/page.py "${{ matrix.browser }}" 6000:1 6000:60
+      - run: ${{ runner.os == 'Linux' && 'dbus-run-session -- xvfb-run -a -s "-screen 0 1600x900x24"' || '' }} python experiment/page.py "${{ matrix.browser }}" 6000:60:alone 6000:60:asked 6000:1:asked

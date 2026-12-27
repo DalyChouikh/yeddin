@@ -12,6 +12,7 @@ import urllib.parse
 from pathlib import Path
 
 from yeddin.bootstrap import build_fields
+from yeddin.domain.ports import MouseButton
 
 PAGE = """<!doctype html><title>page</title><input autofocus id=i><div id=d></div><script>
 let h='';for(let k=0;k<ROWS;k++)h+='<div><a href="#'+k+'">Row '+k+'</a> <span>text '+k+'</span> <button>b</button></div>';d.innerHTML=h;i.focus();
@@ -46,6 +47,19 @@ s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
 threading.Thread(target=s.serve_forever, daemon=True).start()
 name = sys.argv[1]
 
+
+def pointer():
+    if sys.platform == "win32":
+        from yeddin.infrastructure.win_input import SendInputPointer as Pointer
+    elif sys.platform == "darwin":
+        from yeddin.infrastructure.mac import QuartzPointer as Pointer
+    else:
+        from yeddin.infrastructure.x11 import XTestPointer as Pointer
+    return Pointer()
+
+
+mouse = pointer()
+
 for case in sys.argv[2:]:
     n, every, how = case.split(":")
     url = f"http://127.0.0.1:{s.server_port}/?rows={n}&every={every}"
@@ -59,7 +73,7 @@ for case in sys.argv[2:]:
     else:
         subprocess.Popen([name, "-no-remote", "-profile", profile, url])
     rows.clear()
-    took, got, end = [], None, time.time() + 34
+    took, got, end, clicked = [], None, time.time() + 40, False
     while time.time() < end:
         t = time.perf_counter()
         if fields:
@@ -67,6 +81,14 @@ for case in sys.argv[2:]:
             got = fields.focused() or got
             took.append(round((time.perf_counter() - t) * 1000))
         time.sleep(1)
+        if not clicked and len(rows) >= 2:  # into the page, so that it has the keyboard
+            clicked = True
+            rows.append("click")
+            mouse.move_to(0.2, 0.55)
+            time.sleep(0.2)
+            mouse.press(MouseButton.LEFT)
+            time.sleep(0.1)
+            mouse.release(MouseButton.LEFT)
     print(f"{name} {case} [frames in 2 s, worst gap ms, focus] {rows} asking took {took} {got}", flush=True)
     if fields:
         fields.close()
