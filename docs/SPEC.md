@@ -43,10 +43,10 @@ Everything runs locally. No video is stored or sent anywhere.
 
 **Swipe mode for slides** (a setting, 2026-12-25): every swipe turns one page with Page Down or Page Up. Right and left are next and previous, as on a keyboard; up and down follow natural scrolling. A quick pinch does nothing there, because people pinch the air while they talk.
 
-Still to come: a dedicated gesture for the modes, and one for zoom.
+Still to come: a dedicated gesture for the modes.
 
 ### Practice (2026-12-25)
-On the first start from the window, and from the list of gestures at any time: one gesture after the other, answered by things inside the window (a cursor, a button, a page, a music player). It runs the real controller with the user's own settings, but nothing it does reaches the computer.
+On the first start from the window, and from the list of gestures at any time: one gesture after the other, answered by things inside the window (a cursor, a button, a page, a picture, a music player). It runs the real controller with the user's own settings, but nothing it does reaches the computer. The zoom needs both hands; who shows one for 20 s gets the next gesture.
 
 ### Keyboard on the screen (2026-12-26)
 A click by hand into a text field brings it, in mouse mode only; a click on anything else takes it away. It never takes the focus. English (QWERTY), French (AZERTY) and Arabic, a page of signs, digits always there. A key acts for the place where the fingers met. A held letter offers its relatives, a held Backspace goes on. Opened from the icon's menu, it stays in every mode until it is closed or the camera is turned off.

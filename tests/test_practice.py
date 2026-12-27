@@ -3,10 +3,13 @@
 from itertools import pairwise
 
 from test_gesture_control import Rig
+from test_zoom import Hands
 from yeddin.application.gesture_control import ControlState, ControlStatus
 from yeddin.application.gesture_recognition import Recognition
 from yeddin.application.practice import (
     CHEER_S,
+    ONE_HAND_S,
+    ONE_SEEN_S,
     STEPS,
     STUCK_S,
     UNSEEN_S,
@@ -103,6 +106,43 @@ def test_the_music_does_what_the_keys_say():
     assert (a.feed().muted, a.p.cheering) == (True, True)
 
 
+def test_a_zoom_with_both_hands_changes_the_picture():
+    a = Alone("zoom")
+    a.feed(hands=(RIGHT, LEFT))
+    a.p.output.zoom(130)
+    assert (a.feed(hands=(RIGHT, LEFT)).zoomed, a.p.cheering) == (130, False)
+    a.p.output.zoom(130)
+    assert a.feed(hands=(RIGHT, LEFT)).cheering
+    a.feed(CHEER_S + 0.1)
+    assert a.p.step.name == "switch"
+
+
+def test_the_zoom_step_says_which_hand_is_missing_and_never_holds_up_who_has_one_free():
+    a = Alone("zoom")
+    a.feed()
+    assert a.feed(1.0).tip == ""
+    assert "one hand" in a.feed(ONE_SEEN_S).tip
+    assert a.feed(hands=(RIGHT, LEFT)).tip == ""
+    a.feed(STUCK_S, hands=(RIGHT, LEFT))
+    assert a.p.tip == a.p.step.tip, "both are there, so it is something else"
+    for _ in range(round(ONE_HAND_S)):
+        a.feed(1.0)
+        assert a.p.step.name == "zoom"
+    a.feed(1.0)
+    assert a.p.step.name == "switch"
+
+    c = Alone("zoom")
+    c.feed(hands=(LEFT,))
+    assert c.feed(ONE_SEEN_S + 0.1, hands=(LEFT,)).other_hand is None, "no hand is the wrong one here"
+    assert "one hand" in c.p.tip
+
+    b = Alone("zoom")
+    b.feed()
+    for _ in range(60):
+        b.feed(1.0, hands=())
+    assert b.p.step.name == "zoom", "nobody is there: it waits"
+
+
 def test_a_mode_left_by_accident_is_put_back():
     a = Alone("track")
     a.feed(state=ControlState.MOUSE)
@@ -170,6 +210,7 @@ def test_a_whole_practice_with_the_real_controller():
     r.hold(Pose.TWO_FINGERS, 0.5)
     r.hold(Pose.TWO_FINGERS, 0.5, dy=-0.3)
     cheer("scroll")
+    p.skip()  # so does the zoom: see below
     r.hold(Pose.OPEN_PALM, 0.7)
     cheer("switch")
     r.hold(Pose.POINT, 0.1)
@@ -198,6 +239,23 @@ def test_a_whole_practice_with_the_real_controller():
     r.hold(Pose.RELAXED, CHEER_S + 0.2)
     assert p.finished
     assert p.by_hand
+
+
+def test_two_real_pinches_zoom_the_picture_and_press_nothing():
+    output = PracticeOutput()
+    hands = Hands(pointer=output)
+    practice = Practice(hands.control.go_to, output)
+    while practice.step.name != "zoom":
+        practice.skip()
+    pressed = False
+    for apart, pinched, frames in ((0.4, False, 10), (0.4, True, 10), (0.7, True, 30)):
+        for k in range(frames):
+            status = hands.show(
+                0.0, mouse=pinched, other=pinched, apart=hands.apart + (apart - hands.apart) / (frames - k)
+            )
+            practice.feed(hands.t_ms / 1000, status, (RIGHT, LEFT), RIGHT)
+            pressed = pressed or practice.pressed
+    assert (practice.step.name, practice.cheering, pressed) == ("zoom", True, False)
 
 
 def test_the_practice_keeps_the_users_own_settings():

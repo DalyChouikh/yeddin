@@ -25,6 +25,7 @@ BUTTON: Point = (0.5, 0.5)
 TARGET_RADIUS = 0.15  # in pad heights
 BUTTON_HALF = (0.22, 0.17)  # 0..1 on both axes
 SCROLL_ENOUGH = 720  # wheel units, either way
+ZOOM_ENOUGH = 240  # the same: about a third larger or smaller
 VOLUME_STEP, VOLUME_STEPS = 0.1, 3
 TRACKS = 3
 
@@ -33,9 +34,12 @@ STUCK_S = 9.0  # after this long, the step's tip shows
 UNSEEN_S = 2.5
 OTHER_HAND_S = 1.2
 AGAIN_S = 0.6
+ONE_SEEN_S = 3.0  # the window's card hides one side of the picture, so whether both hands are seen is said soon
+ONE_HAND_S = 20.0  # who shows only one hand for this long may have only one free: the step for two goes on by itself
 
 _NO_HAND = "Raise your hand so that the camera sees it."
 _AGAIN = "Lower your hand, then hold it up again."
+_BOTH = "Yeddin sees one hand. Show both, or wait to go on."
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,6 +64,8 @@ STEPS = (
          "Touch your thumb with the tip of your index finger, then let go.", _MOUSE),
     Step("scroll", Pose.TWO_FINGERS, "vertical", "Two fingers, then move up or down",
          "Index and middle finger apart, the others closed.", _MOUSE),
+    Step("zoom", Pose.PINCH_INDEX, "apart", "Pinch with both hands, pull apart",
+         "Pinch with both at the same moment, then move them.", _MOUSE),
     Step("switch", Pose.OPEN_PALM, "hold", "Hold an open hand to switch mode",
          "Spread your fingers, and don't move.", _MOUSE, _SWIPE),
     Step("track", Pose.POINT, "horizontal", "Point, and flick to the right",
@@ -134,6 +140,7 @@ class Practice:
         self.pressed = False
         self.target = 0
         self.scrolled = 0
+        self.zoomed = 0
         self.track = 0
         self.playing = True
         self.volume = 0.4
@@ -143,6 +150,7 @@ class Practice:
         self._seen_at = 0.0
         self._other_since: float | None = None
         self._again_since: float | None = None
+        self._both_at = 0.0  # when both hands were last seen, or nobody's, or the step began
         self._louder = 0
 
     @property
@@ -157,7 +165,7 @@ class Practice:
         if self.finished:
             return
         if math.isnan(self._since):
-            self._since = self._seen_at = now
+            self._since = self._seen_at = self._both_at = now
         worked = self._drain()
         if self.cheering:
             if now - self._since >= CHEER_S:
@@ -165,6 +173,9 @@ class Practice:
             return
         self._advise(now, status, hands, dominant)
         step, state = self.step, status.state
+        if step.name == "zoom" and now - self._both_at > ONE_HAND_S:
+            self._next()
+            return
         if not self._settled:
             if state is not step.start:
                 self._go_to(step.start)
@@ -193,7 +204,8 @@ class Practice:
             self._again_since = now if self._again_since is None else self._again_since
         else:
             self._again_since = None
-        if hands and dominant not in hands:
+        both = self.step.name == "zoom"  # it asks for both hands, so neither is the wrong one
+        if hands and dominant not in hands and not both:
             self._other_since = now if self._other_since is None else self._other_since
             if now - self._other_since > OTHER_HAND_S:
                 self.other_hand = hands[0]
@@ -201,6 +213,8 @@ class Practice:
             self._other_since = self.other_hand = None
         if hands:
             self._seen_at = now
+        if len(hands) > 1 or now - self._seen_at > UNSEEN_S:
+            self._both_at = now
         if self.other_hand is not None:
             self.tip = f"This is your {self.other_hand.value.lower()} hand."
         elif now - self._seen_at > UNSEEN_S:
@@ -208,7 +222,8 @@ class Practice:
         elif self._again_since is not None and now - self._again_since > AGAIN_S:
             self.tip = _AGAIN
         else:
-            self.tip = self.step.tip if now - self._since > STUCK_S else ""
+            alone = both and now - self._both_at > ONE_SEEN_S
+            self.tip = _BOTH if alone else self.step.tip if now - self._since > STUCK_S else ""
 
     def _drain(self) -> bool:
         """Let what the hand did act on the things on the screen. True if it is what the step asks for."""
@@ -237,6 +252,9 @@ class Practice:
             case "scroll", int(units):
                 before, self.scrolled = self.scrolled, self.scrolled + units
                 return name == "scroll" and abs(before) < SCROLL_ENOUGH <= abs(self.scrolled)
+            case "zoom", int(units):
+                before, self.zoomed = self.zoomed, self.zoomed + units
+                return name == "zoom" and abs(before) < ZOOM_ENOUGH <= abs(self.zoomed)
             case "tap", SystemKey() as key:
                 return self._tap(name, key)
         return False

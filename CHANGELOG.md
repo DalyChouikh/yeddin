@@ -8,8 +8,9 @@ What changed in each version, for the people who use Yeddin. The section of a ve
 
 - **Pinch with both hands at about the same time.** A hand that holds a cup or a pen doesn't zoom, and the other one goes on clicking.
 - **Your clicks don't get slower.** One only waits, for a fifth of a second at most, while a second hand in the picture is about to pinch too.
+- **Try it in the practice:** press **Practice** in the list of gestures.
 
-- The rows of the gestures list no longer touch when two light up, in the window and in the corner of the screen.
+The rows of the gestures list no longer touch when two light up, in the window and in the corner of the screen.
 
 ## 1.6.0
 

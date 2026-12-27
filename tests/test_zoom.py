@@ -26,8 +26,8 @@ class Hands:
     """Both hands, ``apart`` image heights from each other. Each is pinched (True) or not, isn't there (None), or its
     fingertips are so many metres from each other."""
 
-    def __init__(self, state=ControlState.MOUSE, **settings):
-        self.pointer, self.keys, self.poses = RecordingPointer(), RecordingKeys(), ScriptedPoses()
+    def __init__(self, state=ControlState.MOUSE, *, pointer=None, **settings):
+        self.pointer, self.keys, self.poses = pointer or RecordingPointer(), RecordingKeys(), ScriptedPoses()
         self.poses.pose = Pose.POINT
         self.control = GestureController(
             ControlSettings(sleep_after_s=60.0, **settings), self.pointer, self.keys, self.poses, None, mirrored=True

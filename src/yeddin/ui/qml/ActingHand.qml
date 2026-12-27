@@ -9,9 +9,10 @@ Item {
     property color color: Theme.ink
     readonly property real travel: height * 0.16
     readonly property bool both: motion === "apart"      // two smaller hands
-    readonly property real side: both ? width * 0.23 : 0
-    property real apart: 0
-    Behavior on apart { SpringAnimation { spring: 4; damping: 0.45 } }
+    readonly property real half: glyph.palm * 0.72       // of such a hand's width
+    property real spread: 0.5                            // from side by side to as far apart as there is room
+    readonly property real side: both ? half + 1 + spread * (width / 2 - 2 * half - 1) : 0
+    Behavior on spread { NumberAnimation { duration: 520; easing.type: Easing.InOutCubic } }
     onPoseChanged: glyph.pose = pose     // acting has set it, which ended its binding
 
     Hand {
@@ -22,7 +23,7 @@ Item {
         pose: root.pose
         palm: root.height * (root.both ? 0.27 : 0.42)
         duration: 260
-        transform: Translate { x: root.side + root.apart }
+        transform: Translate { x: root.side }
         transformOrigin: Item.Bottom
         Behavior on x { SpringAnimation { spring: 4; damping: 0.45 } }
         Behavior on y { SpringAnimation { spring: 4; damping: 0.45 } }
@@ -38,7 +39,7 @@ Item {
         palm: glyph.palm
         transform: [
             Scale { origin.x: root.width / 2; xScale: -1 },
-            Translate { x: -root.side - root.apart }
+            Translate { x: -root.side }
         ]
     }
 
@@ -50,7 +51,7 @@ Item {
         triggeredOnStart: true
         running: root.acting && root.motion !== ""
         onTriggered: { way = -way; root.act(way) }
-        onRunningChanged: if (!running) { way = -1; root.apart = 0; glyph.x = 0; glyph.y = 0; glyph.opacity = 1; glyph.pose = root.pose }
+        onRunningChanged: if (!running) { way = -1; root.spread = 0.5; glyph.x = 0; glyph.y = 0; glyph.opacity = 1; glyph.pose = root.pose }
     }
     Behavior on scale { NumberAnimation { duration: 200 } }
 
@@ -58,7 +59,7 @@ Item {
         if (motion === "pinch") glyph.pose = way > 0 ? "point" : pose
         else if (motion === "vertical") glyph.y = -way * travel
         else if (motion === "horizontal") glyph.x = way * travel
-        else if (motion === "apart") apart = way * travel * 0.6
+        else if (motion === "apart") spread = way > 0 ? 1 : 0
         else if (motion === "tilt") glyph.pose = way > 0 ? "thumbs_up" : "thumbs_down"
         else if (motion === "hold") glyph.pose = way > 0 ? "relaxed" : pose
         else if (motion === "stay") glyph.opacity = way > 0 ? 0.35 : 1

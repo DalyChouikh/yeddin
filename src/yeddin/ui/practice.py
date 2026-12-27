@@ -44,8 +44,8 @@ class PracticeModel(QObject):
 
     def _look(self) -> tuple[object, ...]:
         p = self._p
-        return (p.index, p.cheering, p.tip, p.other_hand, p.pressed, p.target, p.scrolled, p.track, p.playing,
-                p.volume, p.muted)  # fmt: skip
+        return (p.index, p.cheering, p.tip, p.other_hand, p.pressed, p.target, p.scrolled, p.zoomed, p.track,
+                p.playing, p.volume, p.muted)  # fmt: skip
 
     def _tell(self, before: tuple[object, ...]) -> None:
         if self._p.finished:
@@ -74,6 +74,7 @@ class PracticeModel(QObject):
     targetRadius = Property(float, lambda _: TARGET_RADIUS, constant=True)
     button = Property(list, lambda _: [*BUTTON, *BUTTON_HALF], constant=True)
     scrolled = Property(int, lambda self: self._p.scrolled, notify=changed)
+    zoomed = Property(int, lambda self: self._p.zoomed, notify=changed)
     track = Property(int, lambda self: self._p.track, notify=changed)
     playing = Property(bool, lambda self: self._p.playing, notify=changed)
     volume = Property(float, lambda self: self._p.volume, notify=changed)

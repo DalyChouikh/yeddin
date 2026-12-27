@@ -58,6 +58,34 @@ Rectangle {
             }
         }
 
+        Item {      // a picture to zoom; as large as it gets, it still fits the small screen
+            id: photo
+            property real size: scene.p ? Math.min(2, Math.max(0.4, Math.pow(2, scene.p.zoomed / 600))) : 1
+            Behavior on size { NumberAnimation { duration: 90 } }
+            anchors.centerIn: parent
+            width: 200; height: 134
+            scale: size * scene.unit
+            opacity: scene.step === "zoom" ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: 300 } }
+            Rectangle {
+                anchors.fill: parent
+                radius: 18
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#3f5fb8" }
+                    GradientStop { position: 0.55; color: "#f08e7a" }
+                    GradientStop { position: 1; color: "#ffd59a" }
+                }
+            }
+            Rectangle { x: 118; y: 34; width: 34; height: 34; radius: 17; color: "#fff1c9" }
+            Shape {
+                anchors.fill: parent
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath { strokeWidth: -1; fillColor: "#8d4f86"; PathSvg { path: "M0 92 L46 48 L78 80 L104 58 L200 112 L200 116 A18 18 0 0 1 182 134 L18 134 A18 18 0 0 1 0 116 Z" } }
+                ShapePath { strokeWidth: -1; fillColor: "#3b2f66"; PathSvg { path: "M0 116 L0 112 L62 86 L112 112 L152 84 L200 108 L200 116 A18 18 0 0 1 182 134 L18 134 A18 18 0 0 1 0 116 Z" } }
+            }
+        }
+
         Item {      // the circle to move into
             id: target
             readonly property bool wanted: scene.step === "move" && !(scene.p && scene.p.cheering)
