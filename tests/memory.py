@@ -50,9 +50,11 @@ steps["hand tracker too"] = now()
 noise = np.random.default_rng(0).normal(0, 0.02, 10 * 16_000).astype(np.float32)
 for language, load, files in (("en", ParakeetTranscriber, PARAKEET), ("ar", NemotronTranscriber, NEMOTRON)):
     model = load((Path(sys.argv[1]) / files[0].filename).parent)
+    used = [now()]
     for _ in range(3):
         model.read(noise, language)
-    steps[f"voice typing in {language}"] = now()
+        used.append(now())
+    steps[f"voice typing in {language}"] = max(used)  # a Mac may stop counting part of a model that it still has
     model.close()
     steps[f"{language} closed"] = now()
 tracker.close()

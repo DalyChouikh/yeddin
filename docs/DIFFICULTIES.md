@@ -1545,6 +1545,11 @@ Of the 11 accidental ones at 0.5 s, one passed a whole notch of the wheel. In th
 
 **Real zooms** were put together from public clips: one person's pinching hand and its mirror image, moving apart or together (IPN Hand). Where the fingers are seen to close, 61 of 70 zoomed (87 %), none the wrong way and none with a click. An ordinary click works in 58 of the same 70 (83 %). What fails is hands that sunlight has washed out, for both.
 
-**With one hand, nothing changed:** the author's 131 recorded pinches click 124 times, once without a touch, as in 1.6.0.
+**With one hand, nothing changed.** 1.6.0 and this version were played the same hands:
+- 55 public videos of 37 people, in both modes (153 minutes): every click, key and turn of the wheel is the same.
+- The test recordings: 411 of 419 swipes found by both, and the same 18 that nobody asked for.
+- The author's 131 pinches: 124 click in both, and one click comes without a touch.
+
+What it costs is 7 to 10 % more processor time while one hand is there, and 22 MB. One picture in ten takes 18 to 20 ms instead of 11.
 
 **On a Mac** there is no public way to zoom as the trackpad does. The event's private fields are known from open-source programs (Mac Mouse Fix). The first try arrived as a zoom by 0 %: the amount has to be written after the event has been made a gesture, or it is lost. A test on GitHub's Mac opens a window and adds up what it receives.
