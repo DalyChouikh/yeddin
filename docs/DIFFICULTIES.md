@@ -1352,25 +1352,27 @@ For the rest there is **Show the keyboard** in the menu beside the clock.
 
 ## 2026-12-26 · A touch can't be measured, it has to be seen
 
-"Either detecting false pinches, like my fingers didn't touch at all, even though I am sideways, (…) and also it is not detecting pinches, even though I am pinching multiple times." Two screen recordings show both. Every touch in them was marked by hand, picture by picture: 131, of which 81 with a folded index, as from the front. MediaPipe then ran on their camera pictures, and the whole app was played on that.
+"Either detecting false pinches, like my fingers didn't touch at all, even though I am sideways, (…) and also it is not detecting pinches, even though I am pinching multiple times." Two screen recordings show both. Every touch in them was marked by hand, picture by picture: 131, of which 81 with a folded index, as from the front. The app's drawing was painted out of their camera pictures. Then both versions of the app were played on them, from the picture to the click.
 
 **Why no limit can be right.** The app went by the distance between two points on the hand. In the recordings, touching tips measured 0.16 to 0.30 palm lengths, tips with a gap between them 0.21 to 0.39. To be sure of the gap, a 3-D hand was drawn before real rooms and shown to MediaPipe: touching 0.14 to 0.28, 3 to 5 mm apart 0.16 to 0.32. The two overlap, so every limit misses pinches or invents some, and each earlier fix only moved it.
 
 **What changed.** The gap is in the picture, only not in the points. So a small network now looks at the picture (`infrastructure/touch_model.py`):
 - It gets the two fingertips, cut out upright and always as large, and the hand's points. It says how surely they touch.
 - It learned from the 3-D hand alone (docs/DATASET.md), because only there the truth is known to the millimetre. The recordings above, and all other people, only test it.
-- One picture's answer doesn't click. It moves a belief, which has to be sure enough (`application/pinch.py`). Fingers that open let go, however sure the picture looks.
+- One picture's answer doesn't click. It moves a belief, which has to be sure enough (`application/pinch.py`).
+- A click is also a movement. How far apart two points measure depends on the view, but how much nearer they come within a third of a second doesn't: the view is the same meanwhile. Before the real pinches of the first recording it was 0.23 palm lengths or more, before the clicks without a touch 0.15 at most. So a click needs 0.17, and with that, the picture is trusted a little more. The fingers of all 48 pinches of an older recording came nearer by at least 0.22 within half a second. Slow pinches count too: with the recordings played three times slower, 121 of 131.
+- Fingers that open let go, by the same reasoning, however sure the picture looks.
 - No click begins while the hand flies, while the pose model rules a pinch out, or while the palm's length jumps from picture to picture: then MediaPipe has put the points on a sleeve or a wall.
 - Play and pause in swipe mode, and the gesture that is shown, go by the same answer.
 
 | | 1.5.0 | Now |
 |---|---|---|
-| Pinches that clicked, first recording | 23 of 31 | 28 of 31 |
-| Pinches that clicked, second recording | 35 of 100 | 98 of 100 |
-| Clicks without a touch, both recordings | 13, held for 6.1 s | 3, held for 1.3 s |
-| From the touch to the click: half of them / nine in ten within | 36 / 91 ms | 34 / 66 ms |
-| Clicks of 10 people of IPN Hand who only point, in 21 minutes | 0 | 8 |
-| Quick pinches with play or pause after them, both recordings | 46 of 131 | 65 of 131 |
+| Pinches that clicked, first recording | 20 of 31 | 31 of 31 |
+| Pinches that clicked, second recording | 42 of 100 | 93 of 100 |
+| Clicks without a touch, both recordings | 11, held for 9 s | 1, held for 0.9 s |
+| From the touch to the click: half of them / nine in ten within | 33 / 70 ms | 33 / 63 ms |
+| Clicks of 10 people of IPN Hand who only point, in 21 minutes | 0 | 11 |
+| Quick pinches with play or pause after them, both recordings | 39 of 131 | 61 of 131 |
 | Swipes found in the test recordings | 411 of 419 | 411 of 419 |
 
 Quick pinches in a row count as one for play and pause, and many of these are, so no 131 can be reached there. The four networks, whose answers are averaged, need 2.2 ms a picture.
@@ -1379,20 +1381,23 @@ Quick pinches in a row count as one for play and pause, and many of these are, s
 - A larger network, and training twice as long: no better on either recording.
 - Pictures of 30 real people, pointing and zooming: hardly better on others, a little worse on these recordings.
 - Training on one recording to test on the other: better one way, worse the other. One person's hand and camera are too few.
-- For every touch, a gap whose points measure the same, so that only the picture can tell them apart. It sounded right, and found 14 of 31 and 36 of 100: the distance does carry something.
+- For every touch, a gap whose points measure the same, so that only the picture can tell them apart. It sounded right, and found only half as many pinches: the distance does carry something.
 - The fingertips always turned side by side, and a deeper network: hardly better on the 3-D hand, worse on the recordings.
-- Counting a touch as more likely than the networks say: more hits, but also the clicks with clearly open fingers.
+- Counting a touch as more likely than the networks say: more hits, but also clicks with clearly open fingers. It helped only together with the movement.
+- Doing without the pose model's veto, now that the movement is asked for: 31 instead of 11 clicks by people who only point.
 - Pictures without any fingertips in them, as "no": no fewer clicks on sleeves, and more missed pinches. The palm's length did that.
 
 **Mistakes on the way.**
 - A third of the videos of IPN Hand (75 of 200) have a few pictures fewer than hand points. The points then lie beside the hand, and the first networks learned from that. Only the videos that fit are used now, also for the test.
 - Two "false" clicks were real touches that had been overlooked when marking. They were looked at again, picture by picture, and count as touches in both columns.
+- The first numbers came from a shortcut, with the hands found once and the pictures' answers added later. From the picture to the click, there were still clicks with clearly open fingers. Only that led to the movement.
+- It looked as if a hand darker than the room was the trouble: brightened, a misread picture was read right. On drawn hands the network had never seen, dark ones are read as well as bright ones. So nothing was changed for that.
 
 **What isn't known, or not solved.**
-- The three clicks without a touch: once the thumb is right under a hooked index and nearly meets it, once the hand's points jumped for a picture, and once the app's own label covers the fingertip in the recording. The three pinches missed in the first recording lasted only three to five pictures.
-- The eight clicks of people who only point: in three the fingertips do meet, in one it can't be told, in four they are apart or the points lie beside the hand. 1.5.0 made none.
-- An older recording shows the app's own window, with its dots painted over the fingertips. There, 21 of 48 pinches click instead of 29. The app itself never sees those dots.
-- The strictness of the belief and the limit for the palm were set on these recordings and on the people who only point, so the table flatters them a little. The network never saw either.
+- The one click without a touch: the thumb is right under a hooked index and nearly meets it. Of the seven missed pinches, at least two ran into the one before, because the fingers hardly opened between them.
+- The eleven clicks of people who only point: in three the fingertips do meet, in one it can't be told, in seven they are apart or the points lie beside the hand, on a sleeve or a wall. 1.5.0 made none.
+- An older recording shows the app's own window, with its dots painted over the fingertips. There, 24 of 48 pinches click instead of 29. The app itself never sees those dots.
+- The strictness of the belief and the limits for the movement and the palm were set on these recordings and on the people who only point, so the table flatters them a little. The network never saw either.
 - Both recordings are of one person with one camera.
 - Dragging is hardly tested: the recordings hold only one pinch of more than 0.6 s. It lasted 1.6 s and stayed whole.
 - The right click still goes by distance and movement.

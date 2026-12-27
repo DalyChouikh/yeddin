@@ -355,12 +355,12 @@
     "touch": {
       "recordings": 2,
       "pinches": 131,
-      "clicked": 126,
-      "clicks_without_a_touch": 3,
+      "clicked": 124,
+      "clicks_without_a_touch": 1,
       "strangers": {
         "people": 10,
         "minutes_pointing": 21.2,
-        "clicks": 8
+        "clicks": 11
       }
     }
   },

@@ -217,12 +217,12 @@ def test_a_quick_pinch_from_the_front_plays_or_pauses():
 
 @pytest.mark.parametrize(("shown", "taps"), [(0.95, [SystemKey.PLAY_PAUSE]), (0.2, [])])
 def test_the_picture_decides_whether_a_quick_pinch_plays_or_pauses(shown, taps):
-    """The fingertips measure the same all the time: only the picture shows that they meet."""
+    """The fingertips come as near to each other either way: only the picture shows that they meet."""
     rig = Rig()
     rig.to_swipe()
-    rig.hold(Pose.POINT, 0.5, pinch="index", gap=0.02, touch=0.05)
+    rig.hold(Pose.POINT, 0.5, pinch="index", gap=0.05, touch=0.05)
     rig.hold(Pose.POINT, 0.15, pinch="index", gap=0.02, touch=shown)
-    rig.hold(Pose.POINT, 0.5, pinch="index", gap=0.02, touch=0.05)
+    rig.hold(Pose.POINT, 0.5, pinch="index", gap=0.05, touch=0.05)
     assert rig.keys.taps == taps
 
 

@@ -189,16 +189,34 @@ def test_without_a_model_the_settings_decide(index):
 
 # ------------------------------------------------------------------------------------------- the right click
 # --------------------------------------------------------------------------- when the picture shows the touch
-APART, TOUCH = fingers(0.3, contact=0.1), fingers(0.3, contact=0.9)  # from the front both measure the same
+APART = fingers(0.5, contact=0.1)
+NEAR, TOUCH = fingers(0.3, contact=0.1), fingers(0.3, contact=0.9)  # from the front both measure the same
 #: Pointing, says the model, but it doesn't rule a pinch out. In real touches, it never did.
 POINTING = PoseReading(Pose.POINT, {Pose.POINT: 0.7, Pose.PINCH_INDEX: 0.2, Pose.FIST: 0.1})
 
 
 def test_the_picture_decides_not_the_distance(index):
-    index.feed(APART, model(Pose.PINCH_INDEX), 60)
-    assert not index.detector.held
+    index.feed(APART, POINTING, 5)
+    assert not any(index.feed(NEAR, model(Pose.PINCH_INDEX), 60))
+    index.feed(APART, POINTING, 5)
     assert index.feed(TOUCH, POINTING, 2)[-1]
-    assert not index.feed(APART, model(Pose.PINCH_INDEX), 2)[-1]
+    assert not index.feed(NEAR, model(Pose.PINCH_INDEX), 2)[-1]
+
+
+def test_fingers_that_did_not_come_nearer_do_not_click(index):
+    """A thumb that rests beside the index can look like a touch for seconds."""
+    index.feed(NEAR, POINTING, 20)
+    assert not any(index.feed(TOUCH, model(Pose.PINCH_INDEX), 90))
+    index.feed(APART, POINTING, 5)
+    assert index.feed(TOUCH, POINTING, 3)[-1]
+
+
+@pytest.mark.parametrize("seconds", [0.1, 0.5])
+def test_quick_or_slow_the_fingers_come_nearer(index, seconds):
+    frames = round(seconds / FRAME_S)
+    for k in range(frames):
+        index.feed(fingers(0.6 - 0.35 * k / frames, contact=0.1), POINTING)
+    assert index.feed(fingers(0.25, contact=0.85), POINTING, 4)[-1]
 
 
 def test_quick_pinches_seen_in_the_picture_are_clicks_of_their_own(index):
@@ -212,9 +230,10 @@ def test_quick_pinches_seen_in_the_picture_are_clicks_of_their_own(index):
 
 def test_one_wrong_picture_changes_nothing(index):
     index.feed(APART, POINTING, 10)
-    assert not any(index.feed(TOUCH, POINTING) + index.feed(APART, POINTING, 5))
+    assert not any(index.feed(TOUCH, POINTING) + index.feed(NEAR, POINTING, 5))
+    index.feed(APART, POINTING, 5)
     index.feed(TOUCH, POINTING, 20)  # a drag
-    assert all(index.feed(APART, POINTING) + index.feed(TOUCH, POINTING, 5))
+    assert all(index.feed(NEAR, POINTING) + index.feed(TOUCH, POINTING, 5))
 
 
 def test_pictures_that_say_perhaps_never_click(index):
@@ -223,12 +242,14 @@ def test_pictures_that_say_perhaps_never_click(index):
 
 def test_what_the_model_rules_out_is_no_pinch_but_a_drag_goes_on(index):
     """Something else that touches, or points that aren't on the hand at all."""
+    index.feed(APART, POINTING, 5)
     assert not any(index.feed(TOUCH, model(Pose.POINT), 30))
     assert index.feed(TOUCH, POINTING)[-1]
     assert all(index.feed(TOUCH, model(Pose.POINT), 30))
 
 
 def test_fingers_that_open_let_go_though_the_picture_is_not_sure(index):
+    index.feed(APART, POINTING, 5)
     assert index.feed(TOUCH, POINTING, 5)[-1]
     assert not index.feed(fingers(0.5, contact=0.6), POINTING, 3)[-1]
     index.feed(TOUCH, POINTING, 5)
@@ -236,6 +257,7 @@ def test_fingers_that_open_let_go_though_the_picture_is_not_sure(index):
 
 
 def test_a_touch_seen_in_flight_counts_when_the_hand_has_slowed_down(index):
+    index.feed(APART, POINTING, 5)
     assert not any(index.feed(TOUCH, model(Pose.PINCH_INDEX), 6, speed=6.0))
     assert index.feed(TOUCH, model(Pose.PINCH_INDEX), 1, speed=1.0) == [True]
     assert all(index.feed(TOUCH, model(Pose.PINCH_INDEX), 10, speed=6.0))  # a drag may be fast

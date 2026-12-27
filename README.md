@@ -107,8 +107,8 @@ The camera's picture is read in memory and thrown away. Nothing is recorded, not
 | Swipes counted that were really meant | 95.4% | The same |
 | Quick flicks in a row, up or down, found at once | 62 of 79 | Two screen recordings of one person |
 | Swipes counted while only pointing | About one every six minutes | 20 people of [IPN Hand](https://gibranbenitez.github.io/IPN_Hand/) the models never saw |
-| Pinches that clicked | 126 of 131, and 3 clicks without a touch | Two screen recordings of one person |
-| Clicks while only pointing | 8 in 21 minutes; in 3 of them the fingertips did meet | 10 people of IPN Hand |
+| Pinches that clicked | 124 of 131, and 1 click without a touch | Two screen recordings of one person |
+| Clicks while only pointing | 11 in 21 minutes; in 3 of them the fingertips did meet | 10 people of IPN Hand |
 | Time to find the hand in a picture | 11 ms, at 30 pictures a second | A 4-core laptop without a graphics card |
 
 The recorded swipes come from only two people, and helped to choose the swipe rule and the model. The pinches helped to set how sure Yeddin must be before it clicks. The first flick after you change direction is the one most often missed. Other hands, cameras and rooms may do worse.

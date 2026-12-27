@@ -172,7 +172,9 @@ def test_it_tells_when_the_field_has_lost_the_keyboard(monkeypatch):
     watcher.follow(True)
     watcher.start()
     watcher.ask()
-    time.sleep(0.6)
+    until = time.monotonic() + 20  # a busy computer looks more slowly
+    while len(heard) < 2 and time.monotonic() < until:
+        time.sleep(0.02)
     watcher.follow(False)
     asked = made[0].asked
     time.sleep(0.2)
