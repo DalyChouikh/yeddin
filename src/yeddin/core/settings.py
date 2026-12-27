@@ -184,7 +184,7 @@ class Settings:
         if not isinstance(data, Mapping):
             log.warning("Ignoring settings file %s: top level is not an object", path)
             return cls()
-        return _from_mapping(cls, _without_old_values(data))
+        return _from_mapping(cls, data if "version" in data else _without_old_defaults(data))
 
     def save(self, path: Path) -> None:
         """Write atomically (temp file + rename) so a crash never leaves a half-written file."""
@@ -202,21 +202,17 @@ class Settings:
 
 
 # ----------------------------------------------------------------------------------------------- helpers
-_VERSION = 2
-#: What files up to a version may hold without anyone wanting it.
-_OLD_VALUES: tuple[tuple[int, str, dict[str, object]], ...] = (
-    # Files from before versions held every value. These are defaults of that time, since improved.
-    (0, "control", {"enabled_on_start": False, "smoothing_min_cutoff": 1.0, "smoothing_beta": 10.0}),
-    # The window had a setting for it until 1.0. Looking for a second hand doubles the work, and nobody could see it.
-    (1, "tracking", {"max_hands": 2}),
-)
+_VERSION = 1
+#: Files from before versions held every value. These are defaults of that time, since improved: not anyone's choice.
+_OLD_DEFAULTS: dict[str, dict[str, object]] = {
+    "control": {"enabled_on_start": False, "smoothing_min_cutoff": 1.0, "smoothing_beta": 10.0},
+}
 
 
-def _without_old_values(data: Mapping[str, Any]) -> dict[str, Any]:
+def _without_old_defaults(data: Mapping[str, Any]) -> dict[str, Any]:
     kept = dict(data)
-    version = version if isinstance(version := data.get("version"), int) else 0
-    for until, section, old in _OLD_VALUES:
-        if version <= until and isinstance(values := kept.get(section), Mapping):
+    for section, old in _OLD_DEFAULTS.items():
+        if isinstance(values := kept.get(section), Mapping):
             kept[section] = {k: v for k, v in values.items() if k not in old or v != old[k]}
     return kept
 
