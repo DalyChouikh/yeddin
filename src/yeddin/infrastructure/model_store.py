@@ -137,9 +137,12 @@ def ensure_models(assets: tuple[ModelAsset, ...], directory: Path, progress: Pro
 def _look_for_room(assets: tuple[ModelAsset, ...], directory: Path) -> None:
     files = ((directory / asset.filename, asset.size) for asset in assets)
     missing = sum(size - min(_size(_part(path)), size) for path, size in files if not path.is_file())
-    needed = missing + _STAYS_FREE
+    if not missing:
+        return
     directory.mkdir(parents=True, exist_ok=True)
-    if missing and (free := shutil.disk_usage(directory).free) < needed:
+    free, needed = shutil.disk_usage(directory).free, missing + _STAYS_FREE
+    log.info("%.0f MB to download, %.0f MB free on the disk", missing / 1e6, free / 1e6)
+    if free < needed:
         raise DiskFullError(f"{free / 1e6:.0f} MB are free, and {needed / 1e6:.0f} have to be", needed)
 
 

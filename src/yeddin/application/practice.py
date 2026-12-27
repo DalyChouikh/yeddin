@@ -1,4 +1,4 @@
-"""The one-minute practice: one gesture after the other, made for real and answered inside the window.
+"""The practice: one gesture after the other, made for real and answered inside the window.
 
 The controller is the real one, with the same models, holds and thresholds as in use, so what works here works
 afterwards. Only its outputs are others (``PracticeOutput``): nothing it does reaches the computer.

@@ -11,11 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { system: macOS, runner: macos-15, browser: Google Chrome }
-          - { system: macOS, runner: macos-15, browser: Safari }
-          - { system: macOS, runner: macos-15, browser: Firefox }
           - { system: Linux, runner: ubuntu-24.04, browser: firefox }
-          - { system: Windows, runner: windows-latest, browser: 'C:\Program Files\Mozilla Firefox\firefox.exe' }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 12
     steps:

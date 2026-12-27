@@ -1608,3 +1608,34 @@ About 210 texts in the window, the practice, the panel on the desktop, the keybo
 **Found by looking at every screen, and by the tests written for it:** in Arabic, the practice's dots ran into its Skip button. And French needs up to 60 pixels more for a line of the gestures list, so the list is wider in French.
 
 **Not known yet:** what people whose first language is Arabic or French think of the wording.
+
+## 2026-12-27 · A friend's computer that froze (1.9.0)
+
+A friend of the author tried Yeddin on Windows. When the download of the English and French speech model began, the computer froze or lost the internet, while a phone in the same place was fine. After a restart all was well. Was it Yeddin? There is no log of that moment, so the question became: what in Yeddin could do that?
+
+**Not the download, as far as GitHub's computers can tell.**
+- The real app on Windows Server 2025 downloaded the real model (671 MB) three times. Another program's clock was never more than 25 ms late meanwhile, and the desktop answered within 19 ms.
+- On an artificial slow line, small pages of two websites were opened meanwhile. Curl, a common download program, slows them down just as much:
+
+| Line | Nothing else | While Yeddin downloads | While curl downloads |
+|---|---|---|---|
+| 2 Mbit/s | 0.33 s | 0.71 s | 0.71 s |
+| 10 Mbit/s | 0.29 s | 0.41 s | 0.42 s |
+| 50 Mbit/s | 0.24 s | 0.27 s | 0.25 s |
+
+- It is one plain connection, and Yeddin changes no setting of the network. What a Wi-Fi driver does under a long download can't be tried there.
+
+**But the search for text fields could.** To bring its keyboard, Yeddin asked Windows' UI Automation each second what has the keyboard. From the first question on, Chromium keeps a second description of the whole page for that, and it goes on doing so after nobody asks any more. A page with 6,000 rows, the longest time that it stood still:
+
+| | Not asked | Through UI Automation | For the text cursor |
+|---|---|---|---|
+| Chrome | 16 ms | 3.0 s, 2.8 s | 16 ms |
+| Edge | 16 ms | 2.5 s, 2.3 s | 16 ms |
+
+With 1,500 rows it was 0.3 s. When the page changed all the time, Chrome then showed 75 pictures in two seconds instead of 128, also 90 s after the last question. On a slower computer all of this takes longer. To somebody who watches a web page, that looks like a frozen computer or a lost connection, only on this computer, and closing the browser ends it. Whether it is what the friend saw, nobody can say.
+
+**What changed.** Chrome, Edge and every other program made with Chromium (window class `Chrome_WidgetWin_…`) are now asked for their text cursor only, as Windows' magnifier does (`infrastructure/win_caret.py`). It exists only where something can be written. Clicks on 15 kinds of things on a page, in Chrome, Edge, Electron and WebView2: it knew the text fields as UI Automation did, and the number fields too, which that had missed. An answer takes 2 to 15 ms.
+
+**What it doesn't tell is how large the field is,** and so whether the click went into it or on a button beside it. That comes from the shape of the mouse, which is another one over text, and from whether the text cursor has moved. GitHub's computers have no mouse to be seen, so only the second is tested there.
+
+**A full disk** was the other thing found. The download went on until the disk was full, and only then took its file away. Now 1 GB has to stay free, or it doesn't begin.

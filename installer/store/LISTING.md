@@ -94,7 +94,7 @@ The package says that Yeddin speaks English, French and Arabic, so Partner Cente
 - Or speak: it writes what you say, and your voice never leaves your computer
 - Turn slides, change the track, and go to the next video with a flick
 - Play, pause, volume and mute
-- A one-minute practice for the gestures
+- A short practice for the gestures
 - Works with the webcam you already have
 - Runs on your computer only: no account, no upload, no recording
 - Ctrl+Alt+G switches it off and on from any app
@@ -163,7 +163,7 @@ The package says that Yeddin speaks English, French and Arabic, so Partner Cente
 - Ou dicter : Yeddin écrit ce que vous dites, et votre voix ne quitte jamais votre ordinateur
 - Changer de diapo, de morceau ou de vidéo d’un geste
 - Lecture, pause, volume et son coupé
-- Un entraînement d’une minute pour apprendre les gestes
+- Un court entraînement pour apprendre les gestes
 - Marche avec la webcam que vous avez déjà
 - Tout se passe sur votre ordinateur : pas de compte, pas d’envoi, pas d’enregistrement
 - Ctrl+Alt+G l’arrête et le relance depuis n’importe quelle app
@@ -224,7 +224,7 @@ The package says that Yeddin speaks English, French and Arabic, so Partner Cente
 - أو تكلّم: يكتب Yeddin ما تقوله، وصوتك لا يغادر حاسوبك أبدًا
 - تغيير الشريحة أو المقطع أو الفيديو بحركة واحدة
 - تشغيل وإيقاف مؤقت ومستوى الصوت وكتمه
-- تدريب من دقيقة واحدة على الإيماءات
+- تدريب قصير على الإيماءات
 - يعمل بكاميرا الويب التي لديك
 - كل شيء على حاسوبك: لا حساب ولا إرسال ولا تسجيل
 - يوقفه Ctrl+Alt+G ويعيد تشغيله من أي تطبيق

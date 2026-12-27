@@ -95,5 +95,5 @@ for case in sys.argv[2:]:
     if sys.platform == "win32":
         subprocess.run(["taskkill", "/F", "/T", "/IM", Path(name).name], capture_output=True)
     else:
-        subprocess.run(["pkill", "-9", "-i", "-f", name])
+        subprocess.run(["pkill", "-9", *(["-i", "-f"] if sys.platform == "darwin" else ["-x"]), name])
     time.sleep(3)

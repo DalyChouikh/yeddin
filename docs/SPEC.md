@@ -46,7 +46,7 @@ Everything runs locally. No video is stored or sent anywhere.
 Still to come: a dedicated gesture for the modes.
 
 ### Practice (2026-12-25)
-On the first start from the window, and from the list of gestures at any time: one gesture after the other, answered by things inside the window (a cursor, a button, a page, a picture, a music player). It runs the real controller with the user's own settings, but nothing it does reaches the computer. The zoom needs both hands; who shows one for 20 s gets the next gesture.
+On the first start from the window, and from the list of gestures at any time: one gesture after the other, answered by things inside the window (a cursor, a button, a page, a picture, a music player). A gesture with an opposite is followed by it: zoom in and out, next and previous track, more and less volume. It runs the real controller with the user's own settings, but nothing it does reaches the computer. The zoom needs both hands; who shows one for 20 s gets the gesture after it.
 
 ### Keyboard on the screen (2026-12-26)
 A click by hand into a text field brings it, in mouse mode only; a click on anything else takes it away. It never takes the focus. English (QWERTY), French (AZERTY) and Arabic, a page of signs, digits always there. A key acts for the place where the fingers met. A held letter offers its relatives, a held Backspace goes on. Opened from the icon's menu, it stays in every mode until it is closed or the camera is turned off.
@@ -55,7 +55,7 @@ A click by hand into a text field brings it, in mouse mode only; a click on anyt
 
 **Languages** (2026-12-27): everything shown is in English, French or Arabic: the system's language, or the one chosen in the settings, at once and without a restart. In Arabic the layout is mirrored. Not mirrored: the picture of the camera, the choice of the left or right hand, the things inside the practice, the keys of the keyboard, and the window's own buttons. The log stays English.
 
-Whether a text field was clicked is asked of the system's accessibility service, on a thread of its own: UI Automation on Windows, the Accessibility API on a Mac, AT-SPI on Linux. Programs that don't take part need the icon's menu.
+Whether a text field was clicked is asked of the system's accessibility service, on a thread of its own: UI Automation on Windows, the Accessibility API on a Mac, AT-SPI on Linux. On Windows, Chrome, Edge and all other programs made with Chromium are asked for their text cursor only, because UI Automation slows them down. Programs that don't take part need the icon's menu.
 
 ### App launcher and windows
 | Gesture | Action |
