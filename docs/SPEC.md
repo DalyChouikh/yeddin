@@ -105,6 +105,8 @@ webcam ─► MediaPipe Hand Landmarker ─► 21 points × (x,y,z) per hand
 | Hand landmarks | mediapipe | 1.3.0 | 2026-12-03 ✅ tested on this laptop: up to ~31 fps in video mode |
 | Camera / images | opencv (pulled in by mediapipe) | 5.1.0.95 | 2026-11-17 |
 | Numbers | numpy | 2.5.5 | 2026-11-15 |
+| Microphone | miniaudio | 1.73 | – |
+| Speech to text | pywhispercpp (whisper.cpp) with Whisper small | 1.5.3 | – |
 | Models | tensorflow / keras | 2.22 / 3.15.1 | already used in TP4 |
 | UI (Qt Quick) | PySide6-Essentials | 6.12.1 | 2026-12-01 |
 | Mouse / keyboard / hotkey | none: Windows `SendInput` and `RegisterHotKey` through `ctypes` (standard library) | – | ✅ checked on this laptop |

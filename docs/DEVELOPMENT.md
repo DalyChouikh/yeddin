@@ -53,6 +53,7 @@ src/yeddin/
 - **The application layer has no camera, window or mouse in it.** The tests drive it with drawn hands and fake pointers.
 - **The practice is the real thing with other outputs.** It gives the controller a pointer and keys that write down what they are told (`application/practice.py`), so what works there works afterwards.
 - **Without a hand, it looks less often.** After 2 s, only every third picture is searched, because the search is nearly all of the work (8.6 ms of processor time per picture; everything else takes 1 ms).
+- **Voice typing:** `microphone.py` → `phrases.py`, which cuts at pauses with `speech_detector.py` → `whisper.py` → `dictation.py`, which takes out the fillers → the field. `application/voice_typing.py` runs it on its own thread, and `ui/voice.py` is the key. Whisper only ever gets what the detector took for speech.
 - **New versions** (`ui/updates.py`): one question a day to GitHub, which only ever yields a number; the page to download from is fixed in `ui/backend.py`. The copy from the Microsoft Store never asks (`from_store` in `core/session.py`), and the Store's texts promise that. `installer/store/try.ps1` checks it on the real package.
 - **Buttons are always released** when control sleeps, is switched off, or tracking stops.
 - **Glass.** `GlassStage` keeps a sharp and a blurred picture of what lies behind; `glass.frag` bends them at the rim by Snell's law. After changing a shader, run `python tools/build_shaders.py` and commit the `.qsb` files.

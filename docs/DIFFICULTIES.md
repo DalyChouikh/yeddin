@@ -1411,7 +1411,7 @@ Quick pinches in a row count as one for play and pause, and many of these are, s
 | base | 82 MB | 10% / 5% | 28% / 12% | 48% / 15% |
 | small | 264 MB | 6% / 3% | 16% / 6% | 23% / 6% |
 
-So it is "small". On four cores, a sentence of 3 to 11 seconds takes it 2.3 to 2.6 s. Read sentences are easier than somebody thinking aloud into a cheap microphone, so in daily use expect more errors than these.
+So it is "small". A sentence of 10 seconds takes it 3.5 s on three of four cores, and the hand is followed as fast as before meanwhile (9 ms a picture). On two cores it takes 5.3 s; on all four 3.2 s, but then the hand takes 15 ms. With 5 bits a number instead of 8, the file is 190 MB and as accurate in French, but takes a fifth longer. Read sentences are easier than somebody thinking aloud into a cheap microphone, so in daily use expect more errors than these.
 
 **Tunisian isn't Arabic to it.** Of everyday Tunisian, which mixes in French, "small" gets 83% of the words wrong: it writes a standard Arabic sentence that sounds similar and means something else. It isn't offered for Tunisian.
 
@@ -1420,6 +1420,7 @@ So it is "small". On four cores, a sentence of 3 to 11 seconds takes it 2.3 to 2
 - **A shorter window** than Whisper's 30 seconds halves the time for short sentences. But "base" then repeated some sentences over and over: 25% of the words wrong instead of 11%, on the same 12 sentences. So it always gets its 30 seconds.
 - **"Um"s.** Whisper leaves out most of them by itself. The rest goes by lists for each language, with words said twice and commas left over. The first lists also took "3 mm", the second "nous" of "nous nous voyons" and the second "her" of "gave her her book". Of the 120 sentences above, which hold no fillers, the lists now change none. Words that may also mean something ("like", "genre", "يعني") stay, since leaving out a word that was meant is worse.
 - **A pinch was lost** when it came just after "Not now": the question took it while it faded away.
+- **On a Mac there was no microphone key.** whisper.cpp's package for Intel and AMD needs features that very old processors lack, so Yeddin asks NumPy for them. On Apple's chips, NumPy answers "not there", and rightly so. Now only Intel and AMD are asked.
 - **On X11,** a letter that the layout lacks is lent a spare key. Eight of them were enough for the keys of a keyboard, but a sentence in Arabic lends more, each one anew. Now all spare keys take turns.
 
 **What isn't known.** All of this is measured on clean recordings of others. How well it understands somebody in front of a laptop, with fillers and half sentences, still has to be tried.
