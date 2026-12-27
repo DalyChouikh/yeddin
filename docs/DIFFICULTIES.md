@@ -1493,18 +1493,17 @@ Found by using it: with the Arabic keyboard and an open microphone, a change to 
 
 **The menu's line** only worked while the hand was in mouse mode, and even then the keyboard was gone after half a second: the click on the menu made Yeddin ask whether that was a text field. The test had called the line instead of clicking it, and so had never seen it. Now it clicks, by hand and by mouse. Qt's menus on Linux ignore a pointer that jumps, so the test's mouse has to travel.
 
-**The memory** that only Yeddin uses, in MB, on the test computer:
+**The memory** that only Yeddin uses, in MB. Linux is the test computer, the others are GitHub's, without a graphics card:
 
-| | Linux |
-|---|---|
-| The window, camera off | 207 |
-| With the hand tracker | 346 |
-| Voice typing, English and French | 1446 |
-| Voice typing, Arabic | 1271 |
-| After it, before | 961 |
-| After it, now | 353 |
+| | Windows | macOS | Linux |
+|---|---|---|---|
+| The window, camera off | 279 | 108 | 195 |
+| With the hand tracker | 408 | 176 | 334 |
+| Voice typing, English and French | 1368 | 1054 | 1435 |
+| Voice typing, Arabic | 1193 | 493 | 1258 |
+| After voice typing | 425 to 434 | 210 to 213 | 341 |
 
-- **What a model had freed stayed with the program** on Linux: its C library keeps it for later. One call gives it back. A test measures this on all three systems.
+- **On Linux, 600 MB stayed with the program** (961 after voice typing): its C library keeps what a model has freed for later. One call gives it back. Windows and macOS do that by themselves. A test measures it on all three.
 - **A model leaves the memory one minute after its last use,** not five, and there is never more than one. Coming back takes 2 to 3 s, during which the microphone already listens.
 - **A smaller model was tried and left.** Canary 180M flash (NVIDIA, CC BY 4.0, 207 MB to download) takes half the memory, 520 to 605 MB. But it gets 8.7% of the English and 9.2% of the French words wrong, where Parakeet gets 4.9% and 6.9%, and it has to be told the language: told English while French is spoken, it translates.
 - **Finding out the language by itself was tried and left,** since it needs both models at once: 1.6 GB, and a download that many would never use. In read sentences it was right after two seconds, in accented English in 4 of 9.
