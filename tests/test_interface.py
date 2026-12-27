@@ -450,8 +450,8 @@ def interface(app, caplog):
     ("area", "expected"),
     [
         (QRect(0, 0, 1920, 1032), QRect(440, 167, 1040, 720)),  # the frame, not the window, is in the middle
-        (QRect(0, 0, 1366, 720), QRect(163, 30, 1040, 682)),  # the taskbar takes 48 of 768 lines
-        (QRect(-1024, 40, 1024, 700), QRect(-1016, 70, 1008, 662)),
+        (QRect(0, 0, 1366, 720), QRect(163, 38, 1040, 666)),  # the taskbar takes 48 of 768 lines
+        (QRect(-1024, 40, 1024, 700), QRect(-1008, 78, 992, 646)),
     ],
 )
 def test_the_window_opens_where_all_of_it_can_be_seen(area, expected):

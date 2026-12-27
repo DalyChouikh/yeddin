@@ -11,7 +11,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import cast, override
 
-from PySide6.QtCore import QEvent, QPoint, QRect, Qt, QUrl
+from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, QUrl
 from PySide6.QtGui import QIcon
 from PySide6.QtQml import QQmlApplicationEngine, QQmlError
 from PySide6.QtQuick import QQuickWindow
@@ -63,10 +63,14 @@ def prepare() -> None:
         os.environ.setdefault("QT_QPA_PLATFORM", "xcb;wayland")
 
 
+_GAP = 8  # between the window and the edge of a small screen
+
+
 def in_sight(window: QRect, frame: QRect, area: QRect) -> QRect:
     """Where ``window`` goes when it opens: in the middle of ``area``, and smaller if it would reach past it, as on a
-    laptop whose 768 lines it shares with the taskbar. ``frame`` is the window with its edges."""
-    outer = frame.size().boundedTo(area.size())
+    laptop whose 768 lines it shares with the taskbar. ``frame`` is the window with its edges; on Windows, Qt gets them
+    wrong by a pixel or two, so a gap stays around it."""
+    outer = frame.size().boundedTo(area.size() - QSize(2 * _GAP, 2 * _GAP))
     left = area.x() + (area.width() - outer.width()) // 2
     top = area.y() + (area.height() - outer.height()) // 2
     return QRect(QPoint(left, top) + window.topLeft() - frame.topLeft(), window.size() - (frame.size() - outer))
