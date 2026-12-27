@@ -47,7 +47,7 @@ class PracticeModel(QObject):
     def _look(self) -> tuple[object, ...]:
         p = self._p
         return (p.index, p.cheering, p.tip, p.other_hand, p.pressed, p.target, p.scrolled, p.zoomed, p.track,
-                p.playing, p.volume, p.muted)  # fmt: skip
+                p.playing, p.volume, p.muted, round(p.held, 2))  # fmt: skip
 
     def _tell(self, before: tuple[object, ...]) -> None:
         if self._p.finished:
@@ -64,6 +64,8 @@ class PracticeModel(QObject):
     tip = Property(str, lambda self: self._p.tip, notify=changed)
     #: the gesture just worked
     cheering = Property(bool, lambda self: self._p.cheering, notify=changed)
+    #: how far the pose that has to be held has come
+    held = Property(float, lambda self: self._p.held, notify=changed)
     #: the user shows the hand that Yeddin doesn't follow: "Left" or "Right"
     otherHand = Property(str, lambda self: self._p.other_hand.value if self._p.other_hand else "", notify=changed)
 

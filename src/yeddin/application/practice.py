@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 
 from yeddin.application.gesture_control import ControlState, ControlStatus
 from yeddin.application.reach import Point
-from yeddin.core.settings import Settings
+from yeddin.core.settings import ControlSettings, Settings
 from yeddin.domain.gestures import Pose
 from yeddin.domain.hand import Handedness
 from yeddin.domain.ports import MouseButton, SystemKey
@@ -38,10 +38,15 @@ AGAIN_S = 0.6
 ONE_SEEN_S = 3.0  # the window's card hides one side of the picture, so whether both hands are seen is said soon
 ONE_HAND_S = 20.0  # who shows only one hand for this long may have only one free: the step for two goes on by itself
 
+_CHANGE_S = ControlSettings().switch_hold_s  # an open hand held this long changes the mode
+SLEEP_S = _CHANGE_S + ControlSettings().sleep_hold_s  # and this long, from its beginning, it ends in sleep
+
 _NO_HAND = "Raise your hand so that the camera sees it."
 _DARK = "More light helps Yeddin see your hand."
 _AGAIN = "Lower your hand, then hold it up again."
 _BOTH = "Yeddin sees one hand. Show both, or wait to go on."
+_KEEP = "The mode changed. Keep holding to sleep."
+_NOT_YET = "Too short. Keep it open and still for 3 seconds."
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,8 +88,8 @@ STEPS = (
     Step("volume_down", Pose.THUMBS_DOWN, "", "Thumb down for less volume", "Close your fingers, thumb to the floor.",
          _SWIPE),
     Step("mute", Pose.FIST, "hold", "Hold a fist to mute", "Close all your fingers, and don't move.", _SWIPE),
-    Step("sleep", Pose.OPEN_PALM, "stay", "Keep an open hand up to sleep",
-         "First it changes the mode. Keep your hand open and still until it sleeps.", _SWIPE, _ASLEEP, _MOUSE),
+    Step("sleep", Pose.OPEN_PALM, "stay", "Hold an open hand for 3\u00a0seconds\u00a0to\u00a0sleep",
+         "Spread your fingers, and don't move until the ring closes.", _SWIPE, _ASLEEP, _MOUSE),
     Step("begin", Pose.OPEN_PALM, "hold", "Now for real: hold up an open hand",
          "From here on, your hand moves the real cursor.", _ASLEEP, _MOUSE),
 )  # fmt: skip
@@ -144,6 +149,7 @@ class Practice:
         self.cheering = False
         self.tip = ""
         self.needs_light = False
+        self.held = 0.0  # 0..1: how far the pose that has to be held for this step has come
         self.other_hand: Handedness | None = None  # the user shows this hand, and Yeddin follows the other one
         # what the things on the screen show
         self.cursor: Point = BUTTON
@@ -162,6 +168,8 @@ class Practice:
         self._again_since: float | None = None
         self._both_at = 0.0  # when both hands were last seen, or nobody's, or the step began
         self._turned = 0  # how often this step turned the volume its way
+        self._held_from: float | None = None  # on the way to sleep: when the open hand began to count
+        self._sleep_tip = ""  # from the moment the mode changes on that way
         self._zoom_from: int | None = None  # this step's smallest picture, or its largest if it is to get smaller
 
     @property
@@ -182,6 +190,7 @@ class Practice:
             if now - self._since >= CHEER_S:
                 self._next()
             return
+        self.held = self._hold(now, status)
         self._advise(now, status, hands, dominant)
         step, state = self.step, status.state
         if step.both_hands and now - self._both_at > ONE_HAND_S:
@@ -194,7 +203,7 @@ class Practice:
                 return
             self._settled = True
         if state is step.leads_to or worked:
-            self.cheering, self._since, self.tip = True, now, ""
+            self.cheering, self._since, self.tip, self.held = True, now, "", 0.0
         elif state not in (step.start, step.through):
             self._settled = False
 
@@ -206,9 +215,27 @@ class Practice:
             self.index += 1
         self.cheering = self._settled = False
         self._since = math.nan
-        self._again_since = self._zoom_from = None
+        self._again_since = self._zoom_from = self._held_from = None
+        self._sleep_tip = ""
         self._turned = 0
-        self.tip = ""
+        self.tip, self.held = "", 0.0
+
+    def _hold(self, now: float, status: ControlStatus) -> float:
+        """How far the held pose has come. The way to sleep is a single one here, though the mode changes on it: whoever
+        sees that takes it for the end."""
+        step, goal = self.step, status.hold_goal
+        if step.leads_to is not _ASLEEP:
+            return status.hold_progress if goal is (step.leads_to or SystemKey.MUTE) else 0.0
+        if goal is _MOUSE or goal is _SWIPE:
+            self._held_from = now - status.hold_progress * _CHANGE_S
+        elif status.pose is Pose.OPEN_PALM and self._held_from is not None:  # at first, no goal is named here
+            self._sleep_tip = _KEEP
+            return min((now - self._held_from) / SLEEP_S, 1.0)
+        else:
+            self._held_from = None
+        if self._sleep_tip:
+            self._sleep_tip = _NOT_YET
+        return 0.0 if self._held_from is None else (now - self._held_from) / SLEEP_S
 
     def _advise(self, now: float, status: ControlStatus, hands: tuple[Handedness, ...], dominant: Handedness) -> None:
         palm = Pose.OPEN_PALM
@@ -230,6 +257,8 @@ class Practice:
             self._both_at = now
         if self.other_hand is not None:
             self.tip = f"This is your {self.other_hand.value.lower()} hand."
+        elif self._sleep_tip:
+            self.tip = self._sleep_tip
         elif now - self._seen_at > UNSEEN_S:
             self.tip = _DARK if self.needs_light else _NO_HAND
         elif self._again_since is not None and now - self._again_since > AGAIN_S:

@@ -10,6 +10,7 @@ from yeddin.application.practice import (
     CHEER_S,
     ONE_HAND_S,
     ONE_SEEN_S,
+    SLEEP_S,
     STEPS,
     STUCK_S,
     UNSEEN_S,
@@ -29,9 +30,9 @@ RIGHT, LEFT = Handedness.RIGHT, Handedness.LEFT
 class Trainee(Rig):
     """A ``Rig`` whose outputs go to the practice."""
 
-    def __init__(self):
+    def __init__(self, **settings):
         output = PracticeOutput()
-        super().__init__(pointer=output, keys=output)
+        super().__init__(pointer=output, keys=output, **settings)
         self.practice = Practice(self.ctrl.go_to, output)
 
     def after(self, status):
@@ -182,6 +183,89 @@ def test_on_the_way_to_sleep_the_other_mode_is_no_accident():
     a.feed(state=ControlState.MOUSE)
     assert a.asked == []
     assert a.feed(state=ControlState.SLEEPING).cheering
+
+
+AS_IN_USE = {"switch_hold_s": ControlSettings().switch_hold_s, "sleep_hold_s": ControlSettings().sleep_hold_s}
+
+
+def test_the_three_seconds_to_sleep_are_three():
+    assert round(SLEEP_S) == 3, "the step and its tips say so"
+
+
+def test_the_way_to_sleep_is_one_even_though_the_mode_changes_on_it():
+    r = Trainee(**AS_IN_USE)
+    p = r.practice
+    while p.step.name != "sleep":
+        p.skip()
+    r.hold(Pose.POINT, 0.3)
+    seen = []
+    for _ in range(120):
+        r.hold(Pose.OPEN_PALM, 1 / 30)
+        if p.cheering:
+            break
+        seen.append((p.held, p.tip))
+    held, tips = [h for h, _ in seen], [t for _, t in seen]
+    assert held == sorted(held)
+    assert max(b - a for a, b in pairwise(held)) < 0.05, "it neither jumps nor starts again"
+    assert held[-1] > 0.95
+    assert tips[0] == ""
+    assert "Keep holding" in tips[-1]
+    assert (p.cheering, p.held, p.tip) == (True, 0, "")
+
+
+def test_the_ring_fills_for_every_pose_that_has_to_be_held():
+    for name, pose in (
+        ("wake", Pose.OPEN_PALM),
+        ("switch", Pose.OPEN_PALM),
+        ("mute", Pose.FIST),
+        ("begin", Pose.OPEN_PALM),
+    ):
+        r = Trainee(wake_hold_s=0.8, switch_hold_s=0.8, mute_hold_s=0.8)
+        p = r.practice
+        while p.step.name != name:
+            p.skip()
+        r.hold(Pose.POINT, 0.3)
+        assert p.held == 0, name
+        r.hold(pose, 0.5)
+        assert 0.3 < p.held < 0.9, name
+        r.hold(pose, 0.6)
+        assert (p.cheering, p.held) == (True, 0), name
+
+
+def test_who_lowers_the_hand_when_the_mode_changes_is_told_that_it_was_too_early():
+    r = Trainee(**AS_IN_USE)
+    p = r.practice
+    while p.step.name != "sleep":
+        p.skip()
+    r.hold(Pose.POINT, 0.3)
+    r.hold(Pose.OPEN_PALM, 1.8)
+    assert 0.4 < p.held < 0.7
+    r.hold(Pose.POINT, 0.5)
+    assert (p.step.name, p.cheering, p.held) == ("sleep", False, 0)
+    assert "Too short" in p.tip
+    r.hold(Pose.OPEN_PALM, 3.3)
+    assert p.cheering
+
+
+def test_the_ring_begins_again_where_a_moving_hand_makes_the_real_hold_begin_again():
+    r = Trainee(**AS_IN_USE)
+    p = r.practice
+    while p.step.name != "sleep":
+        p.skip()
+    r.hold(Pose.POINT, 0.3)
+    r.hold(Pose.OPEN_PALM, 2.4)
+    assert p.held > 0.6
+    r.hold(Pose.OPEN_PALM, 0.6, dy=0.2)
+    assert (p.held, p.cheering) == (0, False)
+    assert "Too short" in p.tip
+    full = 0.0
+    for _ in range(120):
+        r.hold(Pose.OPEN_PALM, 1 / 30)
+        if p.cheering:
+            break
+        full = p.held
+    assert p.cheering
+    assert full > 0.9, "it closes when Yeddin falls asleep, not before or after"
 
 
 def test_a_tip_shows_only_to_those_who_need_it():

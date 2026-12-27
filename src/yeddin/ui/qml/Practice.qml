@@ -45,12 +45,15 @@ Item {
                 anchors { left: parent.left; leftMargin: card.pad; verticalCenter: parent.verticalCenter }
                 width: 60; height: 60
                 readonly property bool good: practice.p !== null && practice.p.cheering
+                readonly property bool holding: practice.p !== null && practice.p.held > 0
+                Ring { anchors.fill: parent; value: practice.p ? practice.p.held : 0 }
                 Rectangle { anchors.fill: parent; radius: width / 2; color: Qt.alpha(Theme.mouse, badge.good ? 1 : 0); Behavior on color { ColorAnimation { duration: 180 } } }
                 ActingHand {
                     anchors.fill: parent
                     pose: practice.p ? practice.p.pose : "open_palm"
                     motion: practice.p ? practice.p.motion : ""
-                    acting: practice.open && !badge.good
+                    acting: practice.open && !badge.good && !badge.holding
+                    scale: badge.holding ? 0.8 : 1     // room for the ring
                     opacity: badge.good ? 0 : 1
                     Behavior on opacity { NumberAnimation { duration: 140 } }
                 }

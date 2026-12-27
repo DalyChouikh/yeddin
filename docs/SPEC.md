@@ -46,7 +46,7 @@ Everything runs locally. No video is stored or sent anywhere.
 Still to come: a dedicated gesture for the modes.
 
 ### Practice (2026-12-25)
-On the first start from the window, and from the list of gestures at any time: one gesture after the other, answered by things inside the window (a cursor, a button, a page, a picture, a music player). A gesture with an opposite is followed by it: zoom in and out, next and previous track, more and less volume. It runs the real controller with the user's own settings, but nothing it does reaches the computer. The zoom needs both hands; who shows one for 20 s gets the gesture after it.
+On the first start from the window, and from the list of gestures at any time: one gesture after the other, answered by things inside the window (a cursor, a button, a page, a picture, a music player). A gesture with an opposite is followed by it: zoom in and out, next and previous track, more and less volume. It runs the real controller with the user's own settings, but nothing it does reaches the computer. The zoom needs both hands; who shows one for 20 s gets the gesture after it. Where a pose has to be held, a ring around the hand in the panel shows how far it has come. For the way to sleep it is one ring over the 3 s, though the mode changes on it.
 
 ### Keyboard on the screen (2026-12-26)
 A click by hand into a text field brings it, in mouse mode only; a click on anything else takes it away. It never takes the focus. English (QWERTY), French (AZERTY) and Arabic, a page of signs, digits always there. A key acts for the place where the fingers met. A held letter offers its relatives, a held Backspace goes on. Opened from the icon's menu, it stays in every mode until it is closed or the camera is turned off.

@@ -2,6 +2,10 @@
 
 What changed in each version, for the people who use Yeddin. The section of a version becomes its release page.
 
+## 1.9.1
+
+**The practice shows how long to hold.** To put Yeddin to sleep, hold an open hand for 3 seconds. A ring around the hand fills up to the end, also while the mode changes on the way, and if you lower your hand too early, it says so.
+
 ## 1.9.0
 
 **In your language.** Yeddin now speaks French and Arabic too: the window, the practice, the keyboard, the messages and the menu. It takes your computer's language by itself. To choose another, open the settings: it is the first line.
