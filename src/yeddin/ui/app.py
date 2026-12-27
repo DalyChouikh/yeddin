@@ -12,7 +12,7 @@ from types import TracebackType
 from typing import cast, override
 
 from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, QUrl
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QFont, QIcon
 from PySide6.QtQml import QQmlApplicationEngine, QQmlError
 from PySide6.QtQuick import QQuickWindow
 from PySide6.QtWidgets import QApplication
@@ -26,6 +26,7 @@ from yeddin.core.settings import Settings
 from yeddin.ui.backend import Backend
 from yeddin.ui.hotkey import GlobalHotkey
 from yeddin.ui.keyboard import Keyboard
+from yeddin.ui.language import LANGUAGES, Translator, say
 from yeddin.ui.overlay import Overlay
 from yeddin.ui.packs import Packs
 from yeddin.ui.single import OnlyOne
@@ -37,6 +38,8 @@ log = logging.getLogger(__name__)
 
 UI = Path(__file__).parent
 ICON = UI / "assets" / "icon.png"
+TEXT_FONT, ARABIC_FONT = "Yeddin Text", "Yeddin Arabic"  # the files' names for themselves; see Theme.qml
+_MAC_MENU = ("Services", "Hide Yeddin", "Hide Others", "Show All", "Quit Yeddin")  # Qt's own, always in English
 LAST_WAY_OUT_S = 10  # closing takes well under a second
 
 
@@ -57,6 +60,7 @@ def prepare() -> None:
     holding it, waits for the render thread to finish the frame: the app freezes. So Qt draws from the main thread.
     """
     os.environ["QSG_RENDER_LOOP"] = "basic"
+    QFont.insertSubstitution(TEXT_FONT, ARABIC_FONT)  # letters that the first one doesn't have
     if sys.platform == "linux" and os.environ.get("DISPLAY"):
         # Wayland lets no window choose its place or stay on top, which the overlay needs; X11 windows still may, also
         # on a Wayland desktop. An explicit QT_QPA_PLATFORM wins.
@@ -92,6 +96,10 @@ class Interface:
         self.packs = Packs(speech, self.backend)
         self._engine = QQmlApplicationEngine()
         self._engine.warnings.connect(_log_qml)
+        self._language = ""
+        self._translator = cast(Translator, self._engine.singletonInstance("Yeddin", "Translator"))
+        self.backend.optionsChanged.connect(self._speak)
+        self._speak()
         self.window = self._load("Main.qml", app=self.backend, packs=self.packs)
         area = self.window.screen().availableGeometry()
         self.window.setGeometry(in_sight(self.window.geometry(), self.window.frameGeometry(), area))
@@ -120,6 +128,18 @@ class Interface:
         self.keyboard.shownChanged.connect(self.tray.set_keyboard)
         self.backend.quitAsked.connect(leave)
         self.backend.hideAsked.connect(self._hide)
+
+    def _speak(self) -> None:
+        language = str(self.backend.language)
+        if language == self._language:
+            return
+        self._language = language
+        log.info("The language is %s", LANGUAGES[language])
+        self._translator.speak(language)
+        if sys.platform == "darwin":
+            from yeddin.infrastructure import mac
+
+            mac.name_menu({line: say(language, line) for line in _MAC_MENU})
 
     def open(self) -> None:
         """Show the window, wherever it went."""

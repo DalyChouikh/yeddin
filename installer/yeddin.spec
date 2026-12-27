@@ -51,6 +51,11 @@ if sys.platform == "linux":
     )
 a.binaries = [entry for entry in a.binaries if not _UNUSED.search(entry[0])]
 a.datas = [entry for entry in a.datas if not _UNUSED.search(entry[0])]
+if sys.platform == "darwin":  # what macOS says for Yeddin when it asks for the camera and the microphone
+    a.datas += [
+        (f"{words.parent.name}/{words.name}", str(words), "DATA")
+        for words in (ROOT / "installer" / "mac").glob("*.lproj/*.strings")
+    ]
 # MediaPipe's library is the copy that installer/build.py made, which reports to nobody.
 _QUIET = {file.name: str(file) for file in (ROOT / "build" / "mediapipe").iterdir()}
 a.binaries = [(name, _QUIET.get(Path(name).name, source), kind) for name, source, kind in a.binaries]
@@ -79,6 +84,8 @@ if sys.platform == "darwin":
         info_plist={
             "NSCameraUsageDescription": "Yeddin follows your hand with the camera. The pictures never leave this Mac.",
             "NSMicrophoneUsageDescription": "Yeddin writes what you say. Your voice never leaves this Mac.",
+            "CFBundleDevelopmentRegion": "en",
+            "CFBundleLocalizations": ["en", "fr", "ar"],
             "LSMinimumSystemVersion": "15.0",  # OpenCV's
             "LSApplicationCategoryType": "public.app-category.utilities",
             "NSHumanReadableCopyright": "Mohamed Ali CHOUIKH",

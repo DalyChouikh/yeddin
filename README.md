@@ -54,9 +54,9 @@ Yeddin starts asleep. Holding up an open hand wakes it.
 3. Hold up an **open hand** until the ring closes. A green light runs along the edge of your screen: now it's for real.
 4. **Point**, and move your whole hand.
 
-To practise again, press **Practice** in the list of gestures.
+To practise again, press **Practice** in the list of gestures. Yeddin speaks English, French and Arabic, and takes your computer's language by itself; the first line of the settings changes it.
 
-The app isn't signed with a paid certificate, so Windows may say *Windows protected your PC*. Choose **More info**, then **Run anyway**. To check first that the file was built by this repository, run `gh attestation verify Yeddin-1.8.0-setup.exe --repo DalyChouikh/yeddin`.
+The app isn't signed with a paid certificate, so Windows may say *Windows protected your PC*. Choose **More info**, then **Run anyway**. To check first that the file was built by this repository, run `gh attestation verify Yeddin-1.9.0-setup.exe --repo DalyChouikh/yeddin`.
 
 **Ctrl+Alt+G** switches control off and on from any app. **Closing the window** leaves Yeddin running beside the clock: click its icon to open it, right-click it to quit. If you'd rather have the X quit, choose that in the settings, under Close button.
 

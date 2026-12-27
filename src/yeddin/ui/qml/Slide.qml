@@ -11,6 +11,7 @@ Item {
     readonly property bool active: area.pressed
     signal moved(real value)
     signal committed(real value)
+    transform: Scale { origin.x: slide.width / 2; xScale: Words.rightToLeft ? -1 : 1 }   // the mouse's places too
     implicitHeight: 30
     implicitWidth: 150
     activeFocusOnTab: true
@@ -26,8 +27,9 @@ Item {
         shown = Math.max(from, Math.min(to, v))
         moved(shown)
     }
-    Keys.onLeftPressed: { put(shown - (step || (to - from) / 20)); committed(shown) }
-    Keys.onRightPressed: { put(shown + (step || (to - from) / 20)); committed(shown) }
+    function nudge(way) { put(shown + (Words.rightToLeft ? -way : way) * (step || (to - from) / 20)); committed(shown) }
+    Keys.onLeftPressed: nudge(-1)
+    Keys.onRightPressed: nudge(1)
 
     Rectangle {
         id: track

@@ -12,6 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+BUNDLE = "io.github.dalychouikh.yeddin"
 IMAGE, APP = "/tmp/yeddin-image", "/Applications/Yeddin.app"  # noqa: S108
 
 
@@ -69,6 +70,21 @@ def main() -> None:
     check("of the same Yeddin", lambda: running() == first)
     run("/usr/bin/osascript", "-e", 'tell application "Yeddin" to quit')
     check("Quit ends it, and nothing of it is left", lambda: not running())
+
+    for language, start, leave in (("fr", "Démarrer", "Quitter Yeddin"), ("ar", "ابدأ", "إنهاء Yeddin")):
+        said = Path(f"{APP}/Contents/Resources/{language}.lproj/InfoPlist.strings")
+        check(f"macOS finds what to say when it asks for the camera, in {language}", said.exists)
+        run("/usr/bin/defaults", "write", BUNDLE, "AppleLanguages", "-array", language)  # as in System Settings
+        run("/usr/bin/open", APP)
+        button = f'exists button "{start}" of window "Yeddin"'
+        check("the window is in the Mac's language", lambda there=button: in_process("Yeddin", there) == "true", 60)
+        lines = in_process("Yeddin", "get name of every menu item of menu 1 of menu bar item 2 of menu bar 1")
+        check(f"and its menu: {lines}", lambda there=leave in lines: there)
+        cross = '(first button of window "Yeddin" whose subrole is "AXCloseButton")'
+        print("the window's cross is at", in_process("Yeddin", f"get position of {cross}"))
+        run("/usr/bin/osascript", "-e", 'tell application "Yeddin" to quit')
+        check("it ends", lambda: not running())
+    run("/usr/bin/defaults", "delete", BUNDLE, "AppleLanguages")
 
 
 if __name__ == "__main__":

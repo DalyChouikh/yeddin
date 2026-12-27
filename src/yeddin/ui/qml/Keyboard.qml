@@ -111,10 +111,10 @@ Window {
                 visible: text !== ""
                 size: 13
                 color: keyboard.voice.problem ? Theme.bad : Theme.soft
-                text: keyboard.voice.problem ? keyboard.voice.problem
-                    : keyboard.voice.state === "writing" ? "Writing…"
-                    : keyboard.pack && keyboard.pack.state === "loading" ? "Downloading voice typing, " + Math.floor(100 * keyboard.pack.progress) + " %"
-                    : keyboard.voice.deaf ? "Voice typing isn't downloaded for this language" : ""
+                text: keyboard.voice.problem ? Words.say(keyboard.voice.problem)
+                    : keyboard.voice.state === "writing" ? Words.say("Writing…")
+                    : keyboard.pack && keyboard.pack.state === "loading" ? Words.say("Downloading voice typing, %1 %", Math.floor(100 * keyboard.pack.progress))
+                    : keyboard.voice.deaf ? Words.say("Voice typing isn't downloaded for this language") : ""
             }
         }
         Item {
@@ -122,7 +122,7 @@ Window {
             anchors { right: parent.right; top: parent.top }
             width: 60; height: keyboard.bar + 4
             Icon { anchors.centerIn: parent; name: "close"; size: 17; color: way_out.hovered ? Theme.ink : Theme.soft }
-            Press { id: way_out; name: "Close the keyboard"; onClicked: keyboard.keys.close() }
+            Press { id: way_out; name: Words.say("Close the keyboard"); onClicked: keyboard.keys.close() }
         }
 
         Column {
@@ -202,24 +202,26 @@ Window {
             MouseArea { anchors.fill: parent; hoverEnabled: true }
             Column {
                 anchors.centerIn: parent
+                LayoutMirroring.enabled: Words.rightToLeft
+                LayoutMirroring.childrenInherit: true
                 spacing: Math.round(keyboard.row * 0.28)
                 Label {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: "Speak, and Yeddin types"
+                    text: Words.say("Speak, and Yeddin types")
                     size: Math.round(keyboard.letter * 0.3)
                     weight: Font.DemiBold
                 }
                 Label {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: "Your voice never leaves this computer. Needed once" + (keyboard.pack ? ", for " + keyboard.pack.name.replace(", ", " and ") + ": a download of " + keyboard.pack.megabytes + " MB." : ".")
+                    text: keyboard.pack ? Words.say("Your voice never leaves this computer. Needed once, for %1: a download of %2 MB.", Words.say(keyboard.pack.name.replace(", ", " and ")), keyboard.pack.megabytes) : ""
                     size: Math.round(keyboard.letter * 0.2)
                     color: Theme.soft
                 }
                 Row {
                     anchors.horizontalCenter: parent.horizontalCenter
                     spacing: 12
-                    Pill { text: "Download"; bright: true; implicitHeight: Math.round(keyboard.row * 0.8); onClicked: keyboard.voice.download() }
-                    Pill { text: "Not now"; implicitHeight: Math.round(keyboard.row * 0.8); onClicked: keyboard.voice.give_up() }
+                    Pill { text: Words.say("Download"); bright: true; implicitHeight: Math.round(keyboard.row * 0.8); onClicked: keyboard.voice.download() }
+                    Pill { text: Words.say("Not now"); implicitHeight: Math.round(keyboard.row * 0.8); onClicked: keyboard.voice.give_up() }
                 }
             }
         }

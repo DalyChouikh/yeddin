@@ -15,9 +15,15 @@ from yeddin.application.session import Session, SessionFrame
 from yeddin.bootstrap import build_controller, build_session
 from yeddin.core.settings import Settings
 from yeddin.domain.ports import ControlNotAllowedError, FrameSourceError, ImageArray
-from yeddin.infrastructure.model_store import ModelStoreError, PausedError
+from yeddin.infrastructure.model_store import DamagedError, DiskFullError, ModelStoreError, PausedError
 
 log = logging.getLogger(__name__)
+
+_NO_MODEL = {
+    DamagedError: "A part of Yeddin is missing or damaged. Install Yeddin again.",
+    DiskFullError: "The disk is full",
+}
+_NOT_DOWNLOADED = "The hand model could not be downloaded. Check your connection."  # only from the source
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -123,9 +129,12 @@ class TrackingWorker(QObject):
         except ControlNotAllowedError as exc:
             log.warning("%s", exc)
             self.refused.emit(exc)
-        except (FrameSourceError, ModelStoreError) as exc:
+        except FrameSourceError as exc:
             log.error("%s", exc)
             self.failed.emit(str(exc))
+        except ModelStoreError as exc:
+            log.error("%s", exc)
+            self.failed.emit(next((said for kind, said in _NO_MODEL.items() if isinstance(exc, kind)), _NOT_DOWNLOADED))
         except Exception:
             log.exception("Tracking stopped by an unexpected error")
             self.failed.emit("Something went wrong. The log file has the details.")

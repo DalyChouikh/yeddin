@@ -9,7 +9,7 @@ from dataclasses import replace
 from enum import StrEnum
 from typing import Any
 
-from PySide6.QtCore import Property, QObject, QSysInfo, QThread, QTimer, QUrl, QUrlQuery, Signal, Slot
+from PySide6.QtCore import Property, QLocale, QObject, QSysInfo, QThread, QTimer, QUrl, QUrlQuery, Signal, Slot
 from PySide6.QtGui import QDesktopServices, QImage
 
 from yeddin import __version__
@@ -23,6 +23,7 @@ from yeddin.domain.hand import Hand, Handedness
 from yeddin.domain.ports import ControlNotAllowedError
 from yeddin.ui.access import DENIED, with_camera_access
 from yeddin.ui.gesture_guide import hints
+from yeddin.ui.language import language_for
 from yeddin.ui.practice import PracticeModel
 from yeddin.ui.status import StatusModel
 from yeddin.ui.worker import FramePacket, TrackingWorker
@@ -133,6 +134,11 @@ class Backend(QObject):
     hotkey = Property(str, lambda self: self._settings.control.hotkey, constant=True)
     status = Property(QObject, lambda self: self.doing, constant=True)
     version = Property(str, lambda self: self._version, constant=True)
+    language = Property(
+        str,
+        lambda self: language_for(self._settings.interface.language, QLocale.system().uiLanguages()),
+        notify=optionsChanged,
+    )
     #: The practice while it runs, else null.
     practice = Property(QObject, lambda self: self._practice, notify=practiceChanged)
 
@@ -217,6 +223,8 @@ class Backend(QObject):
                 field = {"overlay": "screen_overlay", "stays": "stay_when_closed"}.get(name, name)
                 changed: dict[str, Any] = {field: bool(value)}
                 s = replace(s, interface=replace(s.interface, **changed))
+            case "language":
+                s = replace(s, interface=replace(s.interface, language=str(value)))
             case "updates":
                 s = replace(s, updates=replace(s.updates, check=bool(value)))
             case _:

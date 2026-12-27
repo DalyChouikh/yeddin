@@ -44,6 +44,10 @@ Notes for certification (the one connection is true of this package only: the on
 > 6. Closing the window hides Yeddin beside the clock. Right-click its icon there and choose Quit to end it. Settings, Close button, Quit makes the window's close button end it.
 > The app makes one network connection, and only if the user asks for voice typing and presses Download: to huggingface.co, for the speech model. It is data, checked against its SHA-256 before use, in a folder of the app's own data. The app starts no other programs. Settings, Send feedback, opens a page on GitHub in the default browser. The certification kit's optional test "Blocked executables" names Python's and Qt's standard libraries, which could start one, and chance letters in the model files.
 
+## Languages
+
+The package says that Yeddin speaks English, French and Arabic, so Partner Center asks for a listing in each. If French or Arabic isn't there, add it under *Store listings*, *Manage additional languages*. The pictures and the two logos are the same in all three.
+
 ## Store listing, English (United States)
 
 **Short description**
@@ -80,6 +84,7 @@ Notes for certification (the one connection is true of this package only: the on
 > The cursor suits buttons and links better than pixel-precise drawing.
 > It can't control apps that run as administrator.
 > Free for everyone, at home and at work.
+> In English, French and Arabic.
 
 **Product features**
 
@@ -111,3 +116,125 @@ Notes for certification (the one connection is true of this package only: the on
 - Copyright: © 2026 Mohamed Ali CHOUIKH
 - Additional license terms: `https://github.com/DalyChouikh/yeddin/blob/main/LICENSE.md`
 - Developed by: Mohamed Ali CHOUIKH
+
+## Store listing, French
+
+**Short description**
+
+> Contrôlez votre ordinateur avec la main. Pointez pour déplacer le curseur, pincez pour cliquer, balayez pour changer de diapo ou de morceau. Il suffit d’une webcam, et rien ne quitte votre ordinateur.
+
+**Description**
+
+> Contrôlez votre ordinateur avec la main. Il suffit d’une webcam. Yeddin (يدين) veut dire « mains » en tunisien.
+>
+> Un soir d’hiver, j’ai voulu utiliser mon ordinateur sans sortir les mains de sous la couverture. En réalité virtuelle, on bouge la main et le curseur suit. Yeddin fait la même chose avec la webcam que vous avez déjà.
+>
+> CE QUE VOTRE MAIN PEUT FAIRE
+> Pointer : le curseur suit.
+> Pincer avec l’index : cliquer. Deux fois pour un double clic, maintenir pour faire glisser.
+> Pincer avec le majeur : clic droit.
+> Faire un V, vers le haut ou le bas : défiler.
+> Pincer des deux mains et les écarter : zoom avant. Les rapprocher : zoom arrière.
+> Cliquer dans un champ de texte : un clavier apparaît, en anglais, en français ou en arabe. Pincez ses touches pour écrire.
+> Pouce levé ou baissé : volume.
+> Garder la main ouverte : passer en mode balayage. Balayez alors en haut ou en bas pour la vidéo suivante, à gauche ou à droite pour changer de morceau, et pincez vite pour mettre en pause. Pour une présentation, un réglage fait de chaque balayage un changement de diapo.
+> Garder le poing fermé : couper le son.
+> Garder la main ouverte plus longtemps : Yeddin se met en veille, et vous pouvez parler avec les mains.
+>
+> POUR QUI
+> Pour présenter ou enseigner, et changer de diapo de n’importe où dans la salle. Pour les mains mouillées, sales ou occupées : une recette pendant que vous pétrissez, un manuel pendant que vous réparez. Pour les musiciens, qui tournent la page d’une partition. Pour le canapé et le lit.
+>
+> VIE PRIVÉE
+> L’image de la caméra est lue en mémoire, puis jetée. Rien n’est enregistré ni envoyé, il n’y a pas de compte, et votre voix ne quitte jamais votre ordinateur non plus. L’app n’utilise Internet que pour une chose : si vous voulez dicter, elle télécharge une fois le modèle vocal, après vous l’avoir demandé.
+>
+> BON À SAVOIR
+> Posez votre bras où vous voulez : le curseur s’adapte à la position de votre main.
+> Yeddin marche le mieux quand votre main est éclairée et entière dans l’image.
+> Le curseur convient mieux aux boutons et aux liens qu’au dessin au pixel près.
+> Yeddin ne peut pas contrôler les apps lancées en tant qu’administrateur.
+> Gratuit pour tout le monde, à la maison et au travail.
+> En anglais, en français et en arabe.
+
+**Product features**
+
+- Déplacer le curseur, cliquer, faire un clic droit, faire glisser et défiler d’une seule main
+- Zoomer avec les deux
+- Écrire avec un clavier qui apparaît pour les champs de texte, en anglais, en français et en arabe
+- Ou dicter : Yeddin écrit ce que vous dites, et votre voix ne quitte jamais votre ordinateur
+- Changer de diapo, de morceau ou de vidéo d’un geste
+- Lecture, pause, volume et son coupé
+- Un entraînement d’une minute pour apprendre les gestes
+- Marche avec la webcam que vous avez déjà
+- Tout se passe sur votre ordinateur : pas de compte, pas d’envoi, pas d’enregistrement
+- Ctrl+Alt+G l’arrête et le relance depuis n’importe quelle app
+
+**Search terms**: gestes de la main, contrôle par gestes, souris webcam, télécommande présentation, sans contact, clavier virtuel, dictée
+
+**Captions of the screenshots**:
+
+1. Appuyez sur Démarrer, puis ouvrez la main
+2. Pointez, et le curseur suit
+3. Tous les gestes sont à un clic
+4. Pouce levé pour monter le son
+5. Réglez-le pour votre main et votre pièce
+
+## Store listing, Arabic
+
+**Short description**
+
+> تحكّم في حاسوبك بيدك. أشِر لتحريك المؤشر، واقرص للنقر، وحرّك يدك بسرعة لتغيير الشريحة أو الأغنية. كل ما تحتاجه كاميرا ويب، ولا شيء يغادر حاسوبك.
+
+**Description**
+
+> تحكّم في حاسوبك بيدك. كل ما تحتاجه كاميرا ويب. Yeddin تعني «يدين» باللهجة التونسية.
+>
+> في إحدى الليالي الباردة أردت استخدام حاسوبي دون أن أُخرج يديّ من تحت الغطاء. في الواقع الافتراضي تحرّك يدك فيتبعها المؤشر، ويفعل Yeddin ذلك بكاميرا الويب التي لديك.
+>
+> ما الذي تستطيع يدك فعله
+> أشِر بالسبّابة: يتبعك المؤشر.
+> اقرص بالسبّابة والإبهام: نقر. مرتين للنقر المزدوج، واستمر في القرص للسحب.
+> المس الوسطى بالإبهام: نقر بالزر الأيمن.
+> علامة V للأعلى أو للأسفل: تمرير.
+> اقرص بكلتا اليدين وأبعدهما: تكبير. قرّبهما: تصغير.
+> انقر في حقل نص: تظهر لوحة مفاتيح بالإنجليزية أو الفرنسية أو العربية. اقرص مفاتيحها للكتابة.
+> الإبهام للأعلى أو للأسفل: مستوى الصوت.
+> أبقِ يدك مفتوحة: الانتقال إلى وضع التقليب. فيه، حرّك إصبعك بسرعة للأعلى أو للأسفل للفيديو التالي، ولليسار أو لليمين لتغيير المقطع، واقرص بسرعة للإيقاف المؤقت. وللعروض التقديمية إعداد يجعل كل حركة سريعة تقلب شريحة.
+> أبقِ قبضتك مغلقة: كتم الصوت.
+> أبقِ يدك مفتوحة أكثر: ينام Yeddin، فتتكلم بيديك بحرّية.
+>
+> لمن هذا التطبيق
+> لمن يقدّم عرضًا أو درسًا ويقلب الشرائح من أي مكان في القاعة. لمن كانت يداه مبلّلتين أو متّسختين أو مشغولتين: وصفة وأنت تعجن، أو دليل وأنت تُصلح. للموسيقيين الذين يقلبون صفحة النوتة. وللأريكة والسرير.
+>
+> الخصوصية
+> تُقرأ صورة الكاميرا في الذاكرة ثم تُحذف. لا شيء يُسجَّل أو يُرسَل، ولا حاجة إلى حساب، وصوتك أيضًا لا يغادر حاسوبك أبدًا. يستخدم التطبيق الإنترنت لأمر واحد: إذا أردت الكتابة بالصوت، ينزّل نموذج الصوت مرة واحدة بعد أن يسألك.
+>
+> من المفيد أن تعرف
+> أرِح ذراعك حيث تشاء: يتكيّف المؤشر مع مكان يدك.
+> يعمل بأفضل شكل حين يكون الضوء على يدك وتظهر يدك كاملة في الصورة.
+> المؤشر مناسب للأزرار والروابط أكثر من الرسم الدقيق.
+> لا يستطيع التحكم في التطبيقات التي تعمل بصلاحيات المسؤول.
+> مجاني للجميع، في البيت وفي العمل.
+> بالإنجليزية والفرنسية والعربية.
+
+**Product features**
+
+- تحريك المؤشر والنقر والنقر بالزر الأيمن والسحب والتمرير بيد واحدة
+- التكبير بكلتا اليدين
+- الكتابة بلوحة مفاتيح تظهر عند حقول النص، بالإنجليزية والفرنسية والعربية
+- أو تكلّم: يكتب Yeddin ما تقوله، وصوتك لا يغادر حاسوبك أبدًا
+- تغيير الشريحة أو المقطع أو الفيديو بحركة واحدة
+- تشغيل وإيقاف مؤقت ومستوى الصوت وكتمه
+- تدريب من دقيقة واحدة على الإيماءات
+- يعمل بكاميرا الويب التي لديك
+- كل شيء على حاسوبك: لا حساب ولا إرسال ولا تسجيل
+- يوقفه Ctrl+Alt+G ويعيد تشغيله من أي تطبيق
+
+**Search terms**: إيماءات اليد، التحكم بالإيماءات، ماوس بالكاميرا، تتبع اليد، عرض تقديمي، دون لمس، لوحة مفاتيح
+
+**Captions of the screenshots**:
+
+1. اضغط على «ابدأ» وافتح يدك
+2. أشِر، فيتبعك المؤشر
+3. كل الإيماءات على بُعد نقرة
+4. الإبهام للأعلى لرفع الصوت
+5. اضبطه على يدك وغرفتك

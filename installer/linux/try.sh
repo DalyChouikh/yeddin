@@ -27,9 +27,10 @@ fi
 data="$HOME/.local/share"
 mkdir -p "$data/Gestura"
 echo '{"version": 1, "camera": {"zoom": 1.5}}' > "$data/Gestura/settings.json"
-xvfb-run -a -s "-screen 0 1600x900x24" "$app" --self-test /tmp/pictures || true
+LC_ALL=ar_TN.UTF-8 xvfb-run -a -s "-screen 0 1600x900x24" "$app" --self-test /tmp/pictures || true
 cat /tmp/pictures/steps.txt /tmp/pictures/result.txt
 grep -qx ok /tmp/pictures/result.txt
+grep -qx "the system's language: ar" /tmp/pictures/steps.txt
 grep -q 1.5 "$data/Yeddin/settings.json" && test ! -e "$data/Gestura"  # the settings came along
 if command -v dpkg >/dev/null; then
     apt-get remove -y -q yeddin

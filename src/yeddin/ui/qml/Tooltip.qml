@@ -19,11 +19,12 @@ Item {
     Timer { id: wait; interval: 450; onTriggered: tooltip.show() }
     function show() {
         if (row === null) return
-        const p = row.mapToItem(tooltip, 0, 0)
-        const beside = p.x - 22 - bubble.width - 14
+        const p = row.mapToItem(tooltip, 0, 0), most = width - bubble.width - 12
+        const beside = Words.rightToLeft ? p.x + row.width + 22 + 14 : p.x - 22 - bubble.width - 14
+        const fits = beside >= 12 && beside <= most
         text = row.tip
-        bubble.x = Math.max(12, beside >= 12 ? beside : p.x)
-        bubble.y = beside >= 12 ? p.y + (row.height - bubble.height) / 2 : p.y - bubble.height - 2
+        bubble.x = Math.max(12, Math.min(most, fits ? beside : Words.rightToLeft ? p.x + row.width - bubble.width : p.x))
+        bubble.y = fits ? p.y + (row.height - bubble.height) / 2 : p.y - bubble.height - 2
         open = true
     }
 

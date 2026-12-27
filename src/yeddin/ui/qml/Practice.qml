@@ -12,6 +12,8 @@ Item {
     property real shown: open ? 1 : 0
     Behavior on shown { SpringAnimation { spring: 2.8; damping: 0.36; epsilon: 0.001 } }
     visible: shown > 0.004
+    LayoutMirroring.enabled: Words.rightToLeft
+    LayoutMirroring.childrenInherit: true
     Component.onCompleted: p = app.practice
     Connections { target: practice.app; function onPracticeChanged() { if (practice.app.practice) practice.p = practice.app.practice } }
 
@@ -40,8 +42,7 @@ Item {
             height: 112
             Item {
                 id: badge
-                x: card.pad
-                anchors.verticalCenter: parent.verticalCenter
+                anchors { left: parent.left; leftMargin: card.pad; verticalCenter: parent.verticalCenter }
                 width: 60; height: 60
                 readonly property bool good: practice.p !== null && practice.p.cheering
                 Rectangle { anchors.fill: parent; radius: width / 2; color: Qt.alpha(Theme.mouse, badge.good ? 1 : 0); Behavior on color { ColorAnimation { duration: 180 } } }
@@ -67,7 +68,7 @@ Item {
                 spacing: 3
                 Label {
                     id: words
-                    property string next: practice.p ? practice.p.words : ""
+                    property string next: practice.p ? Words.say(practice.p.words) : ""
                     onNextChanged: turn.restart()
                     Component.onCompleted: text = next
                     width: parent.width
@@ -83,7 +84,7 @@ Item {
                     }
                 }
                 Label {
-                    readonly property string tip: practice.p ? practice.p.tip : ""
+                    readonly property string tip: practice.p ? Words.say(practice.p.tip) : ""
                     visible: tip !== ""
                     width: parent.width
                     text: tip
@@ -93,7 +94,7 @@ Item {
                     maximumLineCount: 2
                 }
             }
-            RoundButton { id: close; anchors { right: parent.right; rightMargin: 14; top: parent.top; topMargin: 14 } width: 32; height: 32; icon: "close"; name: "End the practice"; onClicked: practice.app.endPractice() }
+            RoundButton { id: close; anchors { right: parent.right; rightMargin: 14; top: parent.top; topMargin: 14 } width: 32; height: 32; icon: "close"; name: Words.say("End the practice"); onClicked: practice.app.endPractice() }
         }
 
         PracticeScene {
@@ -109,7 +110,7 @@ Item {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: card.pad + 2; rightMargin: card.pad - 4 }
             height: 62
             Row {
-                anchors.verticalCenter: parent.verticalCenter
+                anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                 spacing: 7
                 visible: !otherHand.visible
                 Repeater {
@@ -126,15 +127,15 @@ Item {
             }
             Pill {
                 id: otherHand
-                anchors.verticalCenter: parent.verticalCenter
+                anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                 visible: practice.p !== null && practice.p.otherHand !== ""
-                text: practice.p && practice.p.otherHand === "Left" ? "Use my left hand" : "Use my right hand"
+                text: Words.say(practice.p && practice.p.otherHand === "Left" ? "Use my left hand" : "Use my right hand")
                 bright: true
                 onClicked: practice.app.setOption("leftHand", practice.p.otherHand === "Left")
             }
             Pill {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                text: practice.p && practice.p.index === practice.p.count - 1 ? "Done" : "Skip"
+                text: Words.say(practice.p && practice.p.index === practice.p.count - 1 ? "Done" : "Skip")
                 onClicked: practice.p.skip()
             }
         }

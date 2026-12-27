@@ -20,6 +20,7 @@ OutputBaseFilename=Yeddin-{#Version}-setup
 SetupIconFile=..\src\yeddin\ui\assets\yeddin.ico
 UninstallDisplayIcon={app}\Yeddin.exe
 WizardStyle=modern dynamic
+ShowLanguageDialog=no
 Compression=lzma2/max
 SolidCompression=yes
 LZMAUseSeparateProcess=yes
@@ -28,6 +29,16 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 ; It may be beside the clock, or hang.
 CloseApplications=force
+
+[Languages]
+; The one of Windows, else the first.
+Name: en; MessagesFile: "compiler:Default.isl"
+Name: fr; MessagesFile: "compiler:Languages\French.isl"
+#if FileExists(AddBackslash(CompilerPath) + "Languages\Arabic.isl")
+Name: ar; MessagesFile: "compiler:Languages\Arabic.isl"
+#else
+  #pragma message "This Inno Setup has no Arabic"
+#endif
 
 [Tasks]
 Name: desktop; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked; Check: not HadIcon

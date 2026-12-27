@@ -85,6 +85,10 @@ class ModelStoreError(RuntimeError):
     """A model could not be downloaded or failed its integrity check."""
 
 
+class DamagedError(ModelStoreError):
+    """A file that comes with Yeddin is missing, or isn't what it was."""
+
+
 class DiskFullError(ModelStoreError):
     """There is no room for the file. What had arrived is gone again."""
 

@@ -4,6 +4,8 @@ import QtQuick.Shapes
 // A small screen with a cursor in mouse mode, a music player in swipe mode; dark while asleep, as Yeddin is.
 Rectangle {
     id: scene
+    LayoutMirroring.enabled: false       // a screen and a player are the same in every language
+    LayoutMirroring.childrenInherit: true
     property var p: null
     property string mode: "sleeping"
     property string last: "mouse"        // the mode it had when it fell asleep
@@ -124,7 +126,7 @@ Rectangle {
             Behavior on opacity { NumberAnimation { duration: 240 } }
             Behavior on color { ColorAnimation { duration: 160 } }
             Behavior on scale { SpringAnimation { spring: 6; damping: 0.28; epsilon: 0.002 } }
-            Label { anchors.centerIn: parent; text: button.good ? "Clicked" : "Click"; size: 24 * scene.unit; weight: Font.DemiBold; color: button.good ? Theme.onAccent : Theme.ink }
+            Label { anchors.centerIn: parent; text: Words.say(button.good ? "Clicked" : "Click here"); size: 24 * scene.unit; weight: Font.DemiBold; color: button.good ? Theme.onAccent : Theme.ink }
         }
 
         Shape {         // the cursor; its tip is at 0, 0

@@ -53,6 +53,8 @@ A click by hand into a text field brings it, in mouse mode only; a click on anyt
 
 **Voice typing** (2026-12-27): the microphone key opens the microphone, and pinching it again closes it, as does the keyboard when it goes, or 20 s without speech. A phrase is written after a pause of 0.7 s, without filler sounds and repeated words; its text is worked out during the pause, in Arabic already while one is speaking. The Arabic keyboard writes standard Arabic, each of the other two English and French. Words that can also mean something ("like", "genre") stay. When the keyboard's language changes, so does the one that is listened to; one that isn't downloaded is passed over, and the keyboard says so. Everything runs on the computer. The speech models are packs (English and French, Arabic) that the user downloads and removes, from the microphone key or the settings. At most one is in memory, and a minute after its last use none.
 
+**Languages** (2026-12-27): everything shown is in English, French or Arabic: the system's language, or the one chosen in the settings, at once and without a restart. In Arabic the layout is mirrored. Not mirrored: the picture of the camera, the choice of the left or right hand, the things inside the practice, the keys of the keyboard, and the window's own buttons. The log stays English.
+
 Whether a text field was clicked is asked of the system's accessibility service, on a thread of its own: UI Automation on Windows, the Accessibility API on a Mac, AT-SPI on Linux. Programs that don't take part need the icon's menu.
 
 ### App launcher and windows

@@ -6,7 +6,7 @@ Sheet {
     required property var status
     property string mode: "mouse"
     readonly property var rows: { app.options; return app.hintsFor(mode) }
-    sheetWidth: 384
+    sheetWidth: Math.max(384, Words.line + 20)
     // Nine rows of 36, 4 apart, stay clear of the status at the top of a window of the usual size.
     sheetHeight: 74 + rows.length * (36 + list.spacing) - list.spacing + 62
     Behavior on sheetHeight { SpringAnimation { spring: 4; damping: 0.42 } }
@@ -19,8 +19,8 @@ Sheet {
     Choice {
         id: tabs
         anchors { top: parent.top; topMargin: 18; left: parent.left; leftMargin: 18; right: parent.right; rightMargin: 18 }
-        name: "Mode"
-        labels: ["Mouse", "Swipe"]
+        name: Words.say("Mode")
+        labels: [Words.say("Mouse"), Words.say("Swipe")]
         current: sheet.mode === "swipe" ? 1 : 0
         onChosen: index => sheet.mode = index ? "swipe" : "mouse"
     }
@@ -28,7 +28,7 @@ Sheet {
         id: practise
         anchors { bottom: parent.bottom; bottomMargin: 14; horizontalCenter: parent.horizontalCenter }
         width: tabs.width
-        text: "Practice"
+        text: Words.say("Practice")
         onClicked: { sheet.closed(); sheet.app.practise() }
     }
     Flickable {

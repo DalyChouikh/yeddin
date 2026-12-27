@@ -23,6 +23,11 @@ QtObject {
     property FontLoader medium: FontLoader { source: "../assets/fonts/Inter-Medium.ttf" }
     property FontLoader semibold: FontLoader { source: "../assets/fonts/Inter-SemiBold.ttf" }
     property FontLoader bold: FontLoader { source: "../assets/fonts/Inter-Bold.ttf" }
+    // IBM Plex Sans Arabic, for the letters that Inter doesn't have (see prepare in app.py)
+    property FontLoader arabic: FontLoader { source: "../assets/fonts/PlexArabic-Regular.ttf" }
+    property FontLoader arabicMedium: FontLoader { source: "../assets/fonts/PlexArabic-Medium.ttf" }
+    property FontLoader arabicSemibold: FontLoader { source: "../assets/fonts/PlexArabic-SemiBold.ttf" }
+    property FontLoader arabicBold: FontLoader { source: "../assets/fonts/PlexArabic-Bold.ttf" }
 
     // The accent of a mode; while a pose is held to leave it, the colour of waiting.
     function accent(mode, hold) {

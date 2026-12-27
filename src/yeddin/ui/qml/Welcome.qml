@@ -17,7 +17,7 @@ Item {
     property bool aside: false       // a panel is open: make room for it
     signal nextAct()
     readonly property bool idle: app.phase === "idle"
-    property real shift: aside && width > 820 ? 190 : 0
+    property real shift: !aside || width <= 820 ? 0 : Words.rightToLeft ? -190 : 190
     Behavior on shift { SpringAnimation { spring: 2.6; damping: 0.36 } }
     readonly property real side: Math.min(width * 0.62, height * 0.56, 440)
 
@@ -49,11 +49,11 @@ Item {
         id: caption
         anchors { horizontalCenter: hero.horizontalCenter; top: hero.bottom; topMargin: 10 }
         width: 420; height: 34
-        property string words: welcome.idle ? welcome.acts[welcome.act].words : welcome.app.message
+        property string words: Words.say(welcome.idle ? welcome.acts[welcome.act].words : welcome.app.message)
         property bool flip: false
         onWordsChanged: { flip = !flip; (flip ? b : a).text = words }
         Component.onCompleted: a.text = words
-        component Words: Label {
+        component Line: Label {
             property bool shown
             width: caption.width
             horizontalAlignment: Text.AlignHCenter
@@ -65,7 +65,7 @@ Item {
             Behavior on opacity { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
             Behavior on y { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
         }
-        Words { id: a; shown: !caption.flip }
-        Words { id: b; shown: caption.flip }
+        Line { id: a; shown: !caption.flip }
+        Line { id: b; shown: caption.flip }
     }
 }

@@ -15,7 +15,7 @@ from importlib.resources import as_file, files
 from pathlib import Path
 
 from yeddin.infrastructure.gesture_model import GestureModel, ModelError
-from yeddin.infrastructure.model_store import ModelStoreError, sha256_of
+from yeddin.infrastructure.model_store import DamagedError, sha256_of
 from yeddin.infrastructure.speech_detector import SileroDetector
 from yeddin.infrastructure.touch_model import TouchModel
 
@@ -33,7 +33,7 @@ SPEECH_DETECTOR = BundledModel("silero_vad.npz", "144c7d9c54cb004f60abf16965e7e3
 
 
 def load_bundled(model: BundledModel) -> GestureModel:
-    """Load one of the shipped models; ``ModelStoreError`` if it is missing, altered or fails its self-check."""
+    """Load one of the shipped models; ``DamagedError`` if it is missing, altered or fails its self-check."""
     return _load(model, GestureModel.load)
 
 
@@ -49,10 +49,10 @@ def load_speech_detector() -> SileroDetector:
 def _load[M](model: BundledModel, load: Callable[[Path], M]) -> M:
     with as_file(files("yeddin") / "models" / model.filename) as path:
         if not path.is_file():
-            raise ModelStoreError(f"The model {model.filename} is missing from the installation")
+            raise DamagedError(f"The model {model.filename} is missing from the installation")
         if sha256_of(path) != model.sha256:
-            raise ModelStoreError(f"The model {model.filename} does not match its expected SHA-256")
+            raise DamagedError(f"The model {model.filename} does not match its expected SHA-256")
         try:
             return load(path)
         except ModelError as exc:
-            raise ModelStoreError(f"The model {model.filename} could not be loaded: {exc}") from exc
+            raise DamagedError(f"The model {model.filename} could not be loaded: {exc}") from exc

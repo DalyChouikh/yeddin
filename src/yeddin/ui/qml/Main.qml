@@ -147,6 +147,8 @@ Window {
     // ------------------------------------------------------------------------------------------ status capsule
     Glass {
         id: capsule
+        LayoutMirroring.enabled: Words.rightToLeft
+        LayoutMirroring.childrenInherit: true
         stage: stage
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.live ? 44 : -90
@@ -160,6 +162,8 @@ Window {
     // ---------------------------------------------------------------------------------------------------- dock
     Glass {
         id: dock
+        LayoutMirroring.enabled: Words.rightToLeft
+        LayoutMirroring.childrenInherit: true
         stage: stage
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: practice.open ? -100 : 26 }
         Behavior on anchors.bottomMargin { SpringAnimation { spring: 2.6; damping: 0.34 } }
@@ -182,9 +186,9 @@ Window {
                 Behavior on width { SpringAnimation { spring: 3.6; damping: 0.34 } }
                 Behavior on color { ColorAnimation { duration: 260 } }
                 Behavior on scale { SpringAnimation { spring: 6; damping: 0.32; epsilon: 0.002 } }
-                Icon { x: power.running ? (power.width - width) / 2 : 16; anchors.verticalCenter: parent.verticalCenter; name: power.running ? "stop" : "play"; color: power.running ? Theme.ink : "#101214" }
-                Label { id: startWords; x: 45; anchors.verticalCenter: parent.verticalCenter; text: root.app.phase !== "error" ? "Start" : root.app.canAsk ? "Allow" : "Try again"; size: 16; weight: Font.DemiBold; color: "#101214"; opacity: power.running ? 0 : 1; Behavior on opacity { NumberAnimation { duration: 140 } } }
-                Press { id: powerPress; name: power.running ? "Stop" : "Start"; onClicked: root.app.start() }
+                Icon { anchors { left: parent.left; leftMargin: power.running ? (power.width - width) / 2 : 16; verticalCenter: parent.verticalCenter } name: power.running ? "stop" : "play"; color: power.running ? Theme.ink : "#101214" }
+                Label { id: startWords; anchors { left: parent.left; leftMargin: 45; verticalCenter: parent.verticalCenter } text: Words.say(root.app.phase !== "error" ? "Start" : root.app.canAsk ? "Allow" : "Try again"); size: 16; weight: Font.DemiBold; color: "#101214"; opacity: power.running ? 0 : 1; Behavior on opacity { NumberAnimation { duration: 140 } } }
+                Press { id: powerPress; name: Words.say(power.running ? "Stop" : "Start"); onClicked: root.app.start() }
             }
             Item {
                 visible: width > 1
@@ -197,13 +201,13 @@ Window {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 11
                     leftPadding: 6; rightPadding: 6
-                    Label { anchors.verticalCenter: parent.verticalCenter; text: "Control"; size: 15 }
-                    Toggle { anchors.verticalCenter: parent.verticalCenter; name: "Control the computer"; checked: root.app.enabled; accent: Theme.mouse; onToggled: on => root.app.enabled = on }
+                    Label { anchors.verticalCenter: parent.verticalCenter; text: Words.say("Control"); size: 15 }
+                    Toggle { anchors.verticalCenter: parent.verticalCenter; name: Words.say("Control the computer"); checked: root.app.enabled; accent: Theme.mouse; onToggled: on => root.app.enabled = on }
                 }
             }
             RoundButton {
                 id: guideButton
-                name: "Gestures"
+                name: Words.say("Gestures")
                 on: root.sheet === "guide"
                 onClicked: root.sheet = on ? "" : "guide"
                 Hand { anchors.centerIn: parent; width: 30; height: 30; palm: 11; pose: "two_fingers"; color: guideButton.on ? Theme.onAccent : Theme.ink }
@@ -211,7 +215,7 @@ Window {
             RoundButton {
                 id: settingsButton
                 icon: "settings"
-                name: news ? "Settings, a new version is out" : "Settings"
+                name: Words.say(news ? "Settings, a new version is out" : "Settings")
                 news: root.app.options.newer !== ""
                 on: root.sheet === "settings"
                 onClicked: root.sheet = on ? "" : "settings"

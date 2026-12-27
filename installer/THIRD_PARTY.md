@@ -20,6 +20,7 @@ Yeddin itself is free to use for everyone, and under the PolyForm Noncommercial 
 | [sounddevice](https://github.com/spatialaudio/python-sounddevice), Matthias Geier, with [PortAudio](https://www.portaudio.com), Ross Bencina and Phil Burk, and certifi (unchanged) | Come with MediaPipe | MIT, MIT, MPL 2.0 |
 | [alsa-lib](https://www.alsa-project.org), its developers (Linux only) | Needed by sherpa-onnx | LGPL 2.1 or later; the text of LGPL 3.0 is in `qt` |
 | [Inter](https://rsms.me/inter/), Rasmus Andersson | The typeface (a subset) | SIL Open Font License 1.1 |
+| [IBM Plex Sans Arabic](https://github.com/IBM/plex), IBM | The typeface for Arabic (its Arabic letters, under another name) | SIL Open Font License 1.1 |
 | [Python](https://www.python.org) | Everything | PSF License |
 
 MediaPipe's library (`_internal/mediapipe/tasks/c`) is changed in one place: the address it would send usage reports to

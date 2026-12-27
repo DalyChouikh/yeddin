@@ -7,7 +7,7 @@ Text {
     font.family: Theme.text
     font.pixelSize: size
     font.weight: weight
-    font.letterSpacing: size * (size > 20 ? -0.02 : -0.006)
+    font.letterSpacing: /[\u0600-\u06ff]/.test(text) ? 0 : size * (size > 20 ? -0.02 : -0.006)  // Arabic letters touch
     renderType: Text.QtRendering
     elide: Text.ElideRight
 }

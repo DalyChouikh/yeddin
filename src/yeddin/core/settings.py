@@ -142,6 +142,7 @@ class InterfaceSettings:
     stay_when_closed: bool = True
     stay_explained: bool = False  # it was said once
     practised: bool = False  # the practice was shown: it comes by itself only the first time
+    language: str = ""  # of everything the interface says; "" for the system's
     #: A keyboard on the screen when the hand clicks into a text field, in this language ("" for the system's).
     keyboard: bool = True
     keyboard_language: str = ""

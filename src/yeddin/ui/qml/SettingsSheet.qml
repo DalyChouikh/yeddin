@@ -26,7 +26,7 @@ Sheet {
         Rectangle {                          // how much more there is
             visible: list.interactive
             parent: list
-            x: list.width + 9; y: list.contentY / list.contentHeight * list.height
+            x: Words.rightToLeft ? -12 : list.width + 9; y: list.contentY / list.contentHeight * list.height
             width: 3; height: list.height * list.height / list.contentHeight; radius: 1.5
             color: Theme.faint
         }
@@ -35,93 +35,105 @@ Sheet {
             width: parent.width
 
             SettingRow {
-                name: "Camera"
-                tip: "The camera that sees your hand. If the wrong one opens, try the next."
-                Row {
+                name: Words.say("Language")
+                tip: Words.say("The language of the window and the menus. The keyboard has its own key for it.")
+                Choice {
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 10
-                    RoundButton { width: 30; height: 30; icon: "minus"; name: "Previous camera"; enabled: sheet.o.camera > 0; opacity: enabled ? 1 : 0.4; onClicked: sheet.app.setOption("camera", sheet.o.camera - 1) }
-                    Label { width: 14; height: 30; text: sheet.o.camera + 1; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; font.features: ({ "tnum": 1 }) }
-                    RoundButton { width: 30; height: 30; icon: "plus"; name: "Next camera"; enabled: sheet.o.camera < 9; opacity: enabled ? 1 : 0.4; onClicked: sheet.app.setOption("camera", sheet.o.camera + 1) }
+                    name: Words.say("Language")
+                    labels: Words.names
+                    current: Words.codes.indexOf(sheet.app.language)
+                    onChosen: index => sheet.app.setOption("language", Words.codes[index])
                 }
             }
             SettingRow {
-                name: "Hand"
-                tip: "The hand that Yeddin follows."
+                name: Words.say("Camera")
+                tip: Words.say("The camera that sees your hand. If the wrong one opens, try the next.")
+                Row {
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 10
+                    RoundButton { width: 30; height: 30; icon: "minus"; name: Words.say("Previous camera"); enabled: sheet.o.camera > 0; opacity: enabled ? 1 : 0.4; onClicked: sheet.app.setOption("camera", sheet.o.camera - 1) }
+                    Label { width: 14; height: 30; text: sheet.o.camera + 1; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; font.features: ({ "tnum": 1 }) }
+                    RoundButton { width: 30; height: 30; icon: "plus"; name: Words.say("Next camera"); enabled: sheet.o.camera < 9; opacity: enabled ? 1 : 0.4; onClicked: sheet.app.setOption("camera", sheet.o.camera + 1) }
+                }
+            }
+            SettingRow {
+                name: Words.say("Hand")
+                tip: Words.say("The hand that Yeddin follows.")
                 Choice {
                     anchors.verticalCenter: parent.verticalCenter
-                    name: "Hand"
-                    labels: ["Left", "Right"]
+                    name: Words.say("Hand")
+                    labels: [Words.say("Left"), Words.say("Right")]
+                    mirrored: false          // left is on the left in every language
                     current: sheet.o.leftHand ? 0 : 1
                     onChosen: index => sheet.app.setOption("leftHand", index === 0)
                 }
             }
             SettingRow {
-                name: "Zoom"
-                tip: "Brings the picture closer, for a hand far from the camera."
-                note: zoom.shown.toFixed(1) + "×"
+                name: Words.say("Zoom")
+                tip: Words.say("Brings the picture closer, for a hand far from the camera.")
+                note: zoom.shown.toFixed(1).replace(".", Words.language === "fr" ? "," : ".") + "×"
                 Slide {
                     id: zoom
                     anchors.verticalCenter: parent.verticalCenter
-                    name: "Zoom, for a hand far from the camera"
+                    name: Words.say("Zoom, for a hand far from the camera")
                     from: 1; to: 4; step: 0.5
                     value: sheet.o.zoom
                     onCommitted: value => sheet.app.setOption("zoom", value)
                 }
             }
             SettingRow {
-                name: "Reach"
-                tip: "How far your hand moves to cross the screen."
+                name: Words.say("Reach")
+                tip: Words.say("How far your hand moves to cross the screen.")
                 Slide {
                     id: reach
                     anchors.verticalCenter: parent.verticalCenter
-                    name: "Reach: how far the hand moves to cross the screen"
+                    name: Words.say("Reach: how far the hand moves to cross the screen")
                     from: 0.6; to: 1.8
                     value: sheet.o.reach
                     onCommitted: value => sheet.app.setOption("reach", value)
                 }
             }
             SettingRow {
-                name: "Scroll speed"
-                tip: "How far a page moves with your hand."
+                name: Words.say("Scroll speed")
+                tip: Words.say("How far a page moves with your hand.")
                 Slide {
                     anchors.verticalCenter: parent.verticalCenter
-                    name: "Scroll speed"
+                    name: Words.say("Scroll speed")
                     from: 0.25; to: 2.5
                     value: sheet.o.scroll
                     onCommitted: value => sheet.app.setOption("scroll", value)
                 }
             }
             SettingRow {
-                name: "Swipe mode"
-                tip: "Videos: flick for the next video or track, pinch to pause. Slides: every flick turns a slide."
+                name: Words.say("Swipe mode")
+                tip: Words.say("Videos: flick for the next video or track, pinch to pause. Slides: every flick turns a slide.")
                 Choice {
                     anchors.verticalCenter: parent.verticalCenter
-                    name: "Swipe mode"
-                    labels: ["Videos", "Slides"]
+                    name: Words.say("Swipe mode")
+                    labels: [Words.say("Videos"), Words.say("Slides")]
                     current: sheet.o.slides ? 1 : 0
                     onChosen: index => sheet.app.setOption("slides", index === 1)
                 }
             }
             SettingRow {
-                name: "Natural scrolling"
-                tip: "The page follows your hand, as on a phone."
-                Toggle { anchors.verticalCenter: parent.verticalCenter; name: "Natural scrolling"; checked: sheet.o.natural; onToggled: on => sheet.app.setOption("natural", on) }
+                name: Words.say("Natural scrolling")
+                tip: Words.say("The page follows your hand, as on a phone.")
+                Toggle { anchors.verticalCenter: parent.verticalCenter; name: Words.say("Natural scrolling"); checked: sheet.o.natural; onToggled: on => sheet.app.setOption("natural", on) }
             }
             SettingRow {
-                name: "Mirror the camera"
-                tip: "Shows you as in a mirror. Turn it off if your camera does that already."
-                Toggle { anchors.verticalCenter: parent.verticalCenter; name: "Mirror the camera"; checked: sheet.o.mirror; onToggled: on => sheet.app.setOption("mirror", on) }
+                name: Words.say("Mirror the camera")
+                tip: Words.say("Shows you as in a mirror. Turn it off if your camera does that already.")
+                Toggle { anchors.verticalCenter: parent.verticalCenter; name: Words.say("Mirror the camera"); checked: sheet.o.mirror; onToggled: on => sheet.app.setOption("mirror", on) }
             }
             SettingRow {
-                name: "Show status on the desktop"
-                tip: "The coloured edge, and the small panel in the corner, while the camera is on."
-                Toggle { anchors.verticalCenter: parent.verticalCenter; name: "Show status on the desktop"; checked: sheet.o.overlay; onToggled: on => sheet.app.setOption("overlay", on) }
+                name: Words.say("Show status on the desktop")
+                tip: Words.say("The coloured edge, and the small panel in the corner, while the camera is on.")
+                Toggle { anchors.verticalCenter: parent.verticalCenter; name: Words.say("Show status on the desktop"); checked: sheet.o.overlay; onToggled: on => sheet.app.setOption("overlay", on) }
             }
             SettingRow {
-                name: "Keyboard on the screen"
-                tip: "Appears when your hand clicks into a text field. Pinch its keys to type."
-                Toggle { anchors.verticalCenter: parent.verticalCenter; name: "Keyboard on the screen"; checked: sheet.o.keyboard; onToggled: on => sheet.app.setOption("keyboard", on) }
+                name: Words.say("Keyboard on the screen")
+                tip: Words.say("Appears when your hand clicks into a text field. Pinch its keys to type.")
+                Toggle { anchors.verticalCenter: parent.verticalCenter; name: Words.say("Keyboard on the screen"); checked: sheet.o.keyboard; onToggled: on => sheet.app.setOption("keyboard", on) }
             }
             Repeater {
                 model: sheet.packs.all
@@ -130,12 +142,12 @@ Sheet {
                     required property var modelData
                     readonly property bool loading: modelData.state === "loading"
                     readonly property bool there: modelData.state === "there"
-                    name: "Voice: " + modelData.name
-                    note: loading ? Math.floor(100 * modelData.progress) + " %" : ""
-                    tip: loading ? "It goes on while this window is closed."
-                        : there ? "Pinch the microphone on the keyboard, and speak. It takes " + modelData.megabytes + " MB on the disk."
-                        : modelData.problem ? modelData.problem + ". What has arrived is kept."
-                        : "For typing by voice. A download of " + modelData.megabytes + " MB, once. Your voice never leaves this computer."
+                    name: Words.say("Voice: %1", Words.say(modelData.name))
+                    note: loading ? Words.say("%1 %", Math.floor(100 * modelData.progress)) : ""
+                    tip: loading ? Words.say("It goes on while this window is closed.")
+                        : there ? Words.say("Pinch the microphone on the keyboard, and speak. It takes %1 MB on the disk.", modelData.megabytes)
+                        : modelData.problem ? Words.say("%1. What has arrived is kept.", Words.say(modelData.problem))
+                        : Words.say("For typing by voice. A download of %1 MB, once. Your voice never leaves this computer.", modelData.megabytes)
                     Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: voice.loading ? halt.width : pill.width
@@ -145,7 +157,7 @@ Sheet {
                             visible: voice.loading
                             width: 30; height: 30
                             icon: "stop"
-                            name: "Stop the download"
+                            name: Words.say("Stop the download")
                             onClicked: voice.modelData.stop()
                             Ring { anchors.fill: parent; thickness: 2.5; color: Theme.mouse; value: Math.max(0.02, voice.modelData.progress) }
                         }
@@ -154,7 +166,7 @@ Sheet {
                             property bool sure: false        // asked once more: it takes minutes to get it back
                             visible: !voice.loading
                             implicitHeight: 30
-                            text: !voice.there ? (voice.modelData.problem ? "Try again" : "Download") : sure ? "Remove it?" : "Remove"
+                            text: Words.say(!voice.there ? (voice.modelData.problem ? "Try again" : "Download") : sure ? "Remove it?" : "Remove")
                             bright: sure
                             onClicked: {
                                 if (!voice.there) voice.modelData.download()
@@ -168,21 +180,21 @@ Sheet {
             }
             SettingRow {
                 visible: sheet.o.canStay
-                name: "Close button"
-                tip: "Hide: Yeddin goes on beside the clock. Quit: the camera turns off too."
+                name: Words.say("Close button")
+                tip: Words.say("Hide: Yeddin goes on beside the clock. Quit: the camera turns off too.")
                 Choice {
                     anchors.verticalCenter: parent.verticalCenter
-                    name: "What the window's close button does"
-                    labels: ["Hide", "Quit"]
+                    name: Words.say("What the window's close button does")
+                    labels: [Words.say("Hide"), Words.say("Quit")]
                     current: sheet.o.stays ? 0 : 1
                     onChosen: index => sheet.app.setOption("stays", index === 0)
                 }
             }
             SettingRow {
                 visible: sheet.o.canUpdate
-                name: "Check for updates"
-                tip: "Once a day, Yeddin asks GitHub for the number of the newest version. Nothing about you is sent."
-                Toggle { anchors.verticalCenter: parent.verticalCenter; name: "Check for updates"; checked: sheet.o.updates; onToggled: on => sheet.app.setOption("updates", on) }
+                name: Words.say("Check for updates")
+                tip: Words.say("Once a day, Yeddin asks GitHub for the number of the newest version. Nothing about you is sent.")
+                Toggle { anchors.verticalCenter: parent.verticalCenter; name: Words.say("Check for updates"); checked: sheet.o.updates; onToggled: on => sheet.app.setOption("updates", on) }
             }
             Item {
                 width: parent.width; height: 40
@@ -191,22 +203,22 @@ Sheet {
                     anchors { left: parent.left; bottom: parent.bottom; bottomMargin: 8 }
                     size: 12
                     color: talk.hovered ? Theme.ink : Theme.soft
-                    text: "Send feedback"
-                    Press { id: talk; anchors { topMargin: -8; bottomMargin: -8 } give: 1; name: "Send feedback, in the browser"; role: Accessible.Link; onClicked: sheet.app.sendFeedback() }
+                    text: Words.say("Send feedback")
+                    Press { id: talk; anchors { topMargin: -8; bottomMargin: -8 } give: 1; name: Words.say("Send feedback, in the browser"); role: Accessible.Link; onClicked: sheet.app.sendFeedback() }
                 }
                 Row {
                     anchors { right: parent.right; bottom: parent.bottom; bottomMargin: 8 }
                     spacing: 12
                     Label {
                         size: 12; color: Theme.faint; font.features: ({ "tnum": 1 })
-                        text: (sheet.app.phase === "live" ? sheet.app.fps.toFixed(0) + " fps, " + sheet.app.latency.toFixed(0) + " ms   " : "") + "Yeddin " + sheet.app.version
+                        text: (sheet.app.phase === "live" ? Words.say("%1 fps, %2 ms", sheet.app.fps.toFixed(0), sheet.app.latency.toFixed(0)) + "   " : "") + "Yeddin " + sheet.app.version
                     }
                     Label {
                         visible: sheet.o.newer !== ""
                         size: 12; weight: Font.DemiBold; font.features: ({ "tnum": 1 })
                         color: open.hovered ? Theme.ink : Theme.mouse
-                        text: "Get " + sheet.o.newer
-                        Press { id: open; anchors { topMargin: -8; bottomMargin: -8 } give: 1; name: "Get Yeddin " + sheet.o.newer + ", in the browser"; role: Accessible.Link; onClicked: sheet.app.openDownloads() }
+                        text: Words.say("Get %1", sheet.o.newer)
+                        Press { id: open; anchors { topMargin: -8; bottomMargin: -8 } give: 1; name: Words.say("Get Yeddin %1, in the browser", sheet.o.newer); role: Accessible.Link; onClicked: sheet.app.openDownloads() }
                     }
                 }
             }

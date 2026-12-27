@@ -98,7 +98,7 @@ class TrackingEngine:
         if frame is None:
             self._misses += 1
             if self._misses >= MAX_CONSECUTIVE_MISSES:
-                raise FrameSourceError(f"{self._source.description} stopped sending frames")
+                raise FrameSourceError("The camera stopped sending pictures.")
             return None
         self._misses = 0
 

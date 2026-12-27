@@ -1589,3 +1589,20 @@ So wide scrolls cost 2 to 3%, because the hand comes back in another place and p
 Webcams also take fewer pictures in dim light, so that each gets more of it ([Microsoft](https://learn.microsoft.com/en-us/windows-hardware/drivers/stream/ksproperty-cameracontrol-auto-exposure-priority)), and at 15 a second fast gestures get lost. So Yeddin says **More light helps** when the picture stays below 35 for three seconds, or when the camera gives fewer than 18 pictures a second though it offers 24 or more and Yeddin is waiting for it. Of 50 people's rooms one is below 35, and it is a dark one.
 
 **Not known yet:** how a real webcam in a real dark room behaves with this, and whether people in bed find the cursor as good as the simulation does.
+
+## 2026-12-27 · Three languages, one of them from right to left (1.9.0)
+
+About 210 texts in the window, the practice, the panel on the desktop, the keyboard, the icon's menu and the notifications. The English text in the code is the key, and each language is one file.
+
+**Not with Qt's own way of translating.** Its translators are objects that Qt may ask from any of its threads, and one written in Python then waits for Python's lock. That kind of waiting has frozen the app before. Now a text is looked up by the main thread only.
+
+**Sentences with a number in them** come finished from other layers ("Camera 2 could not be opened. …"). They are found by their shape, so those layers don't have to know that there are languages.
+
+**Arabic:**
+- **The typeface has no Arabic letters.** Those come from IBM Plex Sans Arabic, 240 KB for four weights. The small space that the interface puts between letters has to go, because Arabic ones touch.
+- **A line takes its direction from its first letter,** which may be the Y of Yeddin. An invisible mark in front puts that right. The icon's menu and the notifications belong to the system and need a stronger one, and Qt draws a menu's texts in the direction of the whole program, whatever the menu says. So the program changes direction while the menu is open.
+- **Not everything is mirrored.** Left stays left where the user chooses a hand, and the camera's picture, the player in the practice and the keys stay as they are. The window's buttons stay on the right, where Qt looks for the click.
+
+**Found by looking at every screen, and by the tests written for it:** in Arabic, the practice's dots ran into its Skip button. And French needs up to 60 pixels more for a line of the gestures list, so the list is wider in French.
+
+**Not known yet:** what people whose first language is Arabic or French think of the wording.

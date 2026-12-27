@@ -99,4 +99,12 @@ Check "it tells about a newer version" (Wait-For 60 { (Get-Content $settings -Ra
 Check "with the settings from before" ((Get-Content $settings -Raw) -match "1\.5")
 Stop-Process $new
 [void]$new.WaitForExit(5000)
+
+$before = Get-WinUserLanguageList
+Set-WinUserLanguageList fr-FR -Force
+$french = Start-Process $app -PassThru
+Check "it speaks the language chosen in Windows" (Wait-For 60 { (Get-Content "$env:LOCALAPPDATA\Yeddin\logs\yeddin.log" -Raw) -match "The language is Fran" })
+Set-WinUserLanguageList $before -Force
+Stop-Process $french
+[void]$french.WaitForExit(5000)
 Start-Process $remove.FullName $quiet -Wait

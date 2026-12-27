@@ -69,6 +69,10 @@ def test_the_keys_and_the_shortcut(desktop):
     assert desktop["shortcut"] == 1
 
 
+def test_the_apps_own_menu_can_be_named(desktop):
+    assert desktop["menu"] == ["Services", "Masquer les autres"]
+
+
 def test_the_overlay_floats_above_everything(desktop):
     assert set(desktop["overlay levels"]) == {25}
 

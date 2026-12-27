@@ -17,7 +17,7 @@ import ctypes
 import logging
 import subprocess
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from ctypes import (
     CDLL,
     CFUNCTYPE,
@@ -189,6 +189,28 @@ def stay_awake() -> None:
     )
     send(activity, "retain")  # for as long as the app runs
     _objc().objc_autoreleasePoolPop(pool)
+
+
+_menu: dict[int, str] = {}  # the lines of the app's own menu, as they were called first
+
+
+def name_menu(said: Mapping[str, str]) -> list[str]:
+    """Give the lines of the app's own menu, which Qt writes in English, the names in ``said``."""
+    names = []
+    pool = _objc().objc_autoreleasePoolPush()
+    menu = send(send(cocoa_class("NSApplication"), "sharedApplication"), "mainMenu")
+    if menu and send(menu, "numberOfItems", returns=c_long):
+        menu = send(send(menu, "itemAtIndex:", 0, types=(c_long,)), "submenu")
+        for i in range(send(menu, "numberOfItems", returns=c_long) if menu else 0):
+            item = send(menu, "itemAtIndex:", i, types=(c_long,))
+            if item not in _menu:
+                title = send(send(item, "title"), "UTF8String", returns=ctypes.c_char_p) or b""
+                _menu[item] = title.decode()
+            if name := said.get(_menu[item]):
+                send(item, "setTitle:", _string(name), types=(c_void_p,))
+                names.append(name)
+    _objc().objc_autoreleasePoolPop(pool)
+    return names
 
 
 # ------------------------------------------------------------------------------------------------ permission

@@ -6,6 +6,9 @@ Item {
     property var labels: []
     property int current: 0
     property string name
+    property bool mirrored: Words.rightToLeft
+    LayoutMirroring.enabled: mirrored
+    LayoutMirroring.childrenInherit: true
     signal chosen(int index)
     implicitHeight: 34
     implicitWidth: 72 * labels.length
@@ -15,7 +18,7 @@ Item {
         id: lens
         readonly property real cell: choice.width / Math.max(1, choice.labels.length)
         property real at: choice.current
-        x: 3 + at * cell
+        x: 3 + (choice.mirrored ? choice.labels.length - 1 - at : at) * cell
         y: 3
         width: cell - 6
         height: parent.height - 6

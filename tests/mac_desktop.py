@@ -176,6 +176,7 @@ def main():  # noqa: PLR0915 - one desktop, one visit
     at = interface.island.geometry()
     go(at.center().x(), at.bottom() - 30)
     found["under the capsule"] = [type(w).__name__ for w in [app.topLevelAt(at.center())] if w]
+    found["menu"] = mac.name_menu({"Services": "Services", "Hide Others": "Masquer les autres"})
     interface.close()
     print(json.dumps(found))
     if len(sys.argv) > 1:

@@ -2,6 +2,13 @@
 
 What changed in each version, for the people who use Yeddin. The section of a version becomes its release page.
 
+## 1.9.0
+
+**In your language.** Yeddin now speaks French and Arabic too: the window, the practice, the keyboard, the messages and the menu. It takes your computer's language by itself. To choose another, open the settings: it is the first line.
+
+- **In Arabic, everything runs from right to left.**
+- **Clearer messages** when a camera stops or a download fails.
+
 ## 1.8.0
 
 **Rest your arm.** The cursor now adapts to where your hand is: elbow on the desk or the armrest, or lying in bed. Until now your hand had to be held up in one place to reach the whole screen, and further down the cursor stuck to the edge.

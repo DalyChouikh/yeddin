@@ -147,6 +147,7 @@ class Overlay(QObject):
             signal.connect(self._refresh)
         self._screen = QGuiApplication.primaryScreen()
         self._screen.availableGeometryChanged.connect(self._place)
+        self._island.widthChanged.connect(self._place)  # with the language
         self._place()
         self._refresh()
 

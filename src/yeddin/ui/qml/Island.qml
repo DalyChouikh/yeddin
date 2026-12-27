@@ -12,7 +12,7 @@ Window {
     Behavior on edge { ColorAnimation { duration: 280 } }
     Behavior on edgeOpacity { NumberAnimation { duration: 280 } }
 
-    width: 392
+    width: Words.line + 56
     height: 490
     color: "transparent"
     flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus | Qt.NoDropShadowWindowHint
@@ -22,7 +22,7 @@ Window {
         id: body
         readonly property bool open: island.status.expanded && island.status.hints.length > 0
         anchors { right: parent.right; bottom: parent.bottom; margins: 16 }
-        width: open ? 352 : face.implicitWidth
+        width: open ? Words.line + 16 : face.implicitWidth
         height: face.height + (open ? list.height + 10 : 0)
         opacity: island.wanted ? 1 : 0
         scale: island.wanted ? 1 : 0.9
@@ -44,6 +44,8 @@ Window {
 
         Column {
             id: list
+            LayoutMirroring.enabled: Words.rightToLeft
+            LayoutMirroring.childrenInherit: true
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
             opacity: body.open ? 1 : 0
             visible: opacity > 0
@@ -54,7 +56,7 @@ Window {
                 HintRow {
                     required property var modelData
                     required property int index
-                    width: 336
+                    width: Words.line
                     hint: modelData
                     accent: island.accent
                     lit: island.status.hand && (island.status.zooming ? hint.motion === "apart" : hint.motion !== "apart" && island.status.pose === hint.pose)
@@ -63,6 +65,6 @@ Window {
                 }
             }
         }
-        StatusFace { id: face; anchors { left: parent.left; bottom: parent.bottom } status: island.status }
+        StatusFace { id: face; LayoutMirroring.enabled: Words.rightToLeft; LayoutMirroring.childrenInherit: true; anchors { left: parent.left; bottom: parent.bottom } status: island.status }
     }
 }

@@ -7,6 +7,7 @@ Item {
     property color accent: Theme.mouse
     property string name
     signal toggled(bool on)
+    transform: Scale { origin.x: toggle.width / 2; xScale: Words.rightToLeft ? -1 : 1 }
     implicitWidth: 50
     implicitHeight: 30
 

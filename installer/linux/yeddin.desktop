@@ -2,6 +2,8 @@
 Type=Application
 Name=Yeddin
 Comment=Control your computer with your hand
+Comment[fr]=Contrôlez votre ordinateur avec la main
+Comment[ar]=تحكّم في حاسوبك بيدك
 Exec=/opt/yeddin/Yeddin
 Icon=yeddin
 Terminal=false

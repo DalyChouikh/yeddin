@@ -19,10 +19,14 @@ Item {
     }
     visible: grown > 0.004
     anchors.fill: parent
+    LayoutMirroring.enabled: Words.rightToLeft
+    LayoutMirroring.childrenInherit: true
+    property real turned: Words.rightToLeft ? 1 : 0      // on the other side of the window
+    Behavior on turned { SpringAnimation { spring: 3; damping: 0.4; epsilon: 0.001 } }
 
     readonly property rect from: {
         if (!origin) return Qt.rect(width / 2, height, 44, 44)
-        origin.width; stage.width; stage.height; open
+        origin.width; stage.width; stage.height; open; turned
         const p = origin.mapToItem(sheet, 0, 0)
         return Qt.rect(p.x, p.y, origin.width, origin.height)
     }
@@ -42,7 +46,7 @@ Item {
         id: slab
         stage: sheet.stage
         readonly property real k: sheet.grown
-        x: sheet.between(sheet.from.x, sheet.toX, k)
+        x: sheet.between(sheet.from.x, sheet.between(sheet.toX, sheet.width - sheet.toX - sheet.toW, sheet.turned), k)
         y: sheet.between(sheet.from.y, sheet.toY, Math.min(1.04, k * 1.0))
         width: Math.max(24, sheet.between(sheet.from.width, sheet.toW, k))
         height: Math.max(24, sheet.between(sheet.from.height, sheet.toH, k))

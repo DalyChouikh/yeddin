@@ -19,12 +19,14 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtQuick import QQuickItem
 from PySide6.QtWidgets import QApplication
 
-from yeddin.core.settings import Settings, UpdateSettings
+from yeddin.core.settings import InterfaceSettings, Settings, UpdateSettings
 from yeddin.core.version import finished_version, is_newer
 from yeddin.ui import backend as backend_module
 from yeddin.ui.app import Interface, prepare
 from yeddin.ui.backend import Backend, Phase
 from yeddin.ui.updates import DAY_S, LOOK_MS, NEWEST, Updates, _newest_in
+
+ENGLISH = Settings(interface=InterfaceSettings(language="en"))  # whatever this computer speaks
 
 
 @pytest.mark.parametrize(
@@ -116,7 +118,7 @@ class Rig:
 
     def __init__(self, address, updates=None):
         self.saved, self.told = [], []
-        self.backend = Backend(Settings(updates=updates or UpdateSettings()), self.saved.append, "1.5.0")
+        self.backend = Backend(replace(ENGLISH, updates=updates or UpdateSettings()), self.saved.append, "1.5.0")
         self.updates = Updates(self.backend, address)
         self.updates.found.connect(self.told.append)
         self.updates.nothing_newer.connect(lambda: self.told.append("nothing newer"))
@@ -217,7 +219,7 @@ def test_the_stores_copy_never_asks(rig, github, monkeypatch):
     r = rig(newest="1.6.0")
     assert not r.updates._timer.isActive()
     assert (r.backend.options["canUpdate"], r.backend.newer_version) == (False, "")
-    interface = Interface(Settings(), lambda _: None)
+    interface = Interface(ENGLISH, lambda _: None)
     assert not interface.tray.updates.isVisible()
     interface.close()
 
@@ -307,7 +309,7 @@ def test_asked_to_check_while_it_already_does_it_asks_once_and_answers(rig, gith
 
 def test_the_address_is_githubs_and_only_the_interface_that_is_started_asks(app):
     assert NEWEST == "https://api.github.com/repos/DalyChouikh/yeddin/releases/latest"
-    interface = Interface(Settings(), lambda _: None)
+    interface = Interface(ENGLISH, lambda _: None)
     assert not interface.updates._timer.isActive()
     interface.close()
 
@@ -315,7 +317,7 @@ def test_the_address_is_githubs_and_only_the_interface_that_is_started_asks(app)
 def test_the_window_the_icon_and_the_notification_lead_to_the_download(app, monkeypatch, caplog):
     opened, notes = [], []
     monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url.toString()))
-    interface = Interface(Settings(), lambda _: None, version="1.5.0")
+    interface = Interface(ENGLISH, lambda _: None, version="1.5.0")
     backend, tray, window = interface.backend, interface.tray, interface.window
     monkeypatch.setattr(tray.icon, "showMessage", lambda title, text, *_: notes.append((title, text)))
     items = window.findChildren(QQuickItem)
@@ -354,6 +356,6 @@ def test_the_window_the_icon_and_the_notification_lead_to_the_download(app, monk
 
 
 def test_what_came_of_it_survives_a_restart(tmp_path):
-    settings = replace(Settings(), updates=UpdateSettings(check=False, asked=5.5, newest="1.6.0", told="1.6.0"))
+    settings = replace(ENGLISH, updates=UpdateSettings(check=False, asked=5.5, newest="1.6.0", told="1.6.0"))
     settings.save(tmp_path / "settings.json")
     assert Settings.load(tmp_path / "settings.json") == settings

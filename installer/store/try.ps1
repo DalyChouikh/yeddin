@@ -65,11 +65,16 @@ Check "also no settings and no log" (-not (Test-Path $data))
 # Somebody who used 1.1.1 or older, called Gestura then, from GitHub.
 New-Item "$env:LOCALAPPDATA\Gestura" -ItemType Directory -Force | Out-Null
 '{"version": 1, "camera": {"zoom": 1.5}}' | Set-Content "$env:LOCALAPPDATA\Gestura\settings.json" -Encoding ascii
+$before = Get-WinUserLanguageList
+Set-WinUserLanguageList fr-FR -Force
 Add-AppxPackage build/try.msix
 Start-Process $app
 Check "it opens beside Gestura's settings" (Wait-For 60 { Shown })
 $taken = Get-ChildItem "$env:LOCALAPPDATA\Packages\$name*", "$data*" -Recurse -Filter settings.json -ErrorAction SilentlyContinue
 $taken | ForEach-Object { Write-Output $_.FullName }
+$log = Get-ChildItem "$env:LOCALAPPDATA\Packages\$name*" -Recurse -Filter yeddin.log
+Check "it speaks the language chosen in Windows" (Wait-For 30 { (Get-Content $log.FullName -Raw) -match "The language is Fran" })
+Set-WinUserLanguageList $before -Force
 Check "and takes them over" (@($taken | Where-Object { (Get-Content $_ -Raw) -match "1\.5" }).Count -eq 1)
 Remove-AppxPackage (Get-AppxPackage $name).PackageFullName
 Remove-Item "Cert:\LocalMachine\TrustedPeople\$($certificate.Thumbprint)", "Cert:\CurrentUser\My\$($certificate.Thumbprint)"

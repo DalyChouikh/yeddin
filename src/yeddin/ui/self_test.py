@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import override
 
 import numpy as np
-from PySide6.QtCore import QEventLoop, QObject, QTimer
+from PySide6.QtCore import QEventLoop, QLocale, QObject, QTimer
 from PySide6.QtGui import QFont, QFontDatabase, QFontMetricsF
 from PySide6.QtNetwork import QSslSocket
 from PySide6.QtWidgets import QApplication
@@ -21,17 +21,18 @@ from PySide6.QtWidgets import QApplication
 from yeddin.application.engine import FrameResult
 from yeddin.application.gesture_control import ControlState, ControlStatus
 from yeddin.application.session import SessionFrame
-from yeddin.core.settings import Settings
+from yeddin.core.settings import InterfaceSettings, Settings
 from yeddin.domain.gestures import Pose
 from yeddin.domain.hand import TrackingResult
 from yeddin.domain.ports import RATE
-from yeddin.ui.app import Interface, prepare
+from yeddin.ui.app import ARABIC_FONT, TEXT_FONT, Interface, prepare
 from yeddin.ui.backend import Phase
+from yeddin.ui.language import language_for
 from yeddin.ui.worker import FramePacket, to_qimage
 
 log = logging.getLogger(__name__)
 
-FONT = "Yeddin Text"  # Inter, see Theme.qml
+_SAMPLES = {TEXT_FONT: "Open your hand to begin", ARABIC_FONT: "افتح يدك لتبدأ"}
 SIZE = (960, 640)  # so that the pictures can be compared between computers
 PATIENCE_S = 60  # the whole test takes about 10 s
 
@@ -90,15 +91,16 @@ def _track(settings: Settings) -> FramePacket:
 
 
 def _check_fonts() -> None:
-    """The interface's own font has to be there, in weights that differ."""
-    widths = []
-    for weight in (QFont.Weight.Normal, QFont.Weight.Medium, QFont.Weight.DemiBold, QFont.Weight.Bold):
-        font = QFont(FONT)
-        font.setPixelSize(40)
-        font.setWeight(weight)
-        widths.append(QFontMetricsF(font).horizontalAdvance("Open your hand to begin"))
-    if FONT not in QFontDatabase.families() or widths != sorted(set(widths)):
-        log.warning("the font %s isn't right: widths %s", FONT, widths)
+    """The interface's own fonts have to be there, in weights that differ."""
+    for family, sample in _SAMPLES.items():
+        widths = []
+        for weight in (QFont.Weight.Normal, QFont.Weight.Medium, QFont.Weight.DemiBold, QFont.Weight.Bold):
+            font = QFont(family)
+            font.setPixelSize(40)
+            font.setWeight(weight)
+            widths.append(QFontMetricsF(font).horizontalAdvance(sample))
+        if family not in QFontDatabase.families() or widths != sorted(set(widths)):
+            log.warning("the font %s isn't right: widths %s", family, widths)
 
 
 def _check_secure_connections() -> None:
@@ -131,6 +133,21 @@ def _check_voice_typing(step: Callable[[str], None]) -> None:
         log.warning("voice typing isn't right: %.2f sure that silence is speech", sure)
 
 
+def _picture_settings(interface: Interface, picture: Callable[[str], None]) -> None:
+    """In every language, English last. A text that isn't there in one is a problem in the log."""
+    interface.backend.optionsChanged.emit()
+    interface.window.setProperty("sheet", "settings")
+    _wait(2000)
+    _wait_until_open(interface.window.findChild(QObject, "settings"))
+    picture("settings")
+    for language in ("ar", "fr", "en"):
+        interface.backend.setOption("language", language)
+        _wait(700)
+        if language != "en":
+            picture(f"settings-{language}")
+    interface.window.setProperty("sheet", "")
+
+
 def _picture_keyboard(interface: Interface, folder: Path) -> None:
     keyboard = interface.keyboard.window
     keyboard.setProperty("wanted", True)
@@ -153,9 +170,10 @@ def run_self_test(folder: Path) -> int:
     logging.getLogger().addHandler(problems)
     prepare()
     app = QApplication(sys.argv[:1])
-    settings = Settings()
+    settings = Settings(interface=InterfaceSettings(language="en"))  # as the pictures to compare with
     packet = _track(settings)
     step("tracked")
+    step(f"the system's language: {language_for('', QLocale.system().uiLanguages())}")
     interface = Interface(settings, lambda _: None)
     interface.backend.has_tray = lambda: True  # so that the pictures show the same settings everywhere
     window, screen = interface.window, app.primaryScreen()
@@ -170,12 +188,7 @@ def run_self_test(folder: Path) -> int:
     _check_secure_connections()
     _check_voice_typing(step)
     picture("start")
-    interface.backend.optionsChanged.emit()
-    window.setProperty("sheet", "settings")
-    _wait(2000)
-    _wait_until_open(window.findChild(QObject, "settings"))
-    picture("settings")
-    window.setProperty("sheet", "")
+    _picture_settings(interface, picture)
     interface.backend._set_phase(Phase.STARTING)
     interface.backend.show(packet)
     _wait(1500)

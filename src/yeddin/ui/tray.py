@@ -7,7 +7,7 @@ import sys
 from collections.abc import Callable
 
 from PySide6.QtCore import QObject, QRectF, Qt, Signal, Slot
-from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
+from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
 from yeddin import APP_NAME
@@ -15,6 +15,7 @@ from yeddin.domain.gestures import Pose
 from yeddin.ui.backend import Backend, Phase
 from yeddin.ui.hand_shape import draw_hand
 from yeddin.ui.items import hand_shapes
+from yeddin.ui.language import RIGHT_TO_LEFT, say
 from yeddin.ui.packs import Packs
 
 _MAC = sys.platform == "darwin"
@@ -60,11 +61,11 @@ class Tray(QObject):
         self._backend, self._packs, self._open_window = backend, packs, open_window
         self._started_here = self._checking = self._keyboard_shown = False
         self.menu = QMenu()
-        first = self.menu.addAction(f"Open {APP_NAME}", open_window)
-        self.menu.setDefaultAction(first)
+        self.first = self.menu.addAction("", open_window)
+        self.menu.setDefaultAction(self.first)
         self.menu.addSeparator()
         self.camera = self.menu.addAction("", self._toggle_camera)
-        self.control = self.menu.addAction("Control the computer")
+        self.control = self.menu.addAction("")
         self.control.setCheckable(True)
         self.control.triggered.connect(backend.toggle_control)
         self.keyboard = self.menu.addAction("", self.keyboardAsked.emit)
@@ -72,7 +73,11 @@ class Tray(QObject):
         self.download = self.menu.addAction("", open_settings)
         self.updates = self.menu.addAction("", self._on_updates)
         self.updates.setVisible(backend.can_update)
-        self.menu.addAction(f"Quit {APP_NAME}", leave)
+        self.last = self.menu.addAction("", leave)
+
+        # Qt draws its texts in the direction of the whole program, which stays left to right for the window's frame.
+        self.menu.aboutToShow.connect(lambda: QGuiApplication.setLayoutDirection(self._way))
+        self.menu.aboutToHide.connect(lambda: QGuiApplication.setLayoutDirection(Qt.LayoutDirection.LeftToRight))
 
         self.icon = QSystemTrayIcon(_menu_bar_icon() if _MAC else icon, self)
         self.icon.setContextMenu(self.menu)
@@ -91,21 +96,26 @@ class Tray(QObject):
     def explain(self) -> None:
         """Said the first time the window closes, so nobody looks for it."""
         if not _MAC:  # there, the app stays in the Dock as every app does
-            self.note(f"{APP_NAME} is still running", "Click its icon to open it, or right-click it to quit.")
+            self.note(
+                self._say("Yeddin is still running"),
+                self._say("Click its icon to open it, or right-click it to quit."),
+            )
 
     @Slot(str)
     def tell_newer(self, version: str) -> None:
-        self.note(f"{APP_NAME} {version} is out", "Click here to get it.", self._backend.openDownloads)
+        self.note(
+            self._say("Yeddin %1 is out", version), self._say("Click here to get it."), self._backend.openDownloads
+        )
 
     @Slot()
     def tell_newest(self) -> None:
-        self.note(f"{APP_NAME} is up to date", f"You have version {self._backend.version}.")
+        self.note(self._say("Yeddin is up to date"), self._say("You have version %1.", self._backend.version))
 
     @Slot()
     def tell_no_answer(self) -> None:
         self.note(
-            "Couldn't check for updates",
-            "GitHub didn't answer. Click here to look yourself.",
+            self._say("Couldn't check for updates"),
+            self._say("GitHub didn't answer. Click here to look yourself."),
             self._backend.openDownloads,
         )
 
@@ -123,9 +133,24 @@ class Tray(QObject):
     def _on_download(self, languages: str, problem: str) -> None:
         """It took minutes, and the user has long been doing something else."""
         if problem:
-            self.note("Voice typing wasn't downloaded", f"{problem}. What has arrived is kept.")
+            title, text, detail = "Voice typing wasn't downloaded", "%1. What has arrived is kept.", problem
         else:
-            self.note("Voice typing is ready", f"{languages}: pinch the microphone on the keyboard, and speak.")
+            title, detail = "Voice typing is ready", languages
+            text = "%1: pinch the microphone on the keyboard, and speak."
+        self.note(self._say(title), self._say(text, say(self._language, detail)))
+
+    @property
+    def _language(self) -> str:
+        return str(self._backend.language)
+
+    @property
+    def _way(self) -> Qt.LayoutDirection:
+        return Qt.LayoutDirection.RightToLeft if self._language in RIGHT_TO_LEFT else Qt.LayoutDirection.LeftToRight
+
+    def _say(self, text: str, *values: object) -> str:
+        """For the system's own places, which take everything for left to right unless told."""
+        said = say(self._language, text, *values)
+        return f"\u202b{said}\u202c" if self._language in RIGHT_TO_LEFT else said
 
     def note(self, title: str, text: str, on_click: Callable[[], None] | None = None) -> None:
         self._on_note = on_click or self._open_window
@@ -138,23 +163,31 @@ class Tray(QObject):
     def _refresh(self) -> None:
         phase = self._backend.state
         running = phase not in (Phase.IDLE, Phase.ERROR)
-        self.camera.setText("Turn the camera off" if running else "Turn the camera on")
+        self.menu.setLayoutDirection(self._way)
+        self.first.setText(self._say("Open Yeddin"))
+        self.last.setText(self._say("Quit Yeddin"))
+        self.control.setText(self._say("Control the computer"))
+        self.camera.setText(self._say("Turn the camera off" if running else "Turn the camera on"))
         self.camera.setEnabled(phase is not Phase.STOPPING)
         self.control.setEnabled(phase is Phase.LIVE)
-        self.keyboard.setText("Hide the keyboard" if self._keyboard_shown else "Show the keyboard")
+        self.keyboard.setText(self._say("Hide the keyboard" if self._keyboard_shown else "Show the keyboard"))
         self.keyboard.setEnabled(phase is Phase.LIVE)
         share = self._packs.share
-        download = "" if share is None else f"voice typing, {math.floor(100 * share)} %"
-        self.download.setText(f"Downloading {download}")
-        self.download.setVisible(bool(download))
+        arrived = None if share is None else math.floor(100 * share)
+        self.download.setVisible(arrived is not None)
+        if arrived is not None:
+            self.download.setText(self._say("Downloading voice typing, %1 %", arrived))
         self.control.setChecked(bool(self._backend.enabled))
         newer = self._backend.newer_version
         self.updates.setText(
-            "Checking for updates" if self._checking else f"Get {APP_NAME} {newer}" if newer else "Check for updates"
-        )
+            self._say("Checking for updates") if self._checking
+            else self._say("Get Yeddin %1", newer) if newer else self._say("Check for updates")
+        )  # fmt: skip
         self.updates.setEnabled(not self._checking)
-        hint = f"downloading {download}" if download else "the camera is on" if running else ""
-        self.icon.setToolTip(f"{APP_NAME}: {hint}" if hint else APP_NAME)
+        self.icon.setToolTip(
+            self._say("Yeddin: downloading voice typing, %1 %", arrived) if arrived is not None
+            else self._say("Yeddin: the camera is on") if running else APP_NAME
+        )  # fmt: skip
 
     @Slot()
     def _on_phase(self) -> None:
@@ -163,7 +196,7 @@ class Tray(QObject):
         if phase is Phase.ERROR and self._started_here:
             self._open_window()
         elif phase is Phase.ERROR and not self._backend.shown:
-            self.note(APP_NAME, str(self._backend.message))
+            self.note(APP_NAME, self._say(str(self._backend.message)))
         if phase in (Phase.LIVE, Phase.ERROR, Phase.IDLE):
             self._started_here = False
 

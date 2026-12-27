@@ -30,7 +30,7 @@ from yeddin.application.engine import FrameResult
 from yeddin.application.gesture_control import ControlState, ControlStatus
 from yeddin.application.practice import STEPS
 from yeddin.application.session import SessionFrame
-from yeddin.core.settings import ControlSettings, Settings
+from yeddin.core.settings import ControlSettings, InterfaceSettings, Settings
 from yeddin.domain.gestures import Pose
 from yeddin.domain.hand import Handedness, TrackingResult
 from yeddin.domain.ports import ControlNotAllowedError, FrameSourceError, MouseButton, SystemKey
@@ -45,6 +45,7 @@ from yeddin.ui.status import StatusModel
 from yeddin.ui.worker import FramePacket, TrackingWorker, to_qimage
 
 MOUSE, SWIPE, SLEEPING, OFF = ControlState.MOUSE, ControlState.SWIPE, ControlState.SLEEPING, ControlState.DISABLED
+ENGLISH = Settings(interface=InterfaceSettings(language="en"))  # whatever this computer speaks
 
 
 @pytest.fixture(scope="module")
@@ -97,6 +98,8 @@ class FakeWorkers:
     def frame_consumed(self): ...
 
     def deleteLater(self): ...
+
+    def quit(self): ...
 
     def wait(self, *_):
         return True
@@ -460,7 +463,7 @@ def test_feedback_goes_to_the_projects_page_with_the_version_and_nothing_persona
 @pytest.fixture
 def interface(app, caplog):
     with caplog.at_level(logging.WARNING):
-        i = Interface(Settings(), lambda _: None)
+        i = Interface(ENGLISH, lambda _: None)
         yield i
         i.close()
     assert [r.message for r in caplog.records if "QML" in r.message] == []
@@ -547,7 +550,7 @@ def test_a_rows_tooltip_shows_when_the_mouse_rests_on_it(interface):
     window.setProperty("sheet", "settings")
     wait(900)
     rows = [i for i in items(window.contentItem()) if i.property("tip")]
-    assert len(rows) == 14
+    assert len(rows) == 15
     (row,) = (r for r in rows if r.property("name") == "Reach")
     tooltip = window.findChild(QQuickItem, "tooltip")
     QTest.mouseMove(window, row.mapToScene(QPointF(30, 20)).toPoint())
@@ -569,7 +572,7 @@ def items(under):
 
 def test_no_two_rows_of_the_gestures_touch(app):
     """Two can light up at once. Both lists: in the window, and over the desktop."""
-    interface = Interface(Settings(), lambda _: None)
+    interface = Interface(ENGLISH, lambda _: None)
     b = interface.backend
     b._set_phase(Phase.LIVE)
     b.doing.show(ControlStatus(SWIPE, Pose.PINCH_INDEX))
@@ -606,7 +609,7 @@ class PaperSpeech:
 
 def test_a_download_shows_in_the_settings_on_their_button_and_in_the_menu(app, caplog, monkeypatch):
     western, arabic = PaperSpeech(600), PaperSpeech(200)
-    interface = Interface(Settings(), lambda _: None, speech={"en": western, "fr": western, "ar": arabic})
+    interface = Interface(ENGLISH, lambda _: None, speech={"en": western, "fr": western, "ar": arabic})
     window, tray, notes = interface.window, interface.tray, []
     monkeypatch.setattr(tray.icon, "showMessage", lambda title, text, *_: notes.append((title, text)))
 
@@ -711,7 +714,7 @@ def test_the_self_test_reports_a_problem_and_ends(app, tmp_path, monkeypatch):
             self.keyboard = SimpleNamespace(window=self.window)
             signal = SimpleNamespace(emit=lambda: None)
             self.backend = SimpleNamespace(
-                _set_phase=lambda *_: None, show=lambda _: None, optionsChanged=signal,
+                _set_phase=lambda *_: None, show=lambda _: None, optionsChanged=signal, setOption=lambda *_: None,
                 _begin_practice=lambda: None, endPractice=lambda: None,
             )  # fmt: skip
 
@@ -727,7 +730,17 @@ def test_the_self_test_reports_a_problem_and_ends(app, tmp_path, monkeypatch):
     assert (tmp_path / "result.txt").read_text(encoding="utf-8") == "a font is missing"
 
 
+def test_the_self_test_looks_at_both_fonts(interface, caplog, monkeypatch):
+    from yeddin.ui import self_test
+
+    self_test._check_fonts()
+    assert "font" not in caplog.text
+    monkeypatch.setattr(self_test, "_SAMPLES", {"Nobody's": "Open"})
+    self_test._check_fonts()
+    assert "the font Nobody's isn't right" in caplog.text
+
+
 def test_the_fonts_are_files_windows_can_open():
     fonts = sorted((Path(backend_module.__file__).parent / "assets" / "fonts").glob("*.ttf"))
-    assert len(fonts) == 4
+    assert len(fonts) == 8
     assert {f.read_bytes()[:4] for f in fonts} == {b"\x00\x01\x00\x00"}, "TrueType, not a renamed web font"

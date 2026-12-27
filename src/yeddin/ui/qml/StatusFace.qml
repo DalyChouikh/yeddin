@@ -11,8 +11,7 @@ Item {
 
     Item {
         id: badge
-        x: 8
-        anchors.verticalCenter: parent.verticalCenter
+        anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
         width: 40; height: 40
         Rectangle {
             anchors { fill: parent; margins: face.status.hold > 0 ? 5 : 0 }
@@ -40,7 +39,8 @@ Item {
         height: 40
         Label {
             id: title
-            text: face.status.title
+            anchors.left: parent.left
+            text: Words.say(face.status.title)
             size: 15
             weight: Font.DemiBold
             y: face.status.detail ? 2 : (parent.height - height) / 2
@@ -49,7 +49,8 @@ Item {
         Label {
             id: detail
             property string last
-            text: face.status.detail || last
+            anchors.left: parent.left
+            text: Words.say(face.status.detail) || last
             y: 21
             size: 13
             color: Theme.soft
