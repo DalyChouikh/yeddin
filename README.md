@@ -55,7 +55,7 @@ Yeddin starts asleep. Holding up an open hand wakes it.
 
 To practise again, press **Practice** in the list of gestures.
 
-The app isn't signed with a paid certificate, so Windows may say *Windows protected your PC*. Choose **More info**, then **Run anyway**. To check first that the file was built by this repository, run `gh attestation verify Yeddin-1.5.0-setup.exe --repo DalyChouikh/yeddin`.
+The app isn't signed with a paid certificate, so Windows may say *Windows protected your PC*. Choose **More info**, then **Run anyway**. To check first that the file was built by this repository, run `gh attestation verify Yeddin-1.6.0-setup.exe --repo DalyChouikh/yeddin`.
 
 **Ctrl+Alt+G** switches control off and on from any app. **Closing the window** leaves Yeddin running beside the clock: click its icon to open it, right-click it to quit. If you'd rather have the X quit, choose that in the settings, under Close button.
 

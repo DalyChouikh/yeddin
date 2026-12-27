@@ -2,7 +2,7 @@
 
 What changed in each version, for the people who use Yeddin. The section of a version becomes its release page.
 
-## 1.6.0 (not out yet)
+## 1.6.0
 
 **A keyboard for your hand.** Click into a text field with your hand, and a keyboard appears. Pinch its keys to type into whatever program you are in.
 
