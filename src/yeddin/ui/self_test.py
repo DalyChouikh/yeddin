@@ -111,23 +111,23 @@ def _check_voice_typing(step: Callable[[str], None]) -> None:
     """Its libraries, and its detector on silence. The files of the speech models aren't part of the app, but if one is
     there, it reads the silence too."""
     import miniaudio
-    from pywhispercpp.model import Model
 
     from yeddin.bootstrap import build_speech
-    from yeddin.infrastructure import parakeet
+    from yeddin.infrastructure import speech_engine
     from yeddin.infrastructure.bundled_models import load_speech_detector
 
-    log.info("ONNX Runtime: %s", parakeet.library() or "its own")
-    if (english := build_speech()["en"]).is_there():
-        transcriber = english.load()
-        text = transcriber.read(np.zeros(RATE, np.float32), "en")
-        transcriber.close()
-        step("silence read")
-        if text:
-            log.warning("the speech model reads silence as %r", text)
+    log.info("ONNX Runtime: %s", speech_engine.library() or "its own")
+    for language, model in build_speech().items():
+        if model.is_there():
+            transcriber = model.load()
+            text = transcriber.read(np.zeros(RATE, np.float32), language)
+            transcriber.close()
+            step(f"silence read in {language}")
+            if text:
+                log.warning("the speech model for %s reads silence as %r", language, text)
     detector = load_speech_detector()
     sure = max(detector.read(np.zeros(detector.piece, np.float32)) for _ in range(30))
-    if sure > 0.3 or not Model.system_info() or not miniaudio.get_enabled_backends():
+    if sure > 0.3 or not miniaudio.get_enabled_backends():
         log.warning("voice typing isn't right: %.2f sure that silence is speech", sure)
 
 

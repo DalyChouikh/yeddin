@@ -34,8 +34,8 @@ from yeddin.infrastructure.bundled_models import (
 )
 from yeddin.infrastructure.model_store import (
     HAND_LANDMARKER,
+    NEMOTRON,
     PARAKEET,
-    WHISPER,
     ModelAsset,
     ModelStoreError,
     ProgressCallback,
@@ -202,17 +202,13 @@ def build_speech() -> dict[str, SpeechModel]:
 
         return ParakeetTranscriber((models / PARAKEET[0].filename).parent)
 
-    def whisper(models: Path) -> Transcriber:
-        from yeddin.infrastructure.whisper import WhisperTranscriber
+    def nemotron(models: Path) -> Transcriber:
+        from yeddin.infrastructure.nemotron import NemotronTranscriber
 
-        return WhisperTranscriber(models / WHISPER.filename)
+        return NemotronTranscriber((models / NEMOTRON[0].filename).parent)
 
-    from yeddin.infrastructure.whisper import processor_lacks
-
-    speech = dict.fromkeys(("en", "fr"), SpeechModel(PARAKEET, parakeet))
-    if not processor_lacks():
-        speech["ar"] = SpeechModel((WHISPER,), whisper)
-    return speech
+    western = SpeechModel(PARAKEET, parakeet)
+    return {"en": western, "fr": western, "ar": SpeechModel(NEMOTRON, nemotron)}
 
 
 def build_controller(

@@ -1457,3 +1457,30 @@ With the special instructions of newer processors hidden from it, as on an ordin
 - **671 MB don't always arrive in one go.** A broken download now goes on where it stopped.
 
 **What isn't known.** Single words from people with an accent, and French spoken freely, are not measured. The times are from this project's test computer.
+
+## 2026-12-27 · Arabic while it is still being said (1.6.0)
+
+**Standard Arabic, with Nemotron 3.5.** NVIDIA's model may be used by everyone, also commercially (OpenMDW 1.1), and makes a third of Whisper's mistakes. It takes speech in steps of 0.56 s, each 0.12 s of work (0.16 s with the special instructions of newer processors hidden). So Yeddin gives it the phrase while it is still being said, and after the pause only 0.12 s are left to do. The text is the same as when it gets the phrase as a whole.
+
+| Words wrong | Whisper small | Nemotron 3.5 |
+|---|---|---|
+| 40 sentences from FLEURS | 23.4% | **8.3%** |
+| 24 sentences from an audiobook in classical Arabic (ClArTTS) | 25.5% | **9.5%** |
+| Download | 264 MB | 682 MB |
+| Memory while in use | 470 MB | 970 MB |
+
+FLEURS is among the data that NVIDIA trained it with, so the second line counts more. In the whole app, the text is there 1.0 s after the last sound, and 1.3 s for the first phrase, while the model is still being loaded. The hand is followed as fast as before (10 ms a picture, 16 ms at most in 19 of 20). With that, whisper.cpp and the six packages it needs are out of the app.
+
+**It doesn't translate Tunisian.** Speaking Tunisian and getting standard Arabic would be a translation, and none of these models does that: each writes the words that sound most like what it heard. In one recording of everyday Tunisian, Nemotron gets 92% of the words wrong, in a public collection 82%. A Whisper that somebody trained on Tunisian gets 52% and 27%, and what it writes can be read; but whose recordings it was trained with, and whether they may be used, isn't clear.
+
+**Mistakes on the way, and what helped.**
+- **Letters from India.** Once in 64 sentences it began in Hindi. As with Parakeet, the scores of all syllables with letters other than Arabic and Latin ones are lowered.
+- **It wants half a second of quiet first.** Without it, 11.5% of the words were wrong instead of 9%.
+- **Single words are its weak side too.** Of 40 words cut out of sentences (Spoken Words, one second each), 17 are right and 12 stay empty. Of the first 12 of them, it gets 5 and Whisper 2.
+- **"آه".** It writes down every hesitation. In 1,702 written sentences this never appears, but in Egypt it also means "yes". So it goes only between two words.
+- **On X11, letters came out wrong:** "الأيام" arrived as "القيام". A letter that the layout lacks is lent a key that nobody uses, and a usual keyboard has 19 of those, not the 60 I had thought. In a longer sentence, keys got another letter while the program was still reading the last one: 13 to 20 of 141 letters were wrong. Now two letters share a key, all are lent before the first is typed, and none is taken back within half a second. All 141 are right, and a sentence takes 0.03 s to type instead of 0.5 s. Two more mistakes showed up in the new test: with Caps Lock on, everything came in capitals, and after a change of the layout, letters were missing.
+- **On Wayland,** what the desktop's layout lacks can't be typed at all, and nothing said so. Now the keyboard does.
+
+**Does anything leave the computer?** Yeddin was run with every connection watched (`strace`), from the microphone to the text in another program. There was none to the internet. But the run from the source showed one to Google: only the packaged app had the silenced MediaPipe. Now both do, and GitHub watches the packaged app in the same way each time it is built.
+
+**What isn't known.** How well it understands Arabic spoken freely in front of a laptop, and how it does with other accents.

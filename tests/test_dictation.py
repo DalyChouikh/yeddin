@@ -19,6 +19,7 @@ from yeddin.application.dictation import clean
         ("fr", "On va à la, à la plage.", "On va à la plage."),
         ("de", "Er kommt morgen, ähm.", "Er kommt morgen."),
         ("ar", "اممم نحب نمشي للبحر", "نحب نمشي للبحر"),
+        ("ar", "مشينا آه، نلعب اه أه في البحر", "مشينا نلعب في البحر"),  # noqa: RUF001
         # what Parakeet writes
         ("en", "Um it is cold. Really cold. Uh hey Tom. Uh I saw it.", "It is cold. Really cold. Hey Tom. I saw it."),
         (
@@ -67,6 +68,8 @@ def test_fillers_go(language, said, typed):
         ("fr", "Un pour tous, tous pour un, un pour tous."),
         ("fr", "Tu viens ? Oui ! Une chose : à huit heures."),
         ("ar", "يعني نحب نمشي"),
+        ("ar", "آه، نحب نمشي"),  # "yes"
+        ("ar", "آه"),
         ("ja", "東京は晴れです。"),
     ],
 )

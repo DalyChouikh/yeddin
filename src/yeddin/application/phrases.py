@@ -19,7 +19,7 @@ PAUSE_S = 0.7
 #: Who has spoken for so long without a pause gets the text at the next breath.
 _LONG_S, _BREATH_S = 12.0, 0.4
 _PERHAPS_S = 0.35  # silence after which a phrase may be over
-LONGEST_S = 28.0  # Whisper listens to 30 s at a time
+LONGEST_S = 28.0  # a phrase isn't followed for ever
 
 
 class Phrases:
@@ -48,6 +48,10 @@ class Phrases:
             if self._ends_with(piece):
                 ended.append(self._take())
         return ended
+
+    def so_far(self) -> Samples | None:
+        """What has been said of a phrase. What ``hear`` gives in the end begins with it."""
+        return self._trimmed() if self._phrase else None
 
     def perhaps(self) -> Samples | None:
         """The phrase, once in a pause, if it seems to be over: ``hear`` gives the same samples when it surely is,

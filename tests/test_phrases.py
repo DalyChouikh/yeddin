@@ -67,7 +67,7 @@ def test_a_knock_is_no_phrase():
     assert not phrases.speaking
 
 
-def test_who_never_pauses_is_cut_before_whisper_stops_listening():
+def test_who_never_pauses_is_cut():
     found, _ = cut(sound((0.5, 0), (LONGEST_S + 5, 0.5), (PAUSE_S + 0.2, 0)))
     assert [round(len(phrase) / RATE) for phrase in found] == [28, 6]
 

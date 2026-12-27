@@ -149,10 +149,16 @@ class EditKey(StrEnum):
     RIGHT = "right"
 
 
+class NotInLayoutError(RuntimeError):
+    """The computer's own keyboard layout lacks a character, and nothing else can type it. The others were typed."""
+
+
 class TextOutput(Protocol):
     """Writes into whatever has the keyboard, as if typed there."""
 
-    def type(self, text: str) -> None: ...
+    def type(self, text: str) -> None:
+        """Raises NotInLayoutError."""
+        ...
 
     def tap(self, key: EditKey) -> None: ...
 
@@ -209,10 +215,19 @@ class SpeechDetector(Protocol):
 
 
 class Transcriber(Protocol):
-    """Turns speech into text."""
+    """Turns speech into text. ``language`` is ISO 639-1."""
+
+    @property
+    def follows(self) -> bool:
+        """Whether it gets its work done while a phrase is still being said."""
+        ...
+
+    def follow(self, speech: Samples, language: str) -> None:
+        """What has been said of a phrase until now. It then has less left to do in ``read``."""
+        ...
 
     def read(self, speech: Samples, language: str) -> str:
-        """What is said in up to 30 s of sound. ``language`` is ISO 639-1."""
+        """What is said in a phrase of up to half a minute."""
         ...
 
     def close(self) -> None: ...

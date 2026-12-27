@@ -27,7 +27,7 @@ from PySide6.QtQuick import QQuickWindow
 from yeddin.application.gesture_control import ControlState
 from yeddin.application.keyboard import Kind, Typing, answer_to, languages_for
 from yeddin.bootstrap import SpeechModel, build_fields, build_layers, build_speech, build_text
-from yeddin.domain.ports import TextField, TextFields, TextOutput, WindowLayers
+from yeddin.domain.ports import NotInLayoutError, TextField, TextFields, TextOutput, WindowLayers
 from yeddin.ui.backend import Backend
 from yeddin.ui.overlay import float_window
 from yeddin.ui.voice import VoiceKey
@@ -160,7 +160,11 @@ class KeyboardModel(QObject):
         self._output: TextOutput | None = None
 
     def type(self, text: str) -> None:
-        self._system().type(text)
+        try:
+            self._system().type(text)
+        except NotInLayoutError:
+            log.warning("The computer's keyboard layout lacks a character")
+            self._voice.complain("Your keyboard layout can't type this")
 
     def tap(self, key: Any) -> None:
         self._system().tap(key)

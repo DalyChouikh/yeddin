@@ -51,6 +51,7 @@ class VoiceKey(QObject):
         self._typing: VoiceTyping | None = None
         self._model: SpeechModel | None = None  # the one that ``_typing`` works with
         self._language = ""
+        self._complaint = ""  # to be told once the microphone is closed
         self._wanted = threading.Event()  # the user still waits for what is being prepared
         self._forget = QTimer(self, interval=_KEEP_MS, singleShot=True)
         self._forget.timeout.connect(self._let_go)
@@ -109,6 +110,14 @@ class VoiceKey(QObject):
             self._typing.drop()
         elif self._state in ("asking", "opening"):
             self._go("off")
+
+    def complain(self, problem: str) -> None:
+        """What was said can't be typed."""
+        if self._typing is not None and self._state in ("listening", "writing"):
+            self._complaint = problem
+            self._typing.drop()
+        else:
+            self._go(self._state, problem)
 
     @Slot()
     def give_up(self) -> None:
@@ -188,6 +197,7 @@ class VoiceKey(QObject):
     @Slot(str, str)
     def _on_told(self, state: str, problem: str) -> None:
         if state == Voice.OFF.value:
+            problem, self._complaint = problem or self._complaint, ""
             self._forget.start()
             self._on_heard(0.0)
         else:

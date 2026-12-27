@@ -1,7 +1,6 @@
 """Makes spoken words into text one would have typed: without "um", without words said twice.
 
-Whisper leaves out most fillers itself, Parakeet writes down everything. What is taken out here is only what is never
-meant:
+The speech models write down everything. What is taken out here is only what is never meant:
 
 - Sounds that are no word in that language. "Er" goes in English and stays in German, where it means "he".
 - Small words said twice in a row ("I, I think the, the second"). "Very very" and "no, no" are meant, and stay.
@@ -22,6 +21,8 @@ _SOUNDS = {
     "fr": r"e+u+h+|h+e+u+|h+u*m+|e+h*m+|e+u+m+",
     "ar": r"[اأإ]?م{3,}|ه+م{2,}|[اأإ]{3,}ه*|[أإ]|e+u+h+|h+m+|u+h*m+",
 }
+#: Fillers between two words. At the beginning, or alone, this one is a "yes" in Egypt.
+_BETWEEN = {"ar": r"[اأآإ]+ه+"}
 _ANY_SOUND = r"h+m{2,}|m{3,}|[uäeö]+h+m+"  # "mm" stays: millimetres
 #: Small words that are never right twice in a row. Left out are "gave her her book", "told you you had", "I like it, it
 #: is new", "nous nous voyons", "chez elle, elle", "so so"...
@@ -58,6 +59,8 @@ def clean(text: str, language: str) -> str:
     said = " ".join(text.split())
     starts_big = said[:1].isupper()
     said = _without_sounds(said, language)
+    if language in _BETWEEN:
+        said = re.sub(rf"(?<=[\w{_COMMA}]\s)(?:{_BETWEEN[language]}[{_COMMA}]?\s+)+(?=\w)", "", said)
     said = _without_scraps(said)
     said = _without_repeats(said, language)
     said = _without_false_starts(said, language)

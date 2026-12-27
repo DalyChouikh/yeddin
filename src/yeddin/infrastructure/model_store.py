@@ -43,29 +43,38 @@ HAND_LANDMARKER = ModelAsset(
     size=7_819_105,
 )
 
-#: Whisper small (OpenAI, MIT) with 8 bits a number, as whisper.cpp's authors give it out.
-WHISPER = ModelAsset(
-    name="Whisper small",
-    url="https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q8_0.bin",
-    sha256="49c8fb02b65e6049d5fa6c04f81f53b867b5ec9540406812c643f177317f779f",
-    filename="whisper-small-q8_0.bin",
-    size=264_464_607,
-)
 
-
-def _parakeet(filename: str, sha256: str, size: int) -> ModelAsset:
-    source = "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0"
-    return ModelAsset(
-        f"Parakeet's {filename}", f"https://huggingface.co/{source}/{filename}", sha256, f"parakeet-v3/{filename}", size
+def _files(folder: str, source: str, files: dict[str, tuple[str, int]]) -> tuple[ModelAsset, ...]:
+    """All files of one speech model, from Hugging Face: with each its SHA-256 and its size."""
+    return tuple(
+        ModelAsset(f"{folder}'s {name}", f"https://huggingface.co/{source}/{name}", sha256, f"{folder}/{name}", size)
+        for name, (sha256, size) in files.items()
     )
 
 
 #: Parakeet TDT 0.6b v3 (NVIDIA, CC BY 4.0) with 8 bits a number, as sherpa-onnx's author gives it out.
-PARAKEET = (
-    _parakeet("tokens.txt", "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d", 93_939),
-    _parakeet("joiner.int8.onnx", "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98", 6_355_277),
-    _parakeet("decoder.int8.onnx", "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5", 11_845_274),
-    _parakeet("encoder.int8.onnx", "75746d7d8c3c386eb12e4a853f97bc821c577f2635aba078777ed3466c5dfd2f", 653_312_901),
+PARAKEET = _files(
+    "parakeet-v3",
+    "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0",
+    {
+        "tokens.txt": ("d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d", 93_939),
+        "joiner.int8.onnx": ("cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98", 6_355_277),
+        "decoder.int8.onnx": ("0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5", 11_845_274),
+        "encoder.int8.onnx": ("75746d7d8c3c386eb12e4a853f97bc821c577f2635aba078777ed3466c5dfd2f", 653_312_901),
+    },
+)
+
+#: Nemotron 3.5 ASR streaming 0.6b (NVIDIA, OpenMDW 1.1), made smaller by the same person.
+NEMOTRON = _files(
+    "nemotron-3.5",
+    "csukuangfj2/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11/resolve/"
+    "ab43d895f5985b1bbab8b6eac8607fcdc05343f3",
+    {
+        "tokens.txt": ("729cc103155bafa785f9cd45746cd41cabe97eab7182fc04d594129587958f8a", 131_440),
+        "joiner.int8.onnx": ("4101c7c679a0bc30483794b27a059e34e79232aa2068d78d51231a22c8b0d7ce", 9_504_438),
+        "decoder.int8.onnx": ("19f9c98fc6d0a2c33a65a43b36fdb2e914c26c0aa9764be3aebc502a1e982fb0", 14_978_075),
+        "encoder.int8.onnx": ("012e9321373af99021415e0b0eb3ec827b4be3153be6f30d9b448fe65e896e68", 657_601_403),
+    },
 )
 
 

@@ -41,13 +41,13 @@ jobs:
           version=$(pip show opencv-contrib-python | sed -n 's/^Version: //p')
           pip uninstall -y opencv-contrib-python
           pip install --no-deps "opencv-contrib-python-headless==$version"
-      - name: The speech model, 671 MB
+      - name: The speech models, 1.4 GB
         uses: actions/cache@v5
         with:
           path: speech-models
           key: ${{ hashFiles('src/yeddin/infrastructure/model_store.py') }}
           enableCrossOsArchive: true
-      - name: Put it where the packaged app looks for it, so that its self-test loads it
+      - name: Put them where the packaged app looks for them, so that its self-test loads them
         run: python installer/speech_model.py speech-models
       - run: ${{ runner.os == 'Linux' && 'xvfb-run -a -s "-screen 0 1600x900x24"' || '' }} python installer/build.py --package
       - name: Install it, close it, start it again, update it, remove it
@@ -62,7 +62,7 @@ jobs:
           sudo apt-get install -y -q strace
           xvfb-run -a -s "-screen 0 1600x900x24" \
             strace -f -qq --seccomp-bpf -e trace=connect -o connections.txt dist/Yeddin/Yeddin --self-test watched
-          grep "silence read" watched/steps.txt  # the speech model was there
+          test "$(grep -c "silence read" watched/steps.txt)" = 3  # the speech models were there
           grep -c AF_UNIX connections.txt        # strace saw what there was to see
           if grep AF_INET connections.txt; then exit 1; fi
       - name: Open it, and let it look for a newer version

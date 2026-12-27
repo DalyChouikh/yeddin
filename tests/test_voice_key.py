@@ -68,7 +68,7 @@ def speech():
 
 @pytest.fixture
 def arabic():
-    return PaperModel(264)
+    return PaperModel(682)
 
 
 @pytest.fixture
@@ -128,6 +128,16 @@ def test_the_keyboard_goes_and_so_does_the_microphone(key, speech):
     assert speech.made.dropped
 
 
+def test_it_stops_and_says_so_if_what_is_said_cannot_be_typed(key, speech):
+    speech.there = True
+    key.press("en")
+    until(key, "listening")
+    key.complain("Your keyboard layout can't type this")
+    until(key, "off")
+    assert speech.made.dropped
+    assert key.problem == "Your keyboard layout can't type this"
+
+
 def test_every_language_has_its_own_model(key, speech, arabic):
     speech.there = True
     key.press("en")
@@ -141,7 +151,7 @@ def test_every_language_has_its_own_model(key, speech, arabic):
     key.press("fr")
     until(key, "off")
     key.press("ar")
-    assert (key.state, key.megabytes) == ("asking", 264)
+    assert (key.state, key.megabytes) == ("asking", 682)
     assert not first.closed
     key.give_up()
     arabic.there = True

@@ -4,8 +4,9 @@ The microphone hands over its sound; a thread of its own finds the phrases, turn
 ``wrote``. While it works on one, or still loads the model, the next is already being heard. No sound is kept once it
 is text.
 
-Waiting for the pause to be long enough isn't wasted: a phrase that seems to be over is read at once, and written if
-nothing more was said. Only where reading is quick, or going on speaking would have to wait for it.
+Nor is the time wasted until the pause is long enough. A model that can follows the phrase while it is being said. With
+one that can't, a phrase that seems to be over is read at once, and written if nothing more was said: only where reading
+is quick, or going on speaking would have to wait for it.
 """
 
 from __future__ import annotations
@@ -86,7 +87,7 @@ class VoiceTyping:
         self.stop()
 
     def end(self, within_s: float = 5.0) -> bool:
-        """Whether its thread has ended: whisper.cpp finishes what it has begun."""
+        """Whether its thread has ended: a model finishes what it has begun."""
         self.drop()
         if self._thread is not None:
             self._thread.join(within_s)
@@ -128,8 +129,8 @@ class VoiceTyping:
             zeros += 0 if sounds else len(samples)
             for phrase in phrases.hear(samples):
                 wrote |= self._write(transcriber, phrase, language, wrote)
-            if self._took < _QUICK_S and self._heard.empty() and (perhaps := phrases.perhaps()) is not None:
-                self._guess = perhaps, self._read(transcriber, perhaps, language)
+            if self._heard.empty():
+                self._get_ahead(transcriber, phrases, language)
             quiet = 0 if phrases.speaking else quiet + len(samples)
             if quiet > _FORGOTTEN_S * RATE:
                 break
@@ -138,6 +139,13 @@ class VoiceTyping:
             self._changed(Voice.WRITING, "")
             self._write(transcriber, last, language, wrote)
         return not silent or self._unwanted.is_set()
+
+    def _get_ahead(self, transcriber: Transcriber, phrases: Phrases, language: str) -> None:
+        if transcriber.follows:
+            if (so_far := phrases.so_far()) is not None:
+                transcriber.follow(so_far, language)
+        elif self._took < _QUICK_S and (perhaps := phrases.perhaps()) is not None:
+            self._guess = perhaps, self._read(transcriber, perhaps, language)
 
     def _write(self, transcriber: Transcriber, phrase: Samples, language: str, follows: bool) -> bool:
         if self._unwanted.is_set():

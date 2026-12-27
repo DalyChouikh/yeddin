@@ -23,7 +23,7 @@ from ctypes import CFUNCTYPE, POINTER, byref, c_char_p, c_int, c_uint, c_ulong, 
 from dataclasses import dataclass
 from typing import Any
 
-from yeddin.domain.ports import EditKey, MouseButton, SystemKey
+from yeddin.domain.ports import EditKey, MouseButton, NotInLayoutError, SystemKey
 from yeddin.infrastructure.display import Display, around
 
 log = logging.getLogger(__name__)
@@ -47,6 +47,7 @@ _SHIFT_L, _LEVEL3 = 0xFFE1, 0xFE03  # the keys for a layout's second and third c
 _LATIN_9 = {0x13BC: "Œ", 0x13BD: "œ", 0x13BE: "Ÿ", 0x20AC: "€"}
 _MODIFIERS = {"shift": 1 << 0, "ctrl": 1 << 2, "alt": 1 << 3, "win": 1 << 6}
 _CAPS_LOCK, _NUM_LOCK = 1 << 1, 1 << 4
+_CORE_KEYBOARD = 0x100
 _KEY_PRESS = 2
 
 
@@ -117,6 +118,7 @@ def _libraries() -> tuple[ctypes.CDLL, ctypes.CDLL, ctypes.CDLL]:
     x.XkbKeycodeToKeysym.argtypes = (c_void_p, ctypes.c_ubyte, c_int, c_int)
     x.XkbKeycodeToKeysym.restype = c_ulong
     x.XkbGetState.argtypes = (c_void_p, c_uint, POINTER(_XkbState))
+    x.XkbLockModifiers.argtypes = (c_void_p, c_uint, c_uint, c_uint)
     x.XDisplayKeycodes.argtypes = (c_void_p, POINTER(c_int), POINTER(c_int))
     x.XChangeKeyboardMapping.argtypes = (c_void_p, c_int, c_int, POINTER(c_ulong), c_int)
     for name in ("XFlush", "XCloseDisplay", "XConnectionNumber", "XPending"):
@@ -277,7 +279,7 @@ class Stroke:
 def keymap(c: Connection) -> dict[str, Stroke]:
     """How to type each character of the layout in use."""
     state = _XkbState()
-    c.x.XkbGetState(c.display, 0x100, byref(state))
+    c.x.XkbGetState(c.display, _CORE_KEYBOARD, byref(state))
     found: dict[str, Stroke] = {}
     for level in range(4):
         for code in range(*c.keycodes()):
@@ -287,27 +289,45 @@ def keymap(c: Connection) -> dict[str, Stroke]:
     return found
 
 
-#: Many, for whole sentences in Arabic: lending a key anew is a risk, as slow programs may still read the last letter.
-_LEND_AT_MOST = 60
+#: A program that is slow may read a letter so much later. Until then its key mustn't mean another one.
+_READ_BY_S = 0.5
 
 
 class XTestText:
-    """Implements the ``TextOutput`` port on X11. Characters that the layout lacks are lent a key that nobody uses."""
+    """Implements the ``TextOutput`` port on X11. Characters that the layout lacks are lent a key that nobody uses.
+
+    A usual keyboard has 19 of them, and an Arabic sentence more letters. So two share a key, one of them with Shift.
+    """
 
     def __init__(self) -> None:
         self._c = Connection()
-        first, end = self._c.keycodes()
-        self._spare = [code for code in range(first, end) if self._unused(code)][-_LEND_AT_MOST:]
-        self._lent: dict[str, int] = {}
+        self._spare = [code for code in range(*self._c.keycodes()) if self._unused(code)]
+        self._lent: dict[int, list[str]] = {}  # with the key used the longest ago first
+        self._used: dict[int, float] = {}
 
     def type(self, text: str) -> None:
-        known = keymap(self._c)
+        self._c.x.XSync(self._c.display, 0)  # brings the news of another layout, if there is any
+        self._lent = {code: chars for code, chars in self._lent.items() if self._still_means(code, chars[0])}
+        known = {char: stroke for char, stroke in keymap(self._c).items() if stroke.code not in self._lent}
+        # Together, as programs learn of a changed key only a moment later.
+        changed = [self._lend(char) for char in dict.fromkeys(text) if char not in known and self._has_room(char)]
+        if any(changed):
+            time.sleep(0.03)
         caps = self._caps_lock()
+        if caps:
+            self._c.x.XkbLockModifiers(self._c.display, _CORE_KEYBOARD, _CAPS_LOCK, 0)
         for char in text:
-            stroke = known.get(char)
-            if stroke is None or (caps and char.isalpha()):
-                stroke = Stroke(self._lend(char))
-            self._press(stroke)
+            if char in known:
+                self._press(known[char])
+            elif self._spare:
+                if self._lend(char):
+                    time.sleep(0.03)
+                self._press_lent(char)
+        if caps:
+            self._c.x.XkbLockModifiers(self._c.display, _CORE_KEYBOARD, _CAPS_LOCK, _CAPS_LOCK)
+            self._c.flush()
+        if not self._spare and not known.keys() >= set(text):
+            raise NotInLayoutError
 
     def tap(self, key: EditKey) -> None:
         self._press(Stroke(self._c.keycode(_EDIT_KEYSYMS[key])))
@@ -317,27 +337,50 @@ class XTestText:
 
     def _caps_lock(self) -> bool:
         state = _XkbState()
-        self._c.x.XkbGetState(self._c.display, 0x100, byref(state))
+        self._c.x.XkbGetState(self._c.display, _CORE_KEYBOARD, byref(state))
         return bool(state.locked_mods & _CAPS_LOCK)
 
-    def _lend(self, char: str) -> int:
-        """Kept, as programs learn of a changed key only later: typing it at once and taking it back would race."""
-        if char in self._lent:
-            return self._lent[char]
-        if not self._spare:
-            log.warning("No key is free for a character that this layout lacks")
-            return 0
-        if len(self._lent) == len(self._spare):
-            del self._lent[next(iter(self._lent))]
-        code = next(code for code in self._spare if code not in self._lent.values())
-        self._lent[char] = code
-        self._map(code, ord(char) if ord(char) < 0x100 else 0x01000000 + ord(char))
-        time.sleep(0.03)
-        return code
+    def _still_means(self, code: int, char: str) -> bool:
+        """Not if the user has chosen another layout since."""
+        return char_of(self._c.x.XkbKeycodeToKeysym(self._c.display, code, 0, 0)) == char
 
-    def _map(self, code: int, keysym: int) -> None:
-        # The same with and without Shift: a pair of a small and a capital letter would follow Caps Lock.
-        self._c.x.XChangeKeyboardMapping(self._c.display, code, 2, (c_ulong * 2)(keysym, keysym), 1)
+    def _key_of(self, char: str) -> int | None:
+        return next((code for code, chars in self._lent.items() if char in chars), None)
+
+    def _half_free(self) -> int | None:
+        return next((code for code, chars in self._lent.items() if len(chars) == 1), None)
+
+    def _has_room(self, char: str) -> bool:
+        return len(self._lent) < len(self._spare) or (self._key_of(char) or self._half_free()) is not None
+
+    def _lend(self, char: str) -> bool:
+        """Whether a key had to be changed for it."""
+        if self._key_of(char) is not None:
+            return False
+        if (code := self._half_free()) is not None:
+            self._lent[code].append(char)
+        elif free := [code for code in self._spare if code not in self._lent]:
+            code = free[0]
+            self._lent[code] = [char]
+        else:
+            code = next(iter(self._lent))
+            time.sleep(max(0.0, self._used.get(code, 0.0) + _READ_BY_S - time.monotonic()))
+            del self._lent[code]
+            self._lent[code] = [char]
+        self._map(code, *(ord(c) if ord(c) < 0x100 else 0x01000000 + ord(c) for c in self._lent[code]))
+        return True
+
+    def _press_lent(self, char: str) -> None:
+        code = self._key_of(char)
+        if code is None:
+            return
+        chars = self._lent[code] = self._lent.pop(code)
+        self._used[code] = time.monotonic()
+        self._press(Stroke(code, chars.index(char)))
+
+    def _map(self, code: int, *keysyms: int) -> None:
+        """One letter alone is the same with and without Shift."""
+        self._c.x.XChangeKeyboardMapping(self._c.display, code, 2, (c_ulong * 2)(keysyms[0], keysyms[-1]), 1)
         self._c.x.XSync(self._c.display, 0)
 
     def _press(self, stroke: Stroke) -> None:
@@ -352,7 +395,7 @@ class XTestText:
 
     def close(self) -> None:
         if self._c.display:
-            for code in self._lent.values():
+            for code in self._lent:
                 self._map(code, 0)
             self._lent.clear()
         self._c.close()

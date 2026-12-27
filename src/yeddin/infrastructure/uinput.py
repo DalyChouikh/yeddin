@@ -25,7 +25,7 @@ import unicodedata
 from collections.abc import Iterable
 from functools import cache
 
-from yeddin.domain.ports import ControlNotAllowedError, EditKey, MouseButton, SystemKey
+from yeddin.domain.ports import ControlNotAllowedError, EditKey, MouseButton, NotInLayoutError, SystemKey
 from yeddin.infrastructure.display import ABSOLUTE_MAX, Display
 
 log = logging.getLogger(__name__)
@@ -196,14 +196,17 @@ class UInputText:
             known = keymap(connection)
         finally:
             connection.close()
+        lacks = False
         for char in text:
             # Of a letter with an accent that the layout lacks, the letter is better than nothing.
             stroke = known.get(char) or known.get(unicodedata.normalize("NFD", char)[0])
             if stroke is None:
-                log.warning("The desktop's keyboard layout lacks a character")
+                lacks = True
                 continue
             held = [key for bit, key in ((1, _SHIFT), (2, _ALTGR)) if stroke.level & bit]
             self._press([*held, stroke.code - _X_OFFSET])
+        if lacks:
+            raise NotInLayoutError
 
     def tap(self, key: EditKey) -> None:
         self._press([_EDIT_KEYS[key]])

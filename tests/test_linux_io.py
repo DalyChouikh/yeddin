@@ -1,5 +1,6 @@
 """Mouse, keys and shortcut on Linux, against a real X server (Xvfb) and, where there is one, the real kernel device."""
 
+import json
 import os
 import shutil
 import struct
@@ -14,11 +15,11 @@ import pytest
 if sys.platform != "linux":
     pytest.skip("Linux only", allow_module_level=True)
 
-from yeddin.domain.ports import ControlNotAllowedError, MouseButton, SystemKey
+from yeddin.domain.ports import ControlNotAllowedError, MouseButton, NotInLayoutError, SystemKey
 from yeddin.infrastructure import uinput
 from yeddin.infrastructure.camera import linux_cameras
 from yeddin.infrastructure.display import Display
-from yeddin.infrastructure.x11 import Connection, Wheel, XHotkey, XTestKeys, XTestPointer
+from yeddin.infrastructure.x11 import Connection, Wheel, XHotkey, XTestKeys, XTestPointer, XTestText
 
 WIDTH, HEIGHT = 1280, 720
 
@@ -141,6 +142,62 @@ def test_every_key_exists_and_arrives(program):
     kinds = [e[0] for e in program.heard()]
     # Volume and track keys may be held by a desktop; here nobody does.
     assert kinds.count(Listener.KEY_PRESS) == len(SystemKey) == kinds.count(Listener.KEY_RELEASE)
+
+
+ARABIC = "أذكرت أنجبت التماس من يتولى تدبير المنزل، وقد يحكم الأيام من كان جاهلا؟ غضة خائفة ظ ؤ ث ش ز ط ص"
+MORE = [" Déjà vu, OK 5 €, Łódź, ", "ΑΒΓΔΕ αβγδε שלום עולם גדף ", ARABIC]
+
+
+@pytest.mark.parametrize(
+    ("texts", "seconds", "other_layouts"),
+    [
+        pytest.param([ARABIC, ARABIC], "0.02", False, id="a slow program"),
+        pytest.param([ARABIC, *MORE], "0", False, id="more letters than there are keys for"),
+        pytest.param([ARABIC, *MORE], "0", True, id="another layout for each"),
+    ],
+)
+def test_letters_that_the_layout_lacks_arrive_even_with_caps_lock(x_server, tmp_path, texts, seconds, other_layouts):
+    report, wanted = tmp_path / "report.json", "".join(texts)
+    script = [sys.executable, str(Path(__file__).with_name("text_program.py")), str(report), seconds]
+    env = {k: v for k, v in os.environ.items() if k != "QT_QPA_PLATFORM"}
+    program = subprocess.Popen(script, env=env)  # noqa: S603
+
+    def until(so):
+        for _ in range(300):
+            time.sleep(0.05)
+            if report.exists() and so(seen := json.loads(report.read_text())):
+                return seen
+        raise AssertionError(report.read_text() if report.exists() else "it doesn't start")
+
+    text, pointer = XTestText(), XTestPointer()
+    try:
+        x, y = until(lambda seen: True)["field"]
+        pointer.move_to(x / WIDTH, y / HEIGHT)
+        pointer.press(MouseButton.LEFT)
+        pointer.release(MouseButton.LEFT)
+        until(lambda seen: seen["keyboard"])
+        press_shortcut(text._c, CAPS_LOCK)
+        for part, layout in zip(texts, ("fr", "us,ara", "de", "us"), strict=False):
+            text.type(part)
+            if other_layouts:
+                time.sleep(1)  # no program could read the first text with the second layout
+                subprocess.run(["setxkbmap", layout], check=True)  # noqa: S603, S607
+        assert text._caps_lock()  # as it was
+        press_shortcut(text._c, CAPS_LOCK)
+        until(lambda seen: seen["text"] == wanted)
+    finally:
+        text.close()
+        pointer.close()
+        program.kill()
+        program.wait()
+
+
+def test_on_wayland_what_the_layout_lacks_is_said(x_server, monkeypatch):
+    pressed = []
+    monkeypatch.setattr(uinput, "_typewriter", type("Keys", (), {"send": lambda self, *e: pressed.append(e)}))
+    with pytest.raises(NotInLayoutError):
+        uinput.UInputText().type("نعم ok")
+    assert len(pressed) == 6  # the space and two letters, down and up
 
 
 def press_shortcut(c, *keysyms):

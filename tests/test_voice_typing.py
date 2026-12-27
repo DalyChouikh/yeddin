@@ -1,4 +1,4 @@
-"""From the microphone to the text, with a microphone, a detector and a Whisper of paper."""
+"""From the microphone to the text, with a microphone, a detector and a speech model of paper."""
 
 import threading
 import time
@@ -32,18 +32,23 @@ class Loudness:
         return float(np.abs(piece).max() > 0.1)
 
 
-class PaperWhisper:
-    """Writes how loud the phrase was, in tenths, and waits if told to."""
+class PaperModel:
+    """Gives one text after the other, and waits if told to."""
 
     def __init__(self, texts):
         self.texts, self.languages, self.may = list(texts), [], threading.Event()
+        self.follows, self.followed, self.phrases = False, [], []
         self.may.set()
         self.busy = threading.Event()
+
+    def follow(self, speech, language):
+        self.followed.append(speech)
 
     def read(self, speech, language):
         self.busy.set()
         assert self.may.wait(20)
         self.languages.append(language)
+        self.phrases.append(speech)
         text = self.texts.pop(0)
         if isinstance(text, Exception):
             raise text
@@ -55,7 +60,7 @@ class PaperWhisper:
 
 class Desk:
     def __init__(self, *texts):
-        self.microphone, self.whisper = PaperMicrophone(), PaperWhisper(texts)
+        self.microphone, self.model = PaperMicrophone(), PaperModel(texts)
         self.states, self.written, self.off = [], [], threading.Event()
         self.loads, self.damaged, self.lingers = 0, False, 0.0
         self.voice = VoiceTyping(
@@ -66,7 +71,7 @@ class Desk:
         self.loads += 1
         if self.damaged:
             raise RuntimeError("no such file")
-        return self.whisper
+        return self.model
 
     def changed(self, state, problem):
         self.states.append((state, problem))
@@ -84,7 +89,7 @@ class Desk:
             if so():
                 return
             time.sleep(0.01)
-        raise AssertionError(f"{self.written} after {len(self.whisper.languages)} readings")
+        raise AssertionError(f"{self.written} after {len(self.model.languages)} readings")
 
     def ends(self):
         assert self.off.wait(20)
@@ -98,7 +103,7 @@ def test_phrase_by_phrase_without_the_fillers():
     desk.voice.stop()
     desk.ends()
     assert desk.written == ["Hello Sarah.", " I like it."]
-    assert desk.whisper.languages == ["en", "en"]
+    assert desk.model.languages == ["en", "en"]
     assert [state for state, _ in desk.states] == [Voice.LISTENING, Voice.WRITING, Voice.OFF]
 
 
@@ -109,7 +114,7 @@ def test_nothing_said_is_nothing_written_and_nothing_transcribed():
     desk.voice.stop()
     desk.ends()
     assert not desk.written
-    assert not desk.whisper.languages
+    assert not desk.model.languages
 
 
 def test_only_a_filler_writes_nothing():
@@ -123,12 +128,12 @@ def test_only_a_filler_writes_nothing():
 
 def test_what_comes_after_the_field_has_gone_is_not_written():
     desk = Desk("My secret.")
-    desk.whisper.may.clear()
+    desk.model.may.clear()
     desk.voice.start("en")
     desk.say((1, 0.5), (1.5, 0))
-    assert desk.whisper.busy.wait(20)
+    assert desk.model.busy.wait(20)
     desk.voice.drop()
-    desk.whisper.may.set()
+    desk.model.may.set()
     desk.ends()
     assert not desk.written
 
@@ -223,13 +228,13 @@ def test_what_was_read_during_the_pause_is_written_when_the_pause_is_over():
     desk.say((1, 0.5), (PAUSE_S + 0.1, 0))  # now it knows that reading is quick
     desk.until(lambda: desk.written == ["One."])
     desk.say((1, 0.5), (0.45, 0))
-    desk.until(lambda: len(desk.whisper.languages) == 2)
+    desk.until(lambda: len(desk.model.languages) == 2)
     assert desk.written == ["One."]  # more could be said
     desk.say((PAUSE_S, 0))
     desk.until(lambda: desk.written == ["One.", " Two."])
     desk.voice.stop()
     desk.ends()
-    assert len(desk.whisper.languages) == 2  # read once
+    assert len(desk.model.languages) == 2  # read once
 
 
 def test_what_was_read_too_early_is_forgotten():
@@ -238,8 +243,26 @@ def test_what_was_read_too_early_is_forgotten():
     desk.say((1, 0.5), (PAUSE_S + 0.1, 0))
     desk.until(lambda: desk.written)
     desk.say((1, 0.5), (0.45, 0))
-    desk.until(lambda: len(desk.whisper.languages) == 2)
+    desk.until(lambda: len(desk.model.languages) == 2)
     desk.say((1, 0.5), (0.2, 0))
     desk.voice.stop()
     desk.ends()
     assert desk.written == ["One.", " Two and three."]
+
+
+def test_a_model_that_can_follows_the_phrase_while_it_is_said():
+    desk = Desk("One.", "Two.")
+    desk.model.follows = True
+    desk.voice.start("ar")
+    for _ in range(2):
+        desk.say((1, 0.5))
+        desk.until(desk.voice._heard.empty)
+        desk.say((0.45, 0), (0.3, 0.5), (PAUSE_S + 0.1, 0))
+        desk.until(desk.voice._heard.empty)
+    desk.voice.stop()
+    desk.ends()
+    assert desk.written == ["One.", " Two."]
+    assert len(desk.model.languages) == 2  # nothing is read in vain
+    assert len(desk.model.followed) > 2
+    for early in desk.model.followed:
+        assert any(np.array_equal(early, phrase[: len(early)]) for phrase in desk.model.phrases)

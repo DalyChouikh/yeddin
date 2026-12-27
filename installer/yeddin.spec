@@ -4,7 +4,7 @@ import re
 import sys
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, copy_metadata
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
 
 ROOT = Path(SPECPATH).parent
 ASSETS = ROOT / "src" / "yeddin" / "ui" / "assets"
@@ -15,7 +15,6 @@ a = Analysis(
     binaries=collect_dynamic_libs("mediapipe"),
     datas=[
         *collect_data_files("yeddin", excludes=["**/*.frag", "**/*.vert"]),
-        *copy_metadata("pywhispercpp"),  # it looks up its own version
         (str(ROOT / "build" / "hand_landmarker.task"), "yeddin/models"),
         (str(ROOT / "build" / "licenses"), "licenses"),
     ],
@@ -28,9 +27,10 @@ a = Analysis(
 )  # fmt: skip
 
 # Qt's hook takes every QML module there is; the interface imports QtQuick and QtQuick.Shapes. OpenCV's own copy of
-# FFmpeg plays files, and Yeddin only opens cameras.
+# FFmpeg plays files, and Yeddin only opens cameras. MediaPipe brings a library for microphones, once more with ASIO,
+# which isn't open source.
 _UNUSED = re.compile(
-    r"opencv_videoio_ffmpeg|opengl32sw|Qt6?(Quick(Controls2|Dialogs|Templates|Layouts|Particles|Effects|Timeline"
+    r"opencv_videoio_ffmpeg|portaudio\w*-asio|opengl32sw|Qt6?(Quick(Controls2|Dialogs|Templates|Layouts|Particles|Effects|Timeline"
     r"|VectorImage|LocalStorage|Test)|QmlLocalStorage|LabsAnimation|Labs|Sql|Test|(OpenGL|Quick|Svg)Widgets|Designer|PrintSupport|Pdf|VirtualKeyboard)"
     r"|qml[/\\](Qt[/\\]|QtTest|QtNetwork|Assets|QtQuick[/\\](?!Shapes|Window|qmldir|plugins|libqtquick2|qtquick2))"
     r"|PySide6[/\\](Qt[/\\])?translations|plugins[/\\](sqldrivers|qmltooling|platforminputcontexts|designer|printsupport)",
