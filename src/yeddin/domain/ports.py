@@ -41,6 +41,11 @@ class FrameSource(Protocol):
     @property
     def description(self) -> str: ...
 
+    @property
+    def rate(self) -> float:
+        """The pictures a second it offers; 0 when it doesn't say."""
+        ...
+
 
 class TouchReader(Protocol):
     """Sees in the picture whether the tips of a hand's thumb and index touch."""

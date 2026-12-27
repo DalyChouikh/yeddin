@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from yeddin.application.gesture_control import ControlState, ControlStatus
-from yeddin.application.mouse_control import Point
+from yeddin.application.reach import Point
 from yeddin.core.settings import Settings
 from yeddin.domain.gestures import Pose
 from yeddin.domain.hand import Handedness
@@ -38,6 +38,7 @@ ONE_SEEN_S = 3.0  # the window's card hides one side of the picture, so whether 
 ONE_HAND_S = 20.0  # who shows only one hand for this long may have only one free: the step for two goes on by itself
 
 _NO_HAND = "Raise your hand so that the camera sees it."
+_DARK = "More light helps Yeddin see your hand."
 _AGAIN = "Lower your hand, then hold it up again."
 _BOTH = "Yeddin sees one hand. Show both, or wait to go on."
 
@@ -134,6 +135,7 @@ class Practice:
         self.by_hand = False  # finished with the last gesture, not skipped
         self.cheering = False
         self.tip = ""
+        self.needs_light = False
         self.other_hand: Handedness | None = None  # the user shows this hand, and Yeddin follows the other one
         # what the things on the screen show
         self.cursor: Point = BUTTON
@@ -218,7 +220,7 @@ class Practice:
         if self.other_hand is not None:
             self.tip = f"This is your {self.other_hand.value.lower()} hand."
         elif now - self._seen_at > UNSEEN_S:
-            self.tip = _NO_HAND
+            self.tip = _DARK if self.needs_light else _NO_HAND
         elif self._again_since is not None and now - self._again_since > AGAIN_S:
             self.tip = _AGAIN
         else:

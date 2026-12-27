@@ -11,6 +11,8 @@ from yeddin.domain.ports import FrameSourceError
 
 
 class FakeSource:
+    rate = 30.0
+
     def __init__(self, frames):
         self.frames = list(frames)
         self.opened = self.closed = False

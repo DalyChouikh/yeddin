@@ -174,6 +174,9 @@ def test_a_tip_shows_only_to_those_who_need_it():
     b.feed(hands=())
     assert "camera" in b.feed(UNSEEN_S + 0.1, hands=()).tip
     assert b.feed().tip == ""
+    b.p.needs_light = True
+    assert b.feed().tip == "", "the hand is seen all the same"
+    assert "light" in b.feed(UNSEEN_S + 0.1, hands=()).tip
 
 
 def test_the_hand_it_does_not_follow_is_noticed():

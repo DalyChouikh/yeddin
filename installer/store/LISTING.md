@@ -75,6 +75,7 @@ Notes for certification (the one connection is true of this package only: the on
 > The camera's picture is read in memory and thrown away. Nothing is recorded or uploaded, there is no account, and your voice never leaves your computer either. The app uses the internet for one thing: if you want to type by voice, it downloads the speech model once, after asking you.
 >
 > GOOD TO KNOW
+> Rest your arm wherever you like: the cursor adapts to where your hand is.
 > It works best with light on your hand and your whole hand in the picture.
 > The cursor suits buttons and links better than pixel-precise drawing.
 > It can't control apps that run as administrator.

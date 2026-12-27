@@ -6,7 +6,7 @@ import math
 from collections import deque
 from itertools import pairwise
 
-from yeddin.application.mouse_control import Point
+from yeddin.application.reach import Point
 from yeddin.domain.hand import Hand, Landmark
 
 #: How fast a hand goes right now: over this long, and only known with this many frames.

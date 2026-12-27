@@ -78,8 +78,8 @@ class Harness:
             status = self.ctrl.update(TrackingResult(self.t_ms, hands, 5.0))
         return status
 
-    def wake(self):
-        status = self.feed(make_hand(extended=OPEN), seconds=0.6)
+    def wake(self, side=Handedness.RIGHT):
+        status = self.feed(make_hand(extended=OPEN, handedness=side), seconds=0.6)
         assert status.state is ControlState.MOUSE
         return status
 

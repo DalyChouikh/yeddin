@@ -2,6 +2,13 @@
 
 What changed in each version, for the people who use Yeddin. The section of a version becomes its release page.
 
+## 1.8.0
+
+**Rest your arm.** The cursor now adapts to where your hand is: elbow on the desk or the armrest, or lying in bed. Until now your hand had to be held up in one place to reach the whole screen, and further down the cursor stuck to the edge.
+
+- **At your usual place nothing changes.**
+- **More light helps:** Yeddin says so, once, when the room is too dark for the camera.
+
 ## 1.7.0
 
 **Zoom with both hands.** Pinch with both, and pull them apart to zoom in, or bring them together to zoom out. It works in both modes, in every program that zooms with Ctrl and the mouse wheel: browsers, maps, documents, pictures. On a Mac it is the trackpad's zoom.

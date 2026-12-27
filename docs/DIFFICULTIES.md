@@ -1553,3 +1553,39 @@ Of the 11 accidental ones at 0.5 s, one passed a whole notch of the wheel. In th
 What it costs is 7 to 10 % more processor time while one hand is there, and 22 MB. One picture in ten takes 18 to 20 ms instead of 11.
 
 **On a Mac** there is no public way to zoom as the trackpad does. The event's private fields are known from open-source programs (Mac Mouse Fix). The first try arrived as a zoom by 0 %: the amount has to be written after the event has been made a gesture, or it is lost. A test on GitHub's Mac opens a window and adds up what it receives.
+
+## 2026-12-27 · A resting arm, and a dark room (1.8.0)
+
+One part of the camera's picture is the whole screen. It was set on 2026-12-05 from where one person's hand went at one desk, and it never moved.
+
+**Strangers hold their hand lower.** 35 people pointed at a screen in public videos (IPN Hand, 23 minutes; they saw no cursor of Yeddin's). In 67% of the pictures their hand was outside that part, mostly below it. There the cursor was pulled back to the edge of the screen, and only 54% of the hand's movement reached it, against 79% inside. A first estimate said worse, that the cursor stands still in 24% of the movements. It came from a simplified cursor and was wrong: in the app itself it is 11 to 12%, before and after.
+
+**Now a hand that stays outside for 0.15 s takes the part along,** as a finger pushes a sheet of paper. Inside, nothing moves. The part stops at 8% from the edges of the picture, or a corner of the screen would need a hand that the camera doesn't see.
+
+**What it brings** was measured with the app itself and a simulated person who aims at targets all over the screen, sees the cursor 0.13 s late, trembles, and lets go with a fist to put the hand back when stuck. About 3,500 targets a line:
+
+| | 1.7.0 | 1.8.0 |
+|---|---|---|
+| At a desk, hand held up: time to a target | 0.82 s | 0.82 s |
+| In bed, hand kept low | 1.76 s | 1.06 s |
+| In bed, the slowest tenth | 3.07 s | 1.62 s |
+| At a desk, with short scrolls and fists in between | 0.96 s, 98% reached | 0.98 s, 98% reached |
+| The same with very wide ones | 0.93 s, 92% reached | 0.96 s, 91% reached |
+
+So wide scrolls cost 2 to 3%, because the hand comes back in another place and pushes. On real hands:
+- The strangers: 70% of the movement outside reaches the cursor instead of 54%. All 14,957 clicks, keys and turns of the wheel are the same.
+- The author's four screen recordings: every click is the same. In two the hand never left the part, and the cursor's path is the same too. In one it was outside in 42% of the pictures; there the cursor is at an edge of the screen in 3% of them instead of 19%.
+
+**Tried and left out:**
+- *Going on from where the hand is put down,* as a lifted mouse does. The part wanders off with every scroll and fist: 59 to 67 of 80 targets were reached instead of 76 to 79, and the hand ended up very high in the picture for up to 44% of the time.
+- *Pushing at once.* One picture in which the tracker misplaces the hand moved the part for good.
+
+**The dark room.** Public clips of 20 people were darkened as a camera would see them, with less light and its own noise:
+
+| Mean brightness of the picture (0 to 255) | 114 | 44 | 32 | 23 | 17 |
+|---|---|---|---|---|---|
+| Pictures in which the hand is found | 90% | 76% | 64% | 47% | 16% |
+
+Webcams also take fewer pictures in dim light, so that each gets more of it ([Microsoft](https://learn.microsoft.com/en-us/windows-hardware/drivers/stream/ksproperty-cameracontrol-auto-exposure-priority)), and at 15 a second fast gestures get lost. So Yeddin says **More light helps** when the picture stays below 35 for three seconds, or when the camera gives fewer than 18 pictures a second though it offers 24 or more and Yeddin is waiting for it. Of 50 people's rooms one is below 35, and it is a dark one.
+
+**Not known yet:** how a real webcam in a real dark room behaves with this, and whether people in bed find the cursor as good as the simulation does.

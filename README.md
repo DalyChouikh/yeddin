@@ -56,7 +56,7 @@ Yeddin starts asleep. Holding up an open hand wakes it.
 
 To practise again, press **Practice** in the list of gestures.
 
-The app isn't signed with a paid certificate, so Windows may say *Windows protected your PC*. Choose **More info**, then **Run anyway**. To check first that the file was built by this repository, run `gh attestation verify Yeddin-1.7.0-setup.exe --repo DalyChouikh/yeddin`.
+The app isn't signed with a paid certificate, so Windows may say *Windows protected your PC*. Choose **More info**, then **Run anyway**. To check first that the file was built by this repository, run `gh attestation verify Yeddin-1.8.0-setup.exe --repo DalyChouikh/yeddin`.
 
 **Ctrl+Alt+G** switches control off and on from any app. **Closing the window** leaves Yeddin running beside the clock: click its icon to open it, right-click it to quit. If you'd rather have the X quit, choose that in the settings, under Close button.
 
@@ -64,7 +64,7 @@ The app isn't signed with a paid certificate, so Windows may say *Windows protec
 
 **When a new version is out,** Yeddin tells you. You can also right-click its icon beside the clock and choose **Check for updates**. Run the new setup without removing anything: it takes the old version's place, and your settings stay.
 
-**It works best** with light on your hand rather than behind it, and your whole hand in the picture. Sitting far from the camera? Raise **Zoom** in the settings. Does your arm get tired? Lower **Reach**, and smaller movements will cross the screen.
+**It works best** with light on your hand rather than behind it, and your whole hand in the picture. Sitting far from the camera? Raise **Zoom** in the settings. Rest your arm wherever you like, the cursor adapts to where your hand is. If it still gets tired, lower **Reach**, and smaller movements will cross the screen.
 
 | ![The start screen: a hand of glass over the ridges of a palm print](docs/images/start.jpg) | ![The practice: two fingers move up, and a page inside the window scrolls](docs/images/practice.jpg) |
 |---|---|

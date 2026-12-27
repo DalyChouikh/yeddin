@@ -427,12 +427,12 @@ class Backend(QObject):
         self._fps, self._latency = frame.fps, frame.inference_ms
         if self._phase is Phase.STARTING:
             self._set_phase(Phase.LIVE)
-        self.doing.show(packet.frame.control)
+        self.doing.show(packet.frame.control, needs_light=frame.needs_light and self._practice is None)
         if self._practice is not None:
             if not self._settings.interface.practised:
                 self._settings = replace(self._settings, interface=replace(self._settings.interface, practised=True))
                 self._save()
-            self._practice.show(frame.tracking, packet.frame.control, self._settings.control.dominant_hand)
+            self._practice.show(frame, packet.frame.control, self._settings.control.dominant_hand)
         clicks, before = packet.frame.control.clicks, self._clicks
         self._clicks = clicks
         self.frameChanged.emit()

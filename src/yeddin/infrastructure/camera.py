@@ -69,6 +69,7 @@ class OpenCVCamera:
         self._settings = settings
         self._capture: cv2.VideoCapture | None = None
         self._description = f"Camera {settings.index}"
+        self._rate = 0.0
 
     def open(self) -> None:
         if self._capture is not None:
@@ -97,7 +98,7 @@ class OpenCVCamera:
         fps = capture.get(cv2.CAP_PROP_FPS)
         backend = capture.getBackendName()
         self._description = f"Camera {s.index} · {width}×{height} · {fps:.0f} fps · {backend}"
-        self._capture = capture
+        self._capture, self._rate = capture, fps
         log.info("Opened %s", self._description)
 
     def read(self) -> ImageArray | None:
@@ -115,6 +116,10 @@ class OpenCVCamera:
     @property
     def description(self) -> str:
         return self._description
+
+    @property
+    def rate(self) -> float:
+        return self._rate
 
     def __enter__(self) -> OpenCVCamera:
         self.open()

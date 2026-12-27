@@ -49,8 +49,9 @@ from enum import StrEnum
 from typing import Protocol
 
 from yeddin.application.gesture_recognition import Recognition
-from yeddin.application.mouse_control import CursorControl, Point, knuckle_centre
+from yeddin.application.mouse_control import CursorControl, knuckle_centre
 from yeddin.application.pinch import PinchDetector
+from yeddin.application.reach import Point
 from yeddin.application.scrolling import NOTCH, DragScroll
 from yeddin.application.speed import PACE_FRAMES, PACE_S, Speed, palm_in_image
 from yeddin.application.zoom import OtherHand, Zoom
@@ -118,6 +119,7 @@ class ControlStatus:
     action: str = ""  # the last action, for ACTION_SHOWN_S
     clicks: int = 0  # left clicks so far, so that none is missed when a frame is
     zooming: bool = False  # both hands pinch
+    region_moved: Point = (0.0, 0.0)  # how far the hand has taken the active region along, in image coordinates
 
 
 class SwipeSource(Protocol):
@@ -603,7 +605,7 @@ class GestureController:
         cursor = self._cursor.cursor if self._state is ControlState.MOUSE else None
         return ControlStatus(
             self._state, pose, progress, goal if progress > 0 else None, features, anchor, cursor,
-            self._cursor.button, action, self._cursor.clicks, self._zoom.active,
+            self._cursor.button, action, self._cursor.clicks, self._zoom.active, self._cursor.region_moved,
         )  # fmt: skip
 
     def _enter(self, state: ControlState) -> None:

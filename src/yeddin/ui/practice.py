@@ -6,9 +6,10 @@ from collections.abc import Callable
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
+from yeddin.application.engine import FrameResult
 from yeddin.application.gesture_control import ControlState, ControlStatus
 from yeddin.application.practice import BUTTON, BUTTON_HALF, STEPS, TARGET_RADIUS, TARGETS, Practice, PracticeOutput
-from yeddin.domain.hand import Handedness, TrackingResult
+from yeddin.domain.hand import Handedness
 
 
 class PracticeModel(QObject):
@@ -28,9 +29,10 @@ class PracticeModel(QObject):
     def by_hand(self) -> bool:
         return self._p.by_hand
 
-    def show(self, tracking: TrackingResult, status: ControlStatus, dominant: Handedness) -> None:
+    def show(self, frame: FrameResult, status: ControlStatus, dominant: Handedness) -> None:
         """Call it with every frame."""
         before, cursor = self._look(), self._p.cursor
+        tracking, self._p.needs_light = frame.tracking, frame.needs_light
         self._p.feed(tracking.timestamp_ms / 1000.0, status, tuple(h.handedness for h in tracking.hands), dominant)
         if self._p.cursor != cursor:
             self.moved.emit()

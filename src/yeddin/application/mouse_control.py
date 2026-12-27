@@ -9,9 +9,10 @@ a new click needs the fingers to open first: a fist folds the thumb over the ind
 Where the cursor goes
 - It follows the centre of the four knuckles. During a pinch that point moved ~14 screen px, against ~29 px for the
   index knuckle and ~155 px for the index fingertip, which is the finger doing the pinch.
-- The hand's place in the active region is the cursor's place on the screen, smoothed (``PointFilter``). On top of it
-  there is an offset, which makes the four behaviours below possible. It is paid back at ``CATCH_UP_RATE`` of the
-  hand's own movement, only while the hand moves at a normal speed: a still hand never sees the cursor drift.
+- The hand's place in the active region is the cursor's place on the screen, smoothed (``PointFilter``). A hand that
+  stays outside takes the region along (``yeddin.application.reach``). On top of it there is an offset, which makes
+  the four behaviours below possible. It is paid back at ``CATCH_UP_RATE`` of the hand's own movement, only while the
+  hand moves at a normal speed: a still hand never sees the cursor drift.
 - Precision: a slow hand moves the cursor by less than a fast one (``precision``), as the pointer settings of a mouse
   do. One camera pixel is about 7 screen pixels. In a simulation of a trembling hand this helped on 16 px targets and
   cost time on larger ones, so the default is mild.
@@ -34,15 +35,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from yeddin.application.pinch import MiddleTap, PinchDetector
+from yeddin.application.reach import Point, Reach, Region
 from yeddin.core.settings import ControlSettings
 from yeddin.domain.filters import PointFilter
 from yeddin.domain.geometry import HandFeatures
 from yeddin.domain.gestures import PoseReading
 from yeddin.domain.hand import Hand, Handedness, Landmark
 from yeddin.domain.ports import MouseButton, PointerOutput
-
-Point = tuple[float, float]
-Region = tuple[float, float, float, float]  # left, top, right, bottom
 
 #: The cursor closes the gap to the hand at this fraction of the hand's own movement.
 CATCH_UP_RATE = 0.5
@@ -114,8 +113,8 @@ class CursorControl:
         self.may_wait = may_wait
         self._pointer = pointer
         self._mirrored = mirrored
-        self._region = view_region(settings)
         self._aspect = pointer.aspect
+        self._reach = Reach(view_region(settings), self._aspect)
         self._filter = PointFilter(settings.smoothing_min_cutoff, settings.smoothing_beta)
         self.pinch = PinchDetector(settings)
         self._tap = MiddleTap()
@@ -135,6 +134,12 @@ class CursorControl:
     @property
     def cursor(self) -> Point | None:
         return None if self._cursor is None else self._normalised(self._cursor)
+
+    @property
+    def region_moved(self) -> Point:
+        """How far the hand has taken the active region along, in image coordinates."""
+        x, y = self._reach.moved
+        return (x if self._mirrored else -x), y
 
     def update(
         self, now: float, features: HandFeatures, anchor: Point, reading: PoseReading, speed: float = 0.0
@@ -228,21 +233,21 @@ class CursorControl:
     def _follow(self, now: float, anchor: Point) -> tuple[Point, Point]:
         """The cursor for the hand's new place, and its velocity."""
         x = anchor[0] if self._mirrored else 1.0 - anchor[0]  # moving the hand right always moves the cursor right
-        left, top, right, bottom = self._region
-        where = ((x - left) / (right - left) * self._aspect, (anchor[1] - top) / (bottom - top))
         if self._hand is None:
             self._filter.reset()
-        hand, velocity = self._filter(where, now)
+            self._reach.let_go()
+        hand, velocity = self._filter(self._reach.measure(x, anchor[1]), now)
         before, self._hand = self._hand, hand
+        place = self._reach.follow(now, hand)
         if self._cursor is None:
-            return (_clamp(hand[0], self._aspect), _clamp(hand[1])), (0.0, 0.0)
+            return place, (0.0, 0.0)
         if before is None or self._is_pinned(now, hand):
             return self._cursor, (0.0, 0.0)
         gain = self._gain(math.hypot(*velocity))
         moved = (hand[0] - before[0], hand[1] - before[1])
         cursor = (self._cursor[0] + gain * moved[0], self._cursor[1] + gain * moved[1])
         if self._button is None:
-            cursor = self._catch_up(cursor, hand, math.hypot(*moved), gain)
+            cursor = self._catch_up(cursor, place, math.hypot(*moved), gain)
         cursor = (_clamp(cursor[0], self._aspect), _clamp(cursor[1]))
         return cursor, (gain * velocity[0], gain * velocity[1])
 
@@ -251,9 +256,9 @@ class CursorControl:
         k = _clamp((speed - SLOW) / (NORMAL - SLOW))
         return self._s.precision + (1.0 - self._s.precision) * k * k * (3 - 2 * k)
 
-    def _catch_up(self, cursor: Point, hand: Point, moved: float, gain: float) -> Point:
+    def _catch_up(self, cursor: Point, place: Point, moved: float, gain: float) -> Point:
         """Bring the cursor nearer to the hand's own place on the screen, out of sight in the hand's movement."""
-        dx, dy = _clamp(hand[0], self._aspect) - cursor[0], _clamp(hand[1]) - cursor[1]
+        dx, dy = place[0] - cursor[0], place[1] - cursor[1]
         gap = math.hypot(dx, dy)
         if gap < 1e-9:
             return cursor

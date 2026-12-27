@@ -13,6 +13,7 @@ from types import TracebackType
 
 import numpy as np
 
+from yeddin.application.light import LightWatch
 from yeddin.core.metrics import Ema, RateMeter
 from yeddin.domain.hand import Handedness, TrackingResult
 from yeddin.domain.ports import FrameSource, FrameSourceError, HandTracker, ImageArray
@@ -31,6 +32,7 @@ class FrameResult:
     tracking: TrackingResult
     fps: float  # smoothed end-to-end frames per second
     inference_ms: float  # smoothed tracker latency
+    needs_light: bool = False
 
 
 def to_rgb(frame_bgr: ImageArray, *, mirror: bool) -> ImageArray:
@@ -73,6 +75,7 @@ class TrackingEngine:
         self._clock_ms = clock_ms
         self._rate = RateMeter(alpha=0.1)
         self._latency = Ema(alpha=0.1)
+        self._light = LightWatch()
         self._misses = 0
         self._hand_at: int | None = None  # when one was last seen, or when it began to look
         self._unsearched = 0
@@ -89,7 +92,9 @@ class TrackingEngine:
 
         Raises ``FrameSourceError`` when the source stays silent for too long (e.g. camera unplugged).
         """
+        asked = time.perf_counter()
         frame = self._source.read()
+        waited_ms = (time.perf_counter() - asked) * 1000.0
         if frame is None:
             self._misses += 1
             if self._misses >= MAX_CONSECUTIVE_MISSES:
@@ -99,9 +104,10 @@ class TrackingEngine:
 
         rgb = to_rgb(zoomed(frame, self._zoom), mirror=self._mirror)
         timestamp = self._clock_ms()
+        dim = self._light.update(timestamp, rgb, waited_ms=waited_ms, offers=self._source.rate)
         if self._skips(timestamp):
             nothing = TrackingResult(timestamp_ms=timestamp, hands=(), inference_ms=0.0)
-            return FrameResult(rgb, nothing, fps=self._rate.tick(), inference_ms=self._latency.value)
+            return FrameResult(rgb, nothing, self._rate.tick(), self._latency.value, dim)
         started = time.perf_counter()
         hands = self._tracker.detect(rgb, timestamp, self.mouse_hand, both=self.both_hands)
         inference_ms = (time.perf_counter() - started) * 1000.0
@@ -113,6 +119,7 @@ class TrackingEngine:
             tracking=TrackingResult(timestamp_ms=timestamp, hands=hands, inference_ms=inference_ms),
             fps=self._rate.tick(),
             inference_ms=self._latency.update(inference_ms),
+            needs_light=dim,
         )
 
     def _skips(self, now: int) -> bool:

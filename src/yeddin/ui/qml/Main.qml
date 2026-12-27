@@ -75,8 +75,8 @@ Window {
                 Rectangle {     // where the hand drives the whole screen, while its size is being set
                     readonly property var r: root.app.options.region
                     readonly property real k: settings.reachShown / root.app.options.reach
-                    readonly property real cx: (r[0] + r[2]) / 2
-                    readonly property real cy: (r[1] + r[3]) / 2
+                    readonly property real cx: (r[0] + r[2]) / 2 + root.status.regionMovedX
+                    readonly property real cy: (r[1] + r[3]) / 2 + root.status.regionMovedY
                     width: (r[2] - r[0]) * k * parent.width
                     height: (r[3] - r[1]) * k * parent.height
                     x: Math.max(0, Math.min(parent.width - width, cx * parent.width - width / 2))

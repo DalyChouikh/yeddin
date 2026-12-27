@@ -161,6 +161,25 @@ def test_a_click_shows_once_and_stays_readable(app, monkeypatch):
     assert status.detail == "Drag"
 
 
+def test_that_more_light_helps_is_said_once(app, monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr("yeddin.ui.status.time.monotonic", lambda: now[0])
+    status = StatusModel(0)
+
+    def after(seconds, state=MOUSE, **kwargs):
+        now[0] += seconds
+        status.show(ControlStatus(state, **kwargs), needs_light=True)
+        return status.detail
+
+    assert after(0, OFF) == "", "nothing while control is off"
+    assert after(1, SLEEPING) == "More light helps"
+    assert after(1, button=MouseButton.LEFT) == "Click", "what the hand does comes first"
+    assert after(2) == "More light helps"
+    assert after(5) == ""
+    assert after(60, SLEEPING) == "Hold an open hand"
+    assert after(600) == "More light helps", "and again much later"
+
+
 def test_frames_that_change_nothing_repaint_nothing(app):
     status, changes = StatusModel(0), []
     status.changed.connect(lambda: changes.append(1))

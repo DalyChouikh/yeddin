@@ -23,7 +23,7 @@ Everything runs locally. No video is stored or sent anywhere.
 ### Mouse
 | Gesture | Action |
 |---|---|
-| Index finger pointing, hand moving | Move the cursor (smoothed with the One-Euro filter, relative or absolute mapping) |
+| Index finger pointing, hand moving | Move the cursor (smoothed with the One-Euro filter). One part of the picture is the whole screen; a hand that stays outside takes that part along (2026-12-27) |
 | Thumb + index pinch: the fingertips touch in the picture, on a hand that isn't flying (2026-12-27) | Left click |
 | Thumb taps the middle finger (touches it and leaves it again within 1.5 s; 2026-12-26, until then a pinch) | Right click |
 | Thumb + index pinch held, then move | Drag & drop |

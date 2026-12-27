@@ -27,6 +27,7 @@ def say(text):
 
 class Camera:
     description = "nothing"
+    rate = 30.0
 
     def __init__(self, _): ...
 

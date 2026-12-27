@@ -19,6 +19,7 @@ _OFF = ControlStatus(ControlState.DISABLED)
 _CLICKS = {MouseButton.LEFT: "Click", MouseButton.RIGHT: "Right click"}
 _DRAG_AFTER_S = 0.5  # a button held this long is a drag
 _CLICK_SHOWN_S = 0.8
+_LIGHT_SHOWN_S, _LIGHT_AGAIN_S = 6.0, 600.0  # said once, and not again for a while
 
 
 class StatusModel(QObject):
@@ -33,7 +34,7 @@ class StatusModel(QObject):
         self.slides = False  # what swipes are for
         self._status = _OFF
         self._shown: tuple[Any, ...] = ()
-        self._pressed_at = -1e9
+        self._pressed_at = self._light_at = -1e9
         self._click = ""
         self._pose = Pose.RELAXED
         self._expanded = False
@@ -41,10 +42,12 @@ class StatusModel(QObject):
         self._shrink.timeout.connect(self._collapse)
 
     # ------------------------------------------------------------------------------------------------ input
-    def show(self, status: ControlStatus) -> None:
+    def show(self, status: ControlStatus, *, needs_light: bool = False) -> None:
         """Call it with every frame's status."""
         before, self._status = self._status, status
         now = time.monotonic()
+        if needs_light and status.state is not ControlState.DISABLED and now - self._light_at > _LIGHT_AGAIN_S:
+            self._light_at = now
         if status.button is not None and before.button is None:
             self._click, self._pressed_at = _CLICKS[status.button], now
             self.pressed.emit()
@@ -70,7 +73,7 @@ class StatusModel(QObject):
         shown = (
             self._status.state, self._pose, self._title(), self._detail(), self._expanded, self._status.anchor,
             round(self._status.hold_progress, 2), self._status.button, self._status.features is None,
-            self._status.zooming,
+            self._status.zooming, self._status.region_moved,
         )  # fmt: skip
         if shown != self._shown:
             self._shown = shown
@@ -85,13 +88,16 @@ class StatusModel(QObject):
 
     def _detail(self) -> str:
         s = self._status
-        since = time.monotonic() - self._pressed_at
+        now = time.monotonic()
+        since = now - self._pressed_at
         if s.button is MouseButton.LEFT and since > _DRAG_AFTER_S:
             return "Drag"
         if s.button is not None or since < _CLICK_SHOWN_S:
             return self._click
         if s.action:
             return s.action
+        if now - self._light_at < _LIGHT_SHOWN_S and s.state is not ControlState.DISABLED:
+            return "More light helps"
         return "Hold an open hand" if s.state is ControlState.SLEEPING and s.hold_progress == 0 else ""
 
     mode = Property(str, lambda self: self._status.state.value, notify=changed)
@@ -107,6 +113,9 @@ class StatusModel(QObject):
     #: the point of the hand that drives the cursor, 0..1 in the camera's image; below 0 when there is none
     anchorX = Property(float, lambda self: self._status.anchor[0] if self._status.anchor else -1.0, notify=changed)
     anchorY = Property(float, lambda self: self._status.anchor[1] if self._status.anchor else -1.0, notify=changed)
+    #: how far the hand has taken the active region along, as a share of the image
+    regionMovedX = Property(float, lambda self: self._status.region_moved[0], notify=changed)
+    regionMovedY = Property(float, lambda self: self._status.region_moved[1], notify=changed)
     hints = Property(
         list, lambda self: hints(self._status.state, natural=self.natural, slides=self.slides), notify=modeChanged
     )
