@@ -74,9 +74,9 @@ def test_the_overlay_floats_above_everything(desktop):
 
 
 def test_macos_says_whether_the_camera_is_allowed():
-    from yeddin.infrastructure.mac import CameraAccess, camera_access
+    from yeddin.infrastructure.mac import Access, Device, access_to
 
-    assert camera_access() in set(CameraAccess)
+    assert all(access_to(device) in set(Access) for device in Device)
 
 
 def test_asking_again_takes_no_permission_back(monkeypatch):

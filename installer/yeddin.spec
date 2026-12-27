@@ -4,7 +4,7 @@ import re
 import sys
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, copy_metadata
 
 ROOT = Path(SPECPATH).parent
 ASSETS = ROOT / "src" / "yeddin" / "ui" / "assets"
@@ -15,10 +15,11 @@ a = Analysis(
     binaries=collect_dynamic_libs("mediapipe"),
     datas=[
         *collect_data_files("yeddin", excludes=["**/*.frag", "**/*.vert"]),
+        *copy_metadata("pywhispercpp"),  # it looks up its own version
         (str(ROOT / "build" / "hand_landmarker.task"), "yeddin/models"),
         (str(ROOT / "build" / "licenses"), "licenses"),
     ],
-    hiddenimports=["mediapipe.tasks.c"],
+    hiddenimports=["mediapipe.tasks.c", "_cffi_backend"],
     runtime_hooks=[str(ROOT / "installer" / "without_matplotlib.py")],
     excludes=[
         "matplotlib", "PIL", "tkinter", "unittest", "pydoc", "PySide6.QtOpenGLWidgets", "PySide6.QtQuickWidgets",
@@ -77,6 +78,7 @@ if sys.platform == "darwin":
         version=__version__.split("-")[0],
         info_plist={
             "NSCameraUsageDescription": "Yeddin follows your hand with the camera. The pictures never leave this Mac.",
+            "NSMicrophoneUsageDescription": "Yeddin writes what you say. Your voice never leaves this Mac.",
             "LSMinimumSystemVersion": "15.0",  # OpenCV's
             "LSApplicationCategoryType": "public.app-category.utilities",
             "NSHumanReadableCopyright": "Mohamed Ali CHOUIKH",

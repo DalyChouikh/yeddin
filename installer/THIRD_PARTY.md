@@ -8,7 +8,13 @@ Yeddin itself is free to use for everyone, and under the PolyForm Noncommercial 
 | [OpenCV](https://opencv.org) | Reading the camera | Apache 2.0 |
 | [Qt 6 / PySide6](https://doc.qt.io/qtforpython-6/), The Qt Company | The interface | LGPL 3.0 |
 | [IPN Hand](https://gibranbenitez.github.io/IPN_Hand/), Gibran Benitez-Garcia and others | Hand points of 30 people, changed and used to train both gesture models. Some changed ones are in the models' files, to check them | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [whisper.cpp](https://github.com/ggml-org/whisper.cpp), Georgi Gerganov and others, through [pywhispercpp](https://github.com/absadiki/pywhispercpp), Abdeladim Sadiki | Running Whisper | MIT |
+| [Whisper](https://github.com/openai/whisper), OpenAI | Writing what is said. Its file isn't part of the app: Yeddin downloads it when you ask for it | MIT |
+| [Silero VAD](https://github.com/snakers4/silero-vad), Silero Team | Telling speech from other sounds; the file is changed to another format | MIT |
+| [miniaudio](https://miniaud.io), David Reid, through [pyminiaudio](https://github.com/irmen/pyminiaudio), Irmen de Jong | Reading the microphone | MIT-0, MIT |
 | [NumPy](https://numpy.org) | Running the gesture models | BSD 3-Clause |
+| cffi, pycparser, platformdirs, tqdm, requests, urllib3, certifi, idna, charset-normalizer | Needed by the two libraries for voice typing | MIT, BSD, Apache 2.0, MPL 2.0 (tqdm and certifi, both unchanged) |
+| libgomp, Free Software Foundation (Linux only) | Needed by whisper.cpp | GPL 3.0 with the GCC Runtime Library Exception |
 | [Inter](https://rsms.me/inter/), Rasmus Andersson | The typeface (a subset) | SIL Open Font License 1.1 |
 | [Python](https://www.python.org) | Everything | PSF License |
 

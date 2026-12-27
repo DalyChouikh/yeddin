@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import sys
-from dataclasses import replace
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from yeddin.application.engine import TrackingEngine
@@ -11,12 +12,19 @@ from yeddin.application.gesture_control import GestureController
 from yeddin.application.gesture_recognition import ModelPoseClassifier, PoseGate, PoseRecognizer, SwipeDetector
 from yeddin.application.session import Session
 from yeddin.application.swipes import StrokeSwipeDetector
+from yeddin.application.voice_typing import Voice, VoiceTyping
 from yeddin.core.paths import models_dir
 from yeddin.core.session import on_wayland
 from yeddin.core.settings import Settings
 from yeddin.domain.ports import HandTracker, KeyOutput, PointerOutput, TextFields, TextOutput, WindowLayers
-from yeddin.infrastructure.bundled_models import MOTION_MODEL, POSE_MODEL, load_bundled, load_touch
-from yeddin.infrastructure.model_store import HAND_LANDMARKER, ProgressCallback, ensure_model
+from yeddin.infrastructure.bundled_models import (
+    MOTION_MODEL,
+    POSE_MODEL,
+    load_bundled,
+    load_speech_detector,
+    load_touch,
+)
+from yeddin.infrastructure.model_store import HAND_LANDMARKER, WHISPER, ModelAsset, ProgressCallback, ensure_model
 
 
 def build_tracker(settings: Settings, progress: ProgressCallback | None = None) -> HandTracker:
@@ -132,6 +140,42 @@ def build_layers(window: int) -> WindowLayers | None:
 
         return Layers(window)
     return None
+
+
+@dataclass(frozen=True)
+class Speech:
+    """Voice typing before it is needed. ``build`` gets the model, which may take minutes the first time."""
+
+    possible: bool
+    model: ModelAsset = WHISPER
+
+    @property
+    def megabytes(self) -> int:
+        return self.model.megabytes
+
+    def is_there(self) -> bool:
+        return (models_dir() / self.model.filename).is_file()
+
+    def build(
+        self,
+        progress: ProgressCallback,
+        *,
+        changed: Callable[[Voice, str], None],
+        wrote: Callable[[str], None],
+        loudness: Callable[[float], None],
+    ) -> VoiceTyping:
+        from yeddin.infrastructure.microphone import SystemMicrophone
+        from yeddin.infrastructure.whisper import WhisperTranscriber
+
+        transcriber = WhisperTranscriber(ensure_model(self.model, models_dir(), progress))
+        detector = load_speech_detector()
+        return VoiceTyping(SystemMicrophone(), detector, transcriber, changed=changed, wrote=wrote, loudness=loudness)
+
+
+def build_speech() -> Speech:
+    from yeddin.infrastructure.whisper import processor_lacks
+
+    return Speech(possible=not processor_lacks())
 
 
 def build_controller(

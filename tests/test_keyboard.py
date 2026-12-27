@@ -224,6 +224,12 @@ def test_it_types_and_leaves_the_keyboard_where_it_is(seen):
     assert all(seen[step]["keyboard"] for step in ("typed", "one less", "a relative", "Arabic", "mouse mode"))
 
 
+def test_it_writes_what_is_said_after_a_yes(seen):
+    assert seen["spoken"]["states"] == ["asking", "listening", "off"]
+    assert seen["spoken"]["text"] == "Hi ضL'été sera beau.é"  # without the "euh", and where the cursor was
+    assert seen["spoken"]["keyboard"]
+
+
 def test_it_is_there_in_mouse_mode_only_and_closes(seen):
     steps = ("swipe mode", "mouse mode", "field again", "from the tray", "closed", "camera off")
     # It is gone when mouse mode ends, and only a click brings it back.

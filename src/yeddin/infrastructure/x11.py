@@ -287,13 +287,17 @@ def keymap(c: Connection) -> dict[str, Stroke]:
     return found
 
 
+#: Many, for whole sentences in Arabic: lending a key anew is a risk, as slow programs may still read the last letter.
+_LEND_AT_MOST = 60
+
+
 class XTestText:
     """Implements the ``TextOutput`` port on X11. Characters that the layout lacks are lent a key that nobody uses."""
 
     def __init__(self) -> None:
         self._c = Connection()
         first, end = self._c.keycodes()
-        self._spare = [code for code in range(first, end) if self._unused(code)][-8:]
+        self._spare = [code for code in range(first, end) if self._unused(code)][-_LEND_AT_MOST:]
         self._lent: dict[str, int] = {}
 
     def type(self, text: str) -> None:

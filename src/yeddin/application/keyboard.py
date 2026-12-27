@@ -26,6 +26,7 @@ class Kind(StrEnum):
     SHIFT = "shift"
     PAGE = "page"  # letters, or signs
     LANGUAGE = "language"
+    VOICE = "voice"
 
 
 class Shift(IntEnum):
@@ -84,7 +85,7 @@ def _chars(row: str, more: Mapping[str, str]) -> list[Key]:
     return [Key(Kind.CHAR, c, more=more.get(c, "")) for c in row]
 
 
-def rows_of(layout: Layout, *, signs: bool) -> list[list[Key]]:
+def rows_of(layout: Layout, *, signs: bool, voice: bool = False) -> list[list[Key]]:
     """The keys from top to bottom. Every row but those of letters alone is ``_WIDTH`` wide."""
     page, more = (_SIGNS, _MORE_SIGNS) if signs else (layout.rows, layout.more)
     third = _chars(page[2], more)
@@ -94,8 +95,9 @@ def rows_of(layout: Layout, *, signs: bool) -> list[list[Key]]:
     last = [
         Key(Kind.PAGE, "abc" if signs else "?#", 1.5),
         Key(Kind.LANGUAGE),
+        *([Key(Kind.VOICE)] if voice else []),
         Key(Kind.CHAR, layout.comma),
-        Key(Kind.SPACE, " ", 3.5),
+        Key(Kind.SPACE, " ", 2.5 if voice else 3.5),
         Key(Kind.CHAR, ".", more=stop),
         Key(Kind.LEFT),
         Key(Kind.RIGHT),
@@ -116,8 +118,8 @@ _EDITS = {Kind.BACK: EditKey.BACKSPACE, Kind.ENTER: EditKey.ENTER, Kind.LEFT: Ed
 class Typing:
     """Which page is shown, and what a key does. ``languages`` are those that its key goes through."""
 
-    def __init__(self, output: TextOutput, languages: tuple[str, ...], language: str) -> None:
-        self._output = output
+    def __init__(self, output: TextOutput, languages: tuple[str, ...], language: str, *, voice: bool = False) -> None:
+        self._output, self._voice = output, voice
         self.languages = languages
         self.language = language if language in languages else languages[0]
         self.signs = False
@@ -128,7 +130,7 @@ class Typing:
         return LAYOUTS[self.language]
 
     def rows(self) -> list[list[Key]]:
-        return rows_of(self.layout, signs=self.signs)
+        return rows_of(self.layout, signs=self.signs, voice=self._voice)
 
     def press(self, kind: Kind, text: str = "") -> None:
         """A key was pressed; ``text`` is what it writes in small letters."""

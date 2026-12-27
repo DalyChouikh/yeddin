@@ -11,6 +11,8 @@ Window {
     readonly property real pad: 12
     readonly property real row: Math.round(letter * 0.78)
     readonly property real bar: 30
+    readonly property var voice: keys.voice
+    readonly property bool asks: voice.state === "asking"
 
     width: Math.round(11.5 * letter + 2 * pad)
     height: Math.round(5 * row + pad + bar)
@@ -80,8 +82,37 @@ Window {
             }
             Rectangle {
                 anchors.centerIn: parent
+                visible: !waves.visible && !words.visible
                 width: 44; height: 5; radius: 2.5
                 color: grip.containsMouse ? Theme.soft : Theme.fillHover
+            }
+            // the microphone is open: the voice moves these
+            Row {
+                id: waves
+                anchors.centerIn: parent
+                visible: keyboard.voice.state === "listening"
+                spacing: 4
+                Repeater {
+                    model: [0.45, 0.7, 1, 0.8, 0.95, 0.6, 0.4]
+                    Rectangle {
+                        required property real modelData
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 4; radius: 2
+                        height: 4 + 18 * modelData * keyboard.voice.loudness
+                        color: Theme.mouse
+                        Behavior on height { NumberAnimation { duration: 90 } }
+                    }
+                }
+            }
+            Label {
+                id: words
+                anchors.centerIn: parent
+                visible: text !== ""
+                size: 13
+                color: keyboard.voice.problem ? Theme.bad : Theme.soft
+                text: keyboard.voice.problem ? keyboard.voice.problem
+                    : keyboard.voice.state === "writing" ? "Writing…"
+                    : keyboard.voice.state === "loading" ? "Getting voice typing: " + Math.floor(100 * keyboard.voice.progress) + " %" : ""
             }
         }
         Item {
@@ -121,10 +152,10 @@ Window {
                                 plain: key.kind === "char" || key.kind === "space"
                                 hovered: area.containsMouse
                                 down: area.pressed
-                                on: key.kind === "shift" && keyboard.keys.shift > 0
+                                on: key.kind === "shift" && keyboard.keys.shift > 0 || key.kind === "voice" && keyboard.voice.state === "listening"
                                 text: key.kind === "space" ? keyboard.keys.language : key.letter
                                 icon: key.kind === "shift" ? (keyboard.keys.shift === 2 ? "locked" : "shift")
-                                    : key.kind === "language" ? "globe" : ["back", "enter", "left", "right"].includes(key.kind) ? key.kind : ""
+                                    : key.kind === "language" ? "globe" : ["back", "enter", "left", "right", "voice"].includes(key.kind) ? key.kind : ""
                             }
                             // The whole cell, so that there is no gap to miss a key by.
                             MouseArea {
@@ -153,6 +184,40 @@ Window {
                             Accessible.onPressAction: act()
                         }
                     }
+                }
+            }
+        }
+
+        // before the first time: what is downloaded, and that no voice ever leaves the computer
+        Rectangle {
+            anchors { fill: parent; topMargin: keyboard.bar; leftMargin: keyboard.pad; rightMargin: keyboard.pad; bottomMargin: keyboard.pad }
+            visible: opacity > 0
+            opacity: keyboard.asks ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 160 } }
+            radius: 15
+            color: "#20242a"
+            enabled: keyboard.asks
+            MouseArea { anchors.fill: parent; hoverEnabled: true }
+            Column {
+                anchors.centerIn: parent
+                spacing: Math.round(keyboard.row * 0.28)
+                Label {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: "Speak, and Yeddin types"
+                    size: Math.round(keyboard.letter * 0.3)
+                    weight: Font.DemiBold
+                }
+                Label {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: "Your voice never leaves this computer. Needed once: a download of " + keyboard.voice.megabytes + " MB."
+                    size: Math.round(keyboard.letter * 0.2)
+                    color: Theme.soft
+                }
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: 12
+                    Pill { text: "Download"; bright: true; implicitHeight: Math.round(keyboard.row * 0.8); onClicked: keyboard.voice.download() }
+                    Pill { text: "Not now"; implicitHeight: Math.round(keyboard.row * 0.8); onClicked: keyboard.voice.give_up() }
                 }
             }
         }

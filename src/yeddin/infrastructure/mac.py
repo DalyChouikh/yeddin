@@ -32,7 +32,7 @@ from ctypes import (
     c_uint32,
     c_void_p,
 )
-from enum import IntEnum
+from enum import IntEnum, StrEnum
 from functools import cache
 from typing import Any
 
@@ -213,7 +213,7 @@ def ask_for_control() -> bool:
     return may_control()
 
 
-class CameraAccess(IntEnum):  # AVAuthorizationStatus
+class Access(IntEnum):  # AVAuthorizationStatus
     NOT_ASKED = 0
     RESTRICTED = 1
     DENIED = 2
@@ -240,29 +240,34 @@ _Answer = CFUNCTYPE(None, c_void_p, c_bool)
 _kept: list[object] = []  # what macOS will still call
 
 
-def _capture_device() -> tuple[int, int]:
-    """The class that knows about cameras, and its word for video."""
+class Device(StrEnum):
+    CAMERA = "AVMediaTypeVideo"
+    MICROPHONE = "AVMediaTypeAudio"
+
+
+def _capture_device(which: Device) -> tuple[int, int]:
+    """The class that knows about cameras and microphones, and its word for one of them."""
     _objc()
     av = CDLL(_FRAMEWORKS.format("AVFoundation"))
-    return cocoa_class("AVCaptureDevice"), int(c_void_p.in_dll(av, "AVMediaTypeVideo").value or 0)
+    return cocoa_class("AVCaptureDevice"), int(c_void_p.in_dll(av, which.value).value or 0)
 
 
-def camera_access() -> CameraAccess:
-    device, video = _capture_device()
-    return CameraAccess(send(device, "authorizationStatusForMediaType:", video, types=(c_void_p,), returns=c_long))
+def access_to(which: Device) -> Access:
+    device, kind = _capture_device(which)
+    return Access(send(device, "authorizationStatusForMediaType:", kind, types=(c_void_p,), returns=c_long))
 
 
-def ask_for_camera(answered: Callable[[bool], None]) -> None:
+def ask_for(which: Device, answered: Callable[[bool], None]) -> None:
     """Show macOS's question. ``answered`` is called on a thread of the system. The app must say in its Info.plist why
-    it wants the camera, or macOS ends it on the spot."""
-    device, video = _capture_device()
+    it wants the device, or macOS ends it on the spot."""
+    device, kind = _capture_device(which)
     answer = _Answer(lambda _, granted: answered(bool(granted)))
     size = _BlockSize(0, ctypes.sizeof(_Block))
     isa = ctypes.addressof(c_void_p.in_dll(CDLL(None), "_NSConcreteGlobalBlock"))
     block = _Block(isa, 1 << 28, 0, ctypes.cast(answer, c_void_p), ctypes.pointer(size))  # BLOCK_IS_GLOBAL
     _kept.extend((answer, size, block))
     message = "requestAccessForMediaType:completionHandler:"
-    send(device, message, video, ctypes.addressof(block), types=(c_void_p, c_void_p), returns=None)
+    send(device, message, kind, ctypes.addressof(block), types=(c_void_p, c_void_p), returns=None)
 
 
 # ---------------------------------------------------------------------------------------------- mouse and keys

@@ -33,6 +33,7 @@
     <!-- Moving the mouse for other apps needs an ordinary desktop app, not a sandboxed one. -->
     <rescap:Capability Name="runFullTrust" />
     <DeviceCapability Name="webcam" />
+    <DeviceCapability Name="microphone" />
   </Capabilities>
   <Extensions>
     <!-- Apps from the Store find no library through PATH, which is how Qt's plugins find Qt otherwise. -->

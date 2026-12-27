@@ -12,6 +12,12 @@ What changed in each version, for the people who use Yeddin. The section of a ve
 - **Some programs don't say when a text field was clicked.** For those, choose **Show the keyboard** from the icon beside the clock.
 - To switch it off, use **Keyboard on the screen** in the settings.
 
+**Or speak.** Pinch the keyboard's microphone, talk, and Yeddin writes it, in the keyboard's language.
+
+- **Without the "um"s:** hesitations and words said twice are left out.
+- **Your voice stays on your computer.** It becomes text there, and nothing is saved or sent. For that, Yeddin downloads a speech model once, 264 MB, after asking you.
+- The microphone is open only while its key is lit. It closes when you pinch the key again, when the keyboard goes, or after 20 seconds without a word.
+
 **Yeddin now looks at your fingertips.** Until now it measured how far apart two points on your hand were, and that can't tell touching fingers from nearly touching ones. A small network now sees it in the camera's picture. In two recordings with 131 pinches, 124 click instead of 62, and 1 click comes without a touch instead of 11. The same goes for play and pause.
 
 - When GitHub gives no answer about the newest version, Yeddin asks again after an hour instead of the next day. That can happen where many people share one internet address, as in an office.

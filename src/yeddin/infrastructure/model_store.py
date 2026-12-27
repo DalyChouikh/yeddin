@@ -23,6 +23,7 @@ class ModelAsset:
     url: str
     sha256: str
     filename: str
+    megabytes: int = 8
 
 
 #: Google MediaPipe Hand Landmarker (float16, version 1) — palm detector + 21-keypoint landmark model.
@@ -31,6 +32,15 @@ HAND_LANDMARKER = ModelAsset(
     url="https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
     sha256="fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
     filename="hand_landmarker.task",
+)
+
+#: Whisper small (OpenAI, MIT) with 8 bits a number, as whisper.cpp's authors give it out.
+WHISPER = ModelAsset(
+    name="Whisper small",
+    url="https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q8_0.bin",
+    sha256="49c8fb02b65e6049d5fa6c04f81f53b867b5ec9540406812c643f177317f779f",
+    filename="whisper-small-q8_0.bin",
+    megabytes=264,
 )
 
 

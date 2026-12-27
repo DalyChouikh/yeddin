@@ -105,6 +105,19 @@ def _check_secure_connections() -> None:
         log.warning("no secure connections: Qt has only %s", QSslSocket.availableBackends())
 
 
+def _check_voice_typing() -> None:
+    """Its libraries, and its detector on silence. Whisper's own file isn't part of the app."""
+    import miniaudio
+    from pywhispercpp.model import Model
+
+    from yeddin.infrastructure.bundled_models import load_speech_detector
+
+    detector = load_speech_detector()
+    sure = max(detector.read(np.zeros(detector.piece, np.float32)) for _ in range(30))
+    if sure > 0.3 or not Model.system_info() or not miniaudio.get_enabled_backends():
+        log.warning("voice typing isn't right: %.2f sure that silence is speech", sure)
+
+
 def _picture_keyboard(interface: Interface, folder: Path) -> None:
     keyboard = interface.keyboard.window
     keyboard.setProperty("wanted", True)
@@ -142,6 +155,7 @@ def run_self_test(folder: Path) -> int:
     _wait(1500)
     _check_fonts()
     _check_secure_connections()
+    _check_voice_typing()
     picture("start")
     interface.backend.optionsChanged.emit()
     window.setProperty("sheet", "settings")

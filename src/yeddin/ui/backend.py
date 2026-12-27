@@ -21,7 +21,7 @@ from yeddin.core.settings import ControlSettings, Settings
 from yeddin.core.version import is_newer
 from yeddin.domain.hand import Hand, Handedness
 from yeddin.domain.ports import ControlNotAllowedError
-from yeddin.ui.camera_access import DENIED, with_camera_access
+from yeddin.ui.access import DENIED, with_camera_access
 from yeddin.ui.gesture_guide import hints
 from yeddin.ui.practice import PracticeModel
 from yeddin.ui.status import StatusModel

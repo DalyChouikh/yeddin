@@ -21,6 +21,7 @@ import os
 import shutil
 import struct
 import subprocess
+import unicodedata
 from collections.abc import Iterable
 from functools import cache
 
@@ -196,7 +197,8 @@ class UInputText:
         finally:
             connection.close()
         for char in text:
-            stroke = known.get(char)
+            # Of a letter with an accent that the layout lacks, the letter is better than nothing.
+            stroke = known.get(char) or known.get(unicodedata.normalize("NFD", char)[0])
             if stroke is None:
                 log.warning("The desktop's keyboard layout lacks a character")
                 continue

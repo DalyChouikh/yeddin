@@ -26,10 +26,11 @@ from PySide6.QtQuick import QQuickWindow
 
 from yeddin.application.gesture_control import ControlState
 from yeddin.application.keyboard import Kind, Typing, answer_to, languages_for
-from yeddin.bootstrap import build_fields, build_layers, build_text
+from yeddin.bootstrap import Speech, build_fields, build_layers, build_speech, build_text
 from yeddin.domain.ports import TextField, TextFields, TextOutput, WindowLayers
 from yeddin.ui.backend import Backend
 from yeddin.ui.overlay import float_window
+from yeddin.ui.voice import VoiceKey
 
 log = logging.getLogger(__name__)
 
@@ -142,12 +143,20 @@ class KeyboardModel(QObject):
     languageChanged = Signal(str)
     closed = Signal()
 
-    def __init__(self, build: Callable[[], TextOutput], language: str, parent: QObject | None = None) -> None:
+    def __init__(
+        self,
+        build: Callable[[], TextOutput],
+        language: str,
+        parent: QObject | None = None,
+        speech: Callable[[], Speech] = build_speech,
+    ) -> None:
         super().__init__(parent)
+        self._voice = VoiceKey(speech, self)
+        self._voice.wrote.connect(self._write)
         wanted = list(QLocale.system().uiLanguages())
         offered = languages_for(wanted)
         self._build = build
-        self._typing = Typing(self, offered, language)
+        self._typing = Typing(self, offered, language, voice=self._voice.possible)
         self._output: TextOutput | None = None
 
     def type(self, text: str) -> None:
@@ -170,10 +179,14 @@ class KeyboardModel(QObject):
     rows = Property(list, _rows, notify=rowsChanged)
     shift = Property(int, lambda self: int(self._typing.shift), notify=shiftChanged)
     language = Property(str, lambda self: self._typing.layout.name, notify=rowsChanged)
+    voice = Property(QObject, lambda self: self._voice, constant=True)
 
     @Slot(str, str)
     def press(self, kind: str, text: str) -> None:
         keys = self._typing
+        if kind == Kind.VOICE:
+            self._voice.press(keys.language)
+            return
         language, signs, shift = keys.language, keys.signs, keys.shift
         try:
             keys.press(Kind(kind), text)
@@ -190,7 +203,18 @@ class KeyboardModel(QObject):
     def close(self) -> None:
         self.closed.emit()
 
+    def drop_voice(self) -> None:
+        self._voice.drop()
+
+    @Slot(str)
+    def _write(self, text: str) -> None:
+        try:
+            self.type(text)
+        except OSError as exc:
+            log.warning("What was said wasn't typed: %s", exc)
+
     def end(self) -> None:
+        self._voice.end()
         if self._output is not None:
             self._output.close()
             self._output = None
@@ -287,7 +311,10 @@ class Keyboard(QObject):
             self._watch()
         elif self._watcher is not None:
             self._stop_watching()
-        self.window.setProperty("wanted", self._opened and mouse)
+        wanted = self._opened and mouse
+        if not wanted:
+            self.model.drop_voice()
+        self.window.setProperty("wanted", wanted)
 
     def _follow(self, on: bool) -> None:
         if self._watcher is not None:

@@ -13,10 +13,12 @@ import tempfile
 import time
 from pathlib import Path
 
+import numpy as np
 from PySide6.QtCore import QPoint, QPointF
 from PySide6.QtQuick import QQuickItem
 
 from yeddin.application.gesture_control import ControlState, ControlStatus
+from yeddin.application.voice_typing import VoiceTyping
 from yeddin.core.settings import InterfaceSettings, Settings
 from yeddin.domain.ports import MouseButton
 from yeddin.ui.app import App, Interface, prepare
@@ -92,6 +94,14 @@ def key(name) -> QQuickItem:
     return next(k for k in keys() if name in (k.property("text"), k.property("kind")))
 
 
+def answer(text, item=None) -> QQuickItem | None:
+    """A button of the question that comes before the download."""
+    item = item or window.contentItem()
+    if item.property("text") == text and item.property("bright") is not None:
+        return item
+    return next((found for child in item.childItems() if (found := answer(text, child))), None)
+
+
 def press(*names):
     for name in names:
         click(place(key(name)))
@@ -101,6 +111,55 @@ def press(*names):
 
 def read():
     return json.loads(report.read_text())
+
+
+class Speech:
+    """Everything of voice typing but the parts that need a voice: a microphone, and what tells and reads speech."""
+
+    possible, megabytes, piece = True, 264, 512
+    there = False
+
+    def is_there(self):
+        return self.there
+
+    def build(self, progress, *, changed, wrote, loudness):
+        self.there = True
+        return VoiceTyping(self, self, self, changed=changed, wrote=wrote, loudness=loudness)
+
+    def start(self, heard):
+        heard(np.full(16_000, 0.1, np.float32))
+
+    def stop(self): ...
+
+    def reset(self): ...
+
+    def close(self): ...
+
+    def read(self, sound, language=""):
+        return " Euh, l'été sera beau." if language else float(sound.any())
+
+
+def speak():
+    """The microphone key: no at first, then the download, then a sentence."""
+    voice = keyboard.model._voice
+    voice._speech = Speech()
+    press("voice")
+    wait(0.4)
+    picture("voice question")
+    asked = voice.state
+    click(place(answer("Not now")))
+    press("voice")
+    wait(0.4)
+    click(place(answer("Download")))
+    wait(0.5)
+    press("voice")
+    wait(0.5)
+    picture("voice")
+    listening = voice.state
+    press("voice")
+    wait(0.5)
+    look("spoken")
+    seen["spoken"] |= {"states": [asked, listening, voice.state]}
 
 
 def look(step):
@@ -206,7 +265,9 @@ try:
         press("language", "language")
         press("ض")
         look("Arabic")
-        press("language")
+        press("language", "language")
+        speak()
+        press("language", "language")
         backend.doing.show(ControlStatus(ControlState.SWIPE))
         wait(0.4)
         look("swipe mode")

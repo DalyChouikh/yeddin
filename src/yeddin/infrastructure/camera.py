@@ -10,7 +10,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import cast
 
-# On a Mac, OpenCV would ask for the camera from the wrong thread and fail; the app asks (yeddin.ui.camera_access).
+# On a Mac, OpenCV would ask for the camera from the wrong thread and fail; the app asks (yeddin.ui.access).
 os.environ.setdefault("OPENCV_AVFOUNDATION_SKIP_AUTH", "1")
 
 import cv2

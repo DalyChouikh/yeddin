@@ -50,6 +50,8 @@ On the first start from the window, and from the list of gestures at any time: o
 ### Keyboard on the screen (2026-12-26)
 A click by hand into a text field brings it, in mouse mode only; a click on anything else takes it away. It never takes the focus. English (QWERTY), French (AZERTY) and Arabic, a page of signs, digits always there. A key acts for the place where the fingers met. A held letter offers its relatives, a held Backspace goes on.
 
+**Voice typing** (2026-12-27): the microphone key opens the microphone, and pinching it again closes it, as does the keyboard when it goes, or 20 s without speech. A phrase is written after a pause of one second, in the keyboard's language, without filler sounds and repeated words. Words that can also mean something ("like", "genre") stay. Everything runs on the computer. The speech model is downloaded once, and only after a yes.
+
 Whether a text field was clicked is asked of the system's accessibility service, on a thread of its own: UI Automation on Windows, the Accessibility API on a Mac, AT-SPI on Linux. Programs that don't take part need the icon's menu.
 
 ### App launcher and windows

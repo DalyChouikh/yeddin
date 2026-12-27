@@ -4,11 +4,12 @@ Yeddin uses your camera to see your hand. It collects nothing about you and send
 
 - **The camera's picture** is read in memory, only while the camera is on, to find your hand. It is thrown away right after. No picture and no video is ever saved or sent.
 - **Looking for a new version.** Once a day, Yeddin asks GitHub for the number of its newest version. If it gets no answer, it tries again an hour later. The question holds nothing about you or your computer, not even which version you have. GitHub sees the internet address it comes from, as every website does. **Check for updates** in the settings switches it off. The version from the Microsoft Store never asks, because the Store updates it.
+- **Voice typing.** The microphone is open only while you dictate: after you pinch the microphone key, until you pinch it again, the keyboard closes, or you have said nothing for 20 seconds. Your voice becomes text on your computer. Neither the sound nor the text is saved or sent, and neither is in the log. The first time, Yeddin asks whether it may download the speech model, one file, from the website Hugging Face, which then sees your internet address.
 - **Nothing else uses the internet.** Yeddin has no account, no advertising and no statistics.
 - **Before version 1.1.1**, when Yeddin was still called Gestura, this wasn't quite true. Google's MediaPipe, the library that finds the hand, told Google each time the camera had been used: its version, the system, for how long, how many pictures, and how fast. No picture and no hand position was in it, but Google sees the internet address that such a message comes from. Please update. Only if you run Yeddin from its source code does it still happen, because MediaPipe is then Google's own copy.
 - **Send feedback**, in the settings, opens a page on GitHub in your browser, with Yeddin's version and the name of your system already written there. Nothing is sent unless you send it.
 - **What it saves on your computer:** your settings, and a log with technical messages, such as which camera was opened and which errors came up. The log holds no pictures and stays with you, unless you decide to send it to me with a report.
-- **What it controls:** the mouse, a few keys and the volume, only while control is on. It doesn't read what you type or what is on your screen.
+- **What it controls:** the mouse, a few keys, the volume and what you write with its keyboard, only while control is on. It doesn't read what you type or what is on your screen.
 - **The keyboard on the screen.** When your hand clicks, Yeddin asks the system whether that was a text field and where it is, never what is in it. What you type on Yeddin's keyboard goes straight to the program you are in. It isn't kept, and it isn't in the log. **Keyboard on the screen** in the settings switches this off.
 - **Nothing is shared or sold.** Yeddin has nothing to share.
 
@@ -16,4 +17,4 @@ You can turn the camera off at any time with the stop button, or by quitting Yed
 
 Questions? [Ask me on GitHub](https://github.com/DalyChouikh/yeddin/issues).
 
-Mohamed Ali CHOUIKH, 26 December 2026
+Mohamed Ali CHOUIKH, 27 December 2026

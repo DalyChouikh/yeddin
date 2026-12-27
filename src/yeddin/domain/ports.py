@@ -19,6 +19,8 @@ from yeddin.domain.gestures import PoseReading
 from yeddin.domain.hand import FloatArray, Hand
 
 ImageArray = npt.NDArray[np.uint8]
+Samples = npt.NDArray[np.float32]  # sound, one channel, from -1 to 1
+RATE = 16_000  # samples a second: what speech models listen to
 
 
 class FrameSourceError(RuntimeError):
@@ -171,6 +173,49 @@ class TextField:
 
     def holds(self, x: int, y: int) -> bool:
         return self.left <= x < self.right and self.top <= y < self.bottom
+
+
+class MicrophoneError(RuntimeError):
+    """There is no microphone, or the system doesn't let Yeddin hear it."""
+
+
+class Microphone(Protocol):
+    """Hears what is said, ``RATE`` samples a second."""
+
+    def start(self, heard: Callable[[Samples], None]) -> None:
+        """Gives each piece to ``heard`` as it comes, on a thread of its own. Raises MicrophoneError."""
+        ...
+
+    def stop(self) -> None:
+        """Afterwards ``heard`` isn't called any more, and the system shows that nobody listens."""
+        ...
+
+
+class SpeechDetector(Protocol):
+    """Tells speech from everything else. It listens to one piece after the other and remembers what came before."""
+
+    @property
+    def piece(self) -> int:
+        """How many samples a piece has."""
+        ...
+
+    def reset(self) -> None:
+        """What comes now has nothing to do with what came before."""
+        ...
+
+    def read(self, piece: Samples) -> float:
+        """How surely somebody speaks, 0 to 1."""
+        ...
+
+
+class Transcriber(Protocol):
+    """Turns speech into text."""
+
+    def read(self, speech: Samples, language: str) -> str:
+        """What is said in up to 30 s of sound. ``language`` is ISO 639-1."""
+        ...
+
+    def close(self) -> None: ...
 
 
 class WindowLayers(Protocol):

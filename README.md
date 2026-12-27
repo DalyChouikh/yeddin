@@ -59,7 +59,7 @@ The app isn't signed with a paid certificate, so Windows may say *Windows protec
 
 **Ctrl+Alt+G** switches control off and on from any app. **Closing the window** leaves Yeddin running beside the clock: click its icon to open it, right-click it to quit. If you'd rather have the X quit, choose that in the settings, under Close button.
 
-**To type,** click into a text field with your hand. A keyboard appears, in English, French or Arabic: pinch its keys, and hold a letter for its accents. Some programs don't say when a text field was clicked; for those, right-click Yeddin's icon beside the clock and choose **Show the keyboard**.
+**To type,** click into a text field with your hand. A keyboard appears, in English, French or Arabic: pinch its keys, and hold a letter for its accents. Or pinch the microphone and speak: Yeddin writes it without the "um"s, and your voice never leaves the computer. Some programs don't say when a text field was clicked; for those, right-click Yeddin's icon beside the clock and choose **Show the keyboard**.
 
 **When a new version is out,** Yeddin tells you. You can also right-click its icon beside the clock and choose **Check for updates**. Run the new setup without removing anything: it takes the old version's place, and your settings stay.
 
@@ -96,7 +96,7 @@ On Linux, Ctrl+Alt+G works on X11 only, and where the desktop has no place for t
 
 ## Private by design
 
-The camera's picture is read in memory and thrown away. Nothing is recorded, nothing is uploaded, and there is no account. Once a day, Yeddin asks GitHub for the number of its newest version, without saying anything about you; **Check for updates** in the settings switches that off. It uses the internet for nothing else: **Send feedback** only opens a page in your browser. Until 1.1.0, Google's MediaPipe inside it reported to Google that it had been used, without any picture; since 1.1.1 it can't. More in the [privacy page](docs/PRIVACY.md).
+The camera's picture is read in memory and thrown away. Nothing is recorded, nothing is uploaded, and there is no account. Once a day, Yeddin asks GitHub for the number of its newest version, without saying anything about you; **Check for updates** in the settings switches that off. If you want to type by voice, it downloads the speech model once, after asking you; your voice stays on your computer. It uses the internet for nothing else: **Send feedback** only opens a page in your browser. Until 1.1.0, Google's MediaPipe inside it reported to Google that it had been used, without any picture; since 1.1.1 it can't. More in the [privacy page](docs/PRIVACY.md).
 
 ## How well it works
 
@@ -109,6 +109,7 @@ The camera's picture is read in memory and thrown away. Nothing is recorded, not
 | Swipes counted while only pointing | About one every six minutes | 20 people of [IPN Hand](https://gibranbenitez.github.io/IPN_Hand/) the models never saw |
 | Pinches that clicked | 124 of 131, and 1 click without a touch | Two screen recordings of one person |
 | Clicks while only pointing | 11 in 21 minutes; in 3 of them the fingertips did meet | 10 people of IPN Hand |
+| Spoken words written wrong | 6% in English, 16% in French, 23% in standard Arabic | 40 sentences each, read aloud, from [FLEURS](https://huggingface.co/datasets/google/fleurs) |
 | Time to find the hand in a picture | 11 ms, at 30 pictures a second | A 4-core laptop without a graphics card |
 
 The recorded swipes come from only two people, and helped to choose the swipe rule and the model. The pinches helped to set how sure Yeddin must be before it clicks. The first flick after you change direction is the one most often missed. Other hands, cameras and rooms may do worse.

@@ -31,6 +31,8 @@ from yeddin.infrastructure.model_store import HAND_LANDMARKER, ensure_model  # n
 #: What ends up in the folder, by distribution name.
 _SHIPPED = {
     "mediapipe", "numpy", "opencv-contrib-python", "opencv-contrib-python-headless", "pyside6-essentials", "shiboken6",
+    "pywhispercpp", "miniaudio", "cffi", "pycparser", "platformdirs", "tqdm",
+    "requests", "urllib3", "certifi", "idna", "charset-normalizer",
 }  # fmt: skip
 #: Mean difference of a small self-test picture from its reference. Another moment of the animations gives 1 to 3.
 MOST_DIFFERENT = 8.0
@@ -57,7 +59,7 @@ def licences() -> None:
                 shutil.copyfile(path, folder / "-".join(file.parts[-2:]))
     if (python := Path(sys.base_prefix, "LICENSE.txt")).is_file():
         shutil.copyfile(python, target / "python.txt")
-    shutil.copytree(ROOT / "installer" / "licenses", target / "qt")
+    shutil.copytree(ROOT / "installer" / "licenses", target, dirs_exist_ok=True)
     shutil.copyfile(ROOT / "installer" / "THIRD_PARTY.md", target / "THIRD_PARTY.md")
     shutil.copyfile(ROOT / "LICENSE.md", target / "Yeddin.md")
 

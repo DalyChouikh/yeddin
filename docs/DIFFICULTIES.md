@@ -1401,3 +1401,25 @@ Quick pinches in a row count as one for play and pause, and many of these are, s
 - Both recordings are of one person with one camera.
 - Dragging is hardly tested: the recordings hold only one pinch of more than 0.6 s. It lasted 1.6 s and stayed whole.
 - The right click still goes by distance and movement.
+
+## 2026-12-27 · Speaking instead of typing (1.6.0)
+
+**Which model.** Whisper runs on the computer itself and may be used by everyone (MIT). Forty sentences read aloud per language, from Google's FLEURS, for Arabic the Egyptian set, which is in standard Arabic; words wrong / letters wrong:
+
+| | Size | English | French | Arabic (standard) |
+|---|---|---|---|---|
+| base | 82 MB | 10% / 5% | 28% / 12% | 48% / 15% |
+| small | 264 MB | 6% / 3% | 16% / 6% | 23% / 6% |
+
+So it is "small". On four cores, a sentence of 3 to 11 seconds takes it 2.3 to 2.6 s. Read sentences are easier than somebody thinking aloud into a cheap microphone, so in daily use expect more errors than these.
+
+**Tunisian isn't Arabic to it.** Of everyday Tunisian, which mixes in French, "small" gets 83% of the words wrong: it writes a standard Arabic sentence that sounds similar and means something else. It isn't offered for Tunisian.
+
+**Mistakes on the way, and what helped.**
+- **Whisper hears sentences in noise.** From a fan's hum it wrote "I'm going to put the other one in the middle." So it only gets what a small detector (Silero VAD) takes for speech. That one is part of Yeddin, runs in NumPy like the gesture models, and needs 0.2 ms for 32 ms of sound.
+- **A shorter window** makes Whisper several times faster on short sentences, and is often recommended. Here, "base" then repeated whole sentences, and 28% of the English words were wrong instead of 10%. It always gets its 30 seconds.
+- **"Um"s.** Whisper leaves out most of them by itself. The rest goes by lists for each language, with words said twice and commas left over. The first lists also took "3 mm", the second "nous" of "nous nous voyons" and the second "her" of "gave her her book". Of the 120 sentences above, which hold no fillers, the lists now change none. Words that may also mean something ("like", "genre", "يعني") stay, since leaving out a word that was meant is worse.
+- **A pinch was lost** when it came just after "Not now": the question took it while it faded away.
+- **On X11,** a letter that the layout lacks is lent a spare key. Eight of them were enough for the keys of a keyboard, but a sentence in Arabic lends more, each one anew. Now all spare keys take turns.
+
+**What isn't known.** All of this is measured on clean recordings of others. How well it understands somebody in front of a laptop, with fillers and half sentences, still has to be tried.
