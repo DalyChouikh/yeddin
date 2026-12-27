@@ -96,5 +96,6 @@ def test_the_memory_of_a_model_comes_back():
     used = json.loads(ran.stdout.splitlines()[-1])
     warnings.warn(f"MB in use on {sys.platform}: {used}", stacklevel=1)  # to be read in GitHub's log
     for language in ("en", "ar"):
-        assert used[f"voice typing in {language}"] > used["hand tracker too"] + 250
         assert used[f"{language} closed"] < used["hand tracker too"] + 100
+        # It was there before. How much of it counts as Yeddin's differs: 430 to 639 MB for Arabic in five runs on Macs.
+        assert used[f"voice typing in {language}"] > used[f"{language} closed"] + 100

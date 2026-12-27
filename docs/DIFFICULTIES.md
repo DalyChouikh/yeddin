@@ -1500,7 +1500,7 @@ Found by using it: with the Arabic keyboard and an open microphone, a change to 
 | The window, camera off | 279 | 108 | 195 |
 | With the hand tracker | 408 | 176 | 334 |
 | Voice typing, English and French | 1368 | 1054 | 1435 |
-| Voice typing, Arabic | 1193 | 493 | 1258 |
+| Voice typing, Arabic | 1193 | 430 to 639 | 1258 |
 | After voice typing | 425 to 434 | 210 to 213 | 341 |
 
 - **On Linux, 600 MB stayed with the program** (961 after voice typing): its C library keeps what a model has freed for later. One call gives it back. Windows and macOS do that by themselves. A test measures it on all three.
