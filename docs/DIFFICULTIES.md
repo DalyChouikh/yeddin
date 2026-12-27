@@ -1524,3 +1524,27 @@ Found by using it: with the Arabic keyboard and an open microphone, a change to 
 - **Why 0.4 s:** a lone hand is sometimes taken for the other one, in 2.7 % of the pictures and in half of 52 other clips. In 63 of 64 cases that was over sooner.
 - **Why 2 s:** hands that are hard to see come and go. Giving up after one empty picture meant waiting again each time, and an empty picture costs the same either way.
 - The setting is gone, so the author now sees what everyone sees.
+
+## 2026-12-27 · Zoom with both hands (1.7.0)
+
+Pinch with both hands and pull them apart, as two fingers do on a phone. The difficulty isn't the zoom but the click: the mouse hand's pinch clicks, and a click can't be taken back. So the rule had to be: nothing about one hand may change.
+
+**Seeing the second hand without slowing down the first.** MediaPipe looking for two hands takes 18 ms a picture instead of 9. Now the mouse hand is painted over in a copy of every tenth picture, and a second tracker looks there. Once it has found a hand, it looks in every picture. The mouse hand's points stay the same to the last bit, which a test checks. The other hand was found in 97 to 99 % of the pictures it was in, 0.2 s after it came (median).
+
+**When is it a zoom?** Both hands' fingertips have to touch, since about the same moment, and at least one of them has to be seen closing. The click only waits while the other hand is about to close, for 0.2 s at most.
+- In the first version, 25 of 25 zooms began with a click. A click now also gives way when the zoom begins in the same picture.
+- **How far apart may the two pinches begin?** Two strangers were put side by side (48 pairs, 34 minutes, IPN Hand), both gesturing all the time and neither zooming. It is the worst case, not daily use:
+
+| Within | Accidental zooms a minute | Real zooms found |
+|---|---|---|
+| 0.7 s | 0.45 | 61 of 70 |
+| 0.5 s (chosen) | 0.33 | 61 of 70 |
+| 0.4 s | 0.27 | 60 of 70, and one click |
+
+Of the 11 accidental ones at 0.5 s, one passed a whole notch of the wheel. In these pairs 20 of 237 clicks became part of a zoom, and 33 came later, by four pictures (median).
+
+**Real zooms** were put together from public clips: one person's pinching hand and its mirror image, moving apart or together (IPN Hand). Where the fingers are seen to close, 61 of 70 zoomed (87 %), none the wrong way and none with a click. An ordinary click works in 58 of the same 70 (83 %). What fails is hands that sunlight has washed out, for both.
+
+**With one hand, nothing changed:** the author's 131 recorded pinches click 124 times, once without a touch, as in 1.6.0.
+
+**On a Mac** there is no public way to zoom as the trackpad does. The event's private fields are known from open-source programs (Mac Mouse Fix). The first try arrived as a zoom by 0 %: the amount has to be written after the event has been made a gesture, or it is lost. A test on GitHub's Mac opens a window and adds up what it receives.

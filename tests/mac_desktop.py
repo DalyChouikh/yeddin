@@ -139,6 +139,10 @@ def main():  # noqa: PLR0915 - one desktop, one visit
         event = quartz.CGEventCreateKeyboardEvent(None, mac._KEY_CODES["G"], down)
         quartz.CGEventSetFlags(event, 0x40000 | 0x80000)  # control, option
         mac._post(event)
+    for modifier in (59, 58):  # control and option are let go, or the Mac has them held in every test after this
+        event = quartz.CGEventCreateKeyboardEvent(None, modifier, False)
+        quartz.CGEventSetFlags(event, 0)
+        mac._post(event)
     wait(400)
     found["shortcut"] = len(pressed)
     shortcut.stop()

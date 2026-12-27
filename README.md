@@ -27,6 +27,7 @@ One cold evening I wanted to use my computer without taking my hands out from un
 |:-:|---|---|---|
 | <img src="docs/images/hands/point.png" width="56" alt=""> | **Point** | Moves the cursor | **Flick** up or down: next, previous video<br>**Flick** left or right: changes the track |
 | <img src="docs/images/hands/pinch_index.png" width="56" alt=""> | **Pinch** with the index finger | Clicks. Twice for a double click, hold on to drag | Quickly: plays or pauses<br>And pull: scrolls. Throw the page to keep it rolling |
+| <img src="docs/images/hands/pinch_both.png" width="56" alt=""> | **Pinch** with both hands | Pull them apart or bring them together: zooms | The same |
 | <img src="docs/images/hands/pinch_middle.png" width="56" alt=""> | **Tap** the middle finger with the thumb | Right-clicks |  |
 | <img src="docs/images/hands/two_fingers.png" width="56" alt=""> | **V sign**, up or down | Scrolls |  |
 | <img src="docs/images/hands/thumbs_up.png" width="56" alt=""> | **Thumb** up or down | Volume | Volume |
@@ -55,7 +56,7 @@ Yeddin starts asleep. Holding up an open hand wakes it.
 
 To practise again, press **Practice** in the list of gestures.
 
-The app isn't signed with a paid certificate, so Windows may say *Windows protected your PC*. Choose **More info**, then **Run anyway**. To check first that the file was built by this repository, run `gh attestation verify Yeddin-1.6.0-setup.exe --repo DalyChouikh/yeddin`.
+The app isn't signed with a paid certificate, so Windows may say *Windows protected your PC*. Choose **More info**, then **Run anyway**. To check first that the file was built by this repository, run `gh attestation verify Yeddin-1.7.0-setup.exe --repo DalyChouikh/yeddin`.
 
 **Ctrl+Alt+G** switches control off and on from any app. **Closing the window** leaves Yeddin running beside the clock: click its icon to open it, right-click it to quit. If you'd rather have the X quit, choose that in the settings, under Close button.
 

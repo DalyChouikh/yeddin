@@ -2,6 +2,15 @@
 
 What changed in each version, for the people who use Yeddin. The section of a version becomes its release page.
 
+## 1.7.0
+
+**Zoom with both hands.** Pinch with both, and pull them apart to zoom in, or bring them together to zoom out. It works in both modes, in every program that zooms with Ctrl and the mouse wheel: browsers, maps, documents, pictures. On a Mac it is the trackpad's zoom.
+
+- **Pinch with both hands at about the same time.** A hand that holds a cup or a pen doesn't zoom, and the other one goes on clicking.
+- **Your clicks don't get slower.** One only waits, for a fifth of a second at most, while a second hand in the picture is about to pinch too.
+
+- The rows of the gestures list no longer touch when two light up, in the window and in the corner of the screen.
+
 ## 1.6.0
 
 **A keyboard for your hand.** Click into a text field with your hand, and a keyboard appears. Pinch its keys to type into whatever program you are in.

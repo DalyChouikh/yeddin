@@ -61,6 +61,7 @@ Notes for certification (the one connection is true of this package only: the on
 > Pinch with the index finger: click. Twice for a double click, hold on to drag.
 > Tap the middle finger with your thumb: right click.
 > V sign, up or down: scroll.
+> Pinch with both hands and pull them apart: zoom in. Together: zoom out.
 > Click into a text field: a keyboard appears, in English, French or Arabic. Pinch its keys to type.
 > Thumb up or down: volume.
 > Open hand, held: change to swipe mode. There, flick up or down for the next video, flick left or right to change the track, and pinch quickly to pause. For a presentation, a setting makes every flick turn a slide.
@@ -82,6 +83,7 @@ Notes for certification (the one connection is true of this package only: the on
 **Product features**
 
 - Move the cursor, click, right-click, drag and scroll with one hand
+- Zoom with two
 - Type on a keyboard that appears for text fields, in English, French and Arabic
 - Or speak: it writes what you say, and your voice never leaves your computer
 - Turn slides, change the track, and go to the next video with a flick

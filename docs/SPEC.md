@@ -28,6 +28,7 @@ Everything runs locally. No video is stored or sent anywhere.
 | Thumb taps the middle finger (touches it and leaves it again within 1.5 s; 2026-12-26, until then a pinch) | Right click |
 | Thumb + index pinch held, then move | Drag & drop |
 | Double pinch | Double click |
+| Both hands pinch within 0.5 s of each other, then move apart or together (both modes; 2026-12-27) | Zoom: Ctrl and the wheel, five notches when the distance doubles; on a Mac the trackpad's zoom |
 
 ### Scroll, reels, media and volume
 | Gesture | Mode | Action |
@@ -60,7 +61,7 @@ Whether a text field was clicked is asked of the system's accessibility service,
 | Launcher gesture | Shows an on-screen menu of favourite apps; point and pinch to open one |
 | Swipe left / right (window mode) | Switch window (Alt+Tab) |
 | Swipe down with open palm | Show desktop (Win+D) |
-| Custom | Minimize, maximize, screenshot (Win+Shift+S), zoom (Ctrl + / −) |
+| Custom | Minimize, maximize, screenshot (Win+Shift+S) |
 
 ### Custom gestures and profiles
 - **Record your own gesture** in the settings window: about 30 s of examples. A small model retrains on the PC in seconds, and the gesture can be mapped to any action (key combo, app, mouse action).
