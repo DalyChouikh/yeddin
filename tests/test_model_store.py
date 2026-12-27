@@ -2,6 +2,7 @@ import errno
 import hashlib
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from types import SimpleNamespace
 
 import pytest
 
@@ -127,6 +128,20 @@ def test_a_full_disk_is_said_and_not_left_full(tmp_path, shaky):
     with pytest.raises(model_store.DiskFullError):
         ensure_model(shaky, tmp_path, progress)
     assert not list((tmp_path / "a").iterdir())
+
+
+def test_nothing_is_downloaded_onto_a_disk_that_it_would_fill(tmp_path, shaky, monkeypatch):
+    free = model_store._STAYS_FREE + len(PAYLOAD) - 1
+    monkeypatch.setattr(model_store.shutil, "disk_usage", lambda _: SimpleNamespace(free=free))
+    with pytest.raises(model_store.DiskFullError) as told:
+        ensure_models((shaky,), tmp_path, lambda done, total: None)
+    assert (told.value.needed, Shaky.asked) == (free + 1, [])
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "b.bin.part").write_bytes(PAYLOAD[:9000])
+    ensure_models((shaky,), tmp_path, lambda done, total: None)
+    assert Shaky.asked[0] == 9000, "only what is still to come needs room"
+    monkeypatch.setattr(model_store.shutil, "disk_usage", lambda _: SimpleNamespace(free=0))
+    ensure_models((shaky,), tmp_path, lambda done, total: None)
 
 
 def test_what_nobody_wants_any_more_leaves_nothing(tmp_path, shaky):

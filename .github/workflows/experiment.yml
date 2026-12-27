@@ -5,45 +5,24 @@ on:
 permissions:
   contents: read
 jobs:
-  line:
-    name: Slow line ${{ matrix.mbit }} Mbit/s
+  caret:
+    name: ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
-        include:  # about one second of a buffer, as routers and Wi-Fi have
-          - { mbit: 2, limit: 170 }
-          - { mbit: 10, limit: 830 }
-          - { mbit: 50, limit: 4100 }
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with: { python-version: "3.13" }
-      - run: bash experiment/slow_line.sh ${{ matrix.mbit }} ${{ matrix.limit }}
-  windows:
-    name: The app on Windows
+        include:
+          - { name: Chrome fields, exe: 'C:\Program Files\Google\Chrome\Application\chrome.exe', what: "fields fields:today" }
+          - { name: Edge fields, exe: 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', what: "fields fields:today" }
+          - { name: Firefox fields, exe: 'C:\Program Files\Mozilla Firefox\firefox.exe', what: "fields fields:today" }
+          - { name: Chrome caret, exe: 'C:\Program Files\Google\Chrome\Application\chrome.exe', what: "smooth:caret:6000:1:14 smooth:kind:6000:1:14" }
+          - { name: Chrome today, exe: 'C:\Program Files\Google\Chrome\Application\chrome.exe', what: "smooth:today:6000:60:14 smooth:today:1500:60:14 smooth:today:6000:1:14:90" }
+          - { name: Edge caret and today, exe: 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', what: "smooth:caret:6000:1:14 smooth:today:6000:60:14:20" }
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: { python-version: "3.13", cache: pip, cache-dependency-path: "requirements*.txt" }
-      - run: pip install -r requirements-dev.txt psutil
+      - run: pip install -r requirements.txt
       - run: pip install --no-deps -e .
-      - run: python experiment/windows.py probe.jsonl
-      - if: always()
-        run: Get-Content probe.jsonl
-  browser:
-    name: Browsers on Windows
-    runs-on: windows-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with: { python-version: "3.13", cache: pip, cache-dependency-path: "requirements*.txt" }
-      - run: pip install -r requirements-dev.txt
-      - run: pip install --no-deps -e .
-      - run: python experiment/browser.py "C:\Program Files\Google\Chrome\Application\chrome.exe"
-      - if: always()
-        run: python experiment/browser.py "C:\Program Files\Mozilla Firefox\firefox.exe"
+      - run: python experiment/caret.py "${{ matrix.exe }}" ${{ matrix.what }}

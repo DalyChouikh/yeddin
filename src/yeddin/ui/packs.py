@@ -119,7 +119,10 @@ class Pack(QObject):
             return
         except Exception as exc:
             log.warning("The speech model wasn't downloaded: %s", exc)
-            problem = "The disk is full" if isinstance(exc, DiskFullError) else "No connection"
+            problem = "No connection. What has arrived is kept."
+            if isinstance(exc, DiskFullError):
+                room = round(exc.needed / 1e6) or self.model.megabytes
+                problem = f"Not enough room on the disk. {room} MB have to be free."
         if not self._quitting:
             self._fetched.emit(wanted, problem)
 

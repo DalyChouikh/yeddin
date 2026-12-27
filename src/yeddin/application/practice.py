@@ -26,6 +26,7 @@ TARGET_RADIUS = 0.15  # in pad heights
 BUTTON_HALF = (0.22, 0.17)  # 0..1 on both axes
 SCROLL_ENOUGH = 720  # wheel units, either way
 ZOOM_ENOUGH = 240  # the same: about a third larger or smaller
+ZOOM_LEAST, ZOOM_MOST = -790, 600  # the picture is at most twice as large, and never too small to see
 VOLUME_STEP, VOLUME_STEPS = 0.1, 3
 TRACKS = 3
 
@@ -53,6 +54,7 @@ class Step:
     start: ControlState  # the mode it begins in
     leads_to: ControlState | None = None  # the mode that ends it
     through: ControlState | None = None  # a mode it may pass on the way
+    both_hands: bool = False
 
 
 _MOUSE, _SWIPE, _ASLEEP = ControlState.MOUSE, ControlState.SWIPE, ControlState.SLEEPING
@@ -65,15 +67,21 @@ STEPS = (
          "Touch your thumb with the tip of your index finger, then let go.", _MOUSE),
     Step("scroll", Pose.TWO_FINGERS, "vertical", "Two fingers, then move up or down",
          "Index and middle finger apart, the others closed.", _MOUSE),
-    Step("zoom", Pose.PINCH_INDEX, "apart", "Pinch with both hands, pull apart",
-         "Pinch with both at the same moment, then move them.", _MOUSE),
+    Step("zoom", Pose.PINCH_INDEX, "outward", "Pinch with both hands, pull apart",
+         "Pinch with both at the same moment, then move them.", _MOUSE, both_hands=True),
+    Step("zoom_out", Pose.PINCH_INDEX, "inward", "Pinch with both hands, push together",
+         "Begin with your hands apart. Pinch with both, then move them.", _MOUSE, both_hands=True),
     Step("switch", Pose.OPEN_PALM, "hold", "Hold an open hand to switch mode",
          "Spread your fingers, and don't move.", _MOUSE, _SWIPE),
-    Step("track", Pose.POINT, "horizontal", "Point, and flick to the right",
+    Step("track", Pose.POINT, "right", "Point, and flick to the right",
          "Index finger up. Quick and short, like turning a page.", _SWIPE),
+    Step("track_back", Pose.POINT, "left", "Point, and flick to the left",
+         "Quick and short again, the other way.", _SWIPE),
     Step("pause", Pose.PINCH_INDEX, "pinch", "Pinch once, quickly, to pause",
          "Touch and let go at once, without moving your hand.", _SWIPE),
     Step("volume", Pose.THUMBS_UP, "", "Thumb up for more volume", "Close your fingers, thumb to the ceiling.", _SWIPE),
+    Step("volume_down", Pose.THUMBS_DOWN, "", "Thumb down for less volume", "Close your fingers, thumb to the floor.",
+         _SWIPE),
     Step("mute", Pose.FIST, "hold", "Hold a fist to mute", "Close all your fingers, and don't move.", _SWIPE),
     Step("sleep", Pose.OPEN_PALM, "stay", "Keep an open hand up to sleep",
          "First it changes the mode. Keep your hand open and still until it sleeps.", _SWIPE, _ASLEEP, _MOUSE),
@@ -153,7 +161,8 @@ class Practice:
         self._other_since: float | None = None
         self._again_since: float | None = None
         self._both_at = 0.0  # when both hands were last seen, or nobody's, or the step began
-        self._louder = 0
+        self._turned = 0  # how often this step turned the volume its way
+        self._zoom_from: int | None = None  # this step's smallest picture, or its largest if it is to get smaller
 
     @property
     def step(self) -> Step:
@@ -175,8 +184,9 @@ class Practice:
             return
         self._advise(now, status, hands, dominant)
         step, state = self.step, status.state
-        if step.name == "zoom" and now - self._both_at > ONE_HAND_S:
-            self._next()
+        if step.both_hands and now - self._both_at > ONE_HAND_S:
+            while self.step.both_hands:
+                self._next()
             return
         if not self._settled:
             if state is not step.start:
@@ -196,7 +206,8 @@ class Practice:
             self.index += 1
         self.cheering = self._settled = False
         self._since = math.nan
-        self._again_since = None
+        self._again_since = self._zoom_from = None
+        self._turned = 0
         self.tip = ""
 
     def _advise(self, now: float, status: ControlStatus, hands: tuple[Handedness, ...], dominant: Handedness) -> None:
@@ -206,7 +217,7 @@ class Practice:
             self._again_since = now if self._again_since is None else self._again_since
         else:
             self._again_since = None
-        both = self.step.name == "zoom"  # it asks for both hands, so neither is the wrong one
+        both = self.step.both_hands  # so neither is the wrong one
         if hands and dominant not in hands and not both:
             self._other_since = now if self._other_since is None else self._other_since
             if now - self._other_since > OTHER_HAND_S:
@@ -255,17 +266,26 @@ class Practice:
                 before, self.scrolled = self.scrolled, self.scrolled + units
                 return name == "scroll" and abs(before) < SCROLL_ENOUGH <= abs(self.scrolled)
             case "zoom", int(units):
-                before, self.zoomed = self.zoomed, self.zoomed + units
-                return name == "zoom" and abs(before) < ZOOM_ENOUGH <= abs(self.zoomed)
+                return self._zoom(units, {"zoom": 1, "zoom_out": -1}.get(name, 0))
             case "tap", SystemKey() as key:
                 return self._tap(name, key)
         return False
 
+    def _zoom(self, units: int, way: int) -> bool:
+        """``way``: 1 if the picture is to get larger, -1 if smaller. What counts is how far it has come from where it
+        turned, so that who first moved the wrong way needn't make up for that."""
+        if self._zoom_from is None:
+            self._zoom_from = self.zoomed
+        self.zoomed = min(max(self.zoomed + units, ZOOM_LEAST), ZOOM_MOST)
+        self._zoom_from = (min if way > 0 else max)(self._zoom_from, self.zoomed)
+        return way != 0 and abs(self.zoomed - self._zoom_from) >= ZOOM_ENOUGH
+
     def _tap(self, name: str, key: SystemKey) -> bool:
         match key:
             case SystemKey.NEXT_TRACK | SystemKey.PREVIOUS_TRACK:
-                self.track += 1 if key is SystemKey.NEXT_TRACK else -1
-                return name == "track" and key is SystemKey.NEXT_TRACK
+                on = key is SystemKey.NEXT_TRACK
+                self.track += 1 if on else -1
+                return name == ("track" if on else "track_back")
             case SystemKey.PLAY_PAUSE:
                 self.playing = not self.playing
                 return name == "pause"
@@ -273,8 +293,8 @@ class Practice:
                 up = key is SystemKey.VOLUME_UP
                 self.volume = min(max(self.volume + (VOLUME_STEP if up else -VOLUME_STEP), 0.0), 1.0)
                 self.muted = False
-                self._louder += up
-                return name == "volume" and self._louder >= VOLUME_STEPS
+                self._turned += name == ("volume" if up else "volume_down")
+                return self._turned >= VOLUME_STEPS
             case SystemKey.MUTE:
                 self.muted = not self.muted
                 return name == "mute"

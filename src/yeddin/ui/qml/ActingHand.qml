@@ -8,7 +8,7 @@ Item {
     property bool acting: false
     property color color: Theme.ink
     readonly property real travel: height * 0.16
-    readonly property bool both: motion === "apart"      // two smaller hands
+    readonly property bool both: motion === "apart" || motion === "outward" || motion === "inward"     // two smaller hands
     readonly property real half: glyph.palm * 0.72       // of such a hand's width
     property real spread: 0.5                            // from side by side to as far apart as there is room
     readonly property real side: both ? half + 1 + spread * (width / 2 - 2 * half - 1) : 0
@@ -37,6 +37,7 @@ Item {
         color: root.color
         pose: root.pose
         palm: glyph.palm
+        opacity: glyph.opacity
         transform: [
             Scale { origin.x: root.width / 2; xScale: -1 },
             Translate { x: -root.side }
@@ -59,7 +60,9 @@ Item {
         if (motion === "pinch") glyph.pose = way > 0 ? "point" : pose
         else if (motion === "vertical") glyph.y = -way * travel
         else if (motion === "horizontal") glyph.x = way * travel
+        else if (motion === "right" || motion === "left") { glyph.x = (motion === "right" ? way : -way) * travel; glyph.opacity = way > 0 ? 1 : 0.3 }     // the way back is only that
         else if (motion === "apart") spread = way > 0 ? 1 : 0
+        else if (motion === "outward" || motion === "inward") { spread = (motion === "outward") === way > 0 ? 1 : 0; glyph.opacity = way > 0 ? 1 : 0.3 }
         else if (motion === "tilt") glyph.pose = way > 0 ? "thumbs_up" : "thumbs_down"
         else if (motion === "hold") glyph.pose = way > 0 ? "relaxed" : pose
         else if (motion === "stay") glyph.opacity = way > 0 ? 0.35 : 1

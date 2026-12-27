@@ -7,6 +7,8 @@ from PySide6.QtCore import QCoreApplication, QEventLoop
 
 from yeddin.application.voice_typing import Voice
 from yeddin.domain.ports import MicrophoneError
+from yeddin.infrastructure.model_store import DiskFullError
+from yeddin.ui.language import say
 from yeddin.ui.packs import Packs
 from yeddin.ui.voice import VoiceKey
 
@@ -227,10 +229,15 @@ def test_it_says_what_is_wrong(key, packs, speech):
     key.download()
     until(lambda: ended)
     assert (ended, key.pack.state, key.pack.problem) == (
-        [("English, French", "No connection")],
+        [("English, French", "No connection. What has arrived is kept.")],
         "missing",
-        "No connection",
+        "No connection. What has arrived is kept.",
     )
+    speech.problem = DiskFullError("600 MB are free", 1_671_000_000)
+    key.pack.download()
+    until(lambda: len(ended) == 2)
+    assert key.pack.problem == "Not enough room on the disk. 1671 MB have to be free."
+    assert "1671" in say("ar", key.pack.problem)
     speech.problem, speech.there = None, True
     key.press()
     goes(key, "listening")

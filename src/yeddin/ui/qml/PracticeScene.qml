@@ -67,7 +67,7 @@ Rectangle {
             anchors.centerIn: parent
             width: 200; height: 134
             scale: size * scene.unit
-            opacity: scene.step === "zoom" ? 1 : 0
+            opacity: scene.step.startsWith("zoom") ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 300 } }
             Rectangle {
@@ -224,7 +224,7 @@ Rectangle {
                 Icon { anchors.centerIn: parent; size: 28; weight: 3; name: player.playing ? "pause" : "play"; color: scene.step === "pause" && scene.p.cheering ? Theme.onAccent : Theme.ink }
             }
             Item {      // the volume
-                readonly property bool wanted: scene.step === "volume" || scene.step === "mute"
+                readonly property bool wanted: scene.step.startsWith("volume") || scene.step === "mute"
                 readonly property bool muted: scene.p !== null && scene.p.muted
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 238

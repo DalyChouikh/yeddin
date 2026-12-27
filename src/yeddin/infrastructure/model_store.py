@@ -23,6 +23,7 @@ ProgressCallback = Callable[[int, int], None]  # (bytes_done, bytes_total or 0 i
 _CHUNK = 1 << 16
 _AGAIN = 3  # times in a row that nothing arrives, once something has
 _WAIT_S = 2.0
+_STAYS_FREE = 1_000_000_000  # bytes: a computer whose disk fills up stops working as it should
 #: One for each file: who gives up and asks again must not meet the first attempt. Other files don't wait for it, since
 #: a download takes minutes, and the camera needs only the hand model.
 _in_use: dict[str, threading.Lock] = {}
@@ -90,7 +91,11 @@ class DamagedError(ModelStoreError):
 
 
 class DiskFullError(ModelStoreError):
-    """There is no room for the file. What had arrived is gone again."""
+    """There is no room for the file. Either nothing was downloaded, or what had arrived is gone again."""
+
+    def __init__(self, message: str, needed: int = 0) -> None:
+        super().__init__(message)
+        self.needed = needed  # bytes that have to be free, if that is known
 
 
 class PausedError(Exception):
@@ -117,7 +122,8 @@ def ensure_model(
 
 
 def ensure_models(assets: tuple[ModelAsset, ...], directory: Path, progress: ProgressCallback) -> None:
-    """All files of one model. ``progress`` counts them together."""
+    """All files of one model, if there is room for them. ``progress`` counts them together."""
+    _look_for_room(assets, directory)
     total, before = sum(asset.size for asset in assets), 0
 
     def moved(done: int, _: int) -> None:
@@ -126,6 +132,15 @@ def ensure_models(assets: tuple[ModelAsset, ...], directory: Path, progress: Pro
     for asset in assets:
         ensure_model(asset, directory, moved)
         before += asset.size
+
+
+def _look_for_room(assets: tuple[ModelAsset, ...], directory: Path) -> None:
+    files = ((directory / asset.filename, asset.size) for asset in assets)
+    missing = sum(size - min(_size(_part(path)), size) for path, size in files if not path.is_file())
+    needed = missing + _STAYS_FREE
+    directory.mkdir(parents=True, exist_ok=True)
+    if missing and (free := shutil.disk_usage(directory).free) < needed:
+        raise DiskFullError(f"{free / 1e6:.0f} MB are free, and {needed / 1e6:.0f} have to be", needed)
 
 
 def remove_models(assets: tuple[ModelAsset, ...], directory: Path) -> None:
@@ -156,7 +171,7 @@ def sha256_of(path: Path) -> str:
 
 def _download_verified(asset: ModelAsset, dest: Path, progress: ProgressCallback | None, timeout_s: float) -> None:
     log.info("Downloading %s from %s", asset.name, asset.url)
-    part = dest.with_name(dest.name + ".part")
+    part = _part(dest)
     in_vain, waits = 0, False
     try:
         while True:
@@ -205,6 +220,11 @@ def _download_rest(asset: ModelAsset, part: Path, progress: ProgressCallback | N
                     progress(done, total)
     if done < total:
         raise OSError(f"the connection broke after {done} of {total} bytes")
+
+
+def _part(path: Path) -> Path:
+    """Where the file is until all of it has arrived."""
+    return path.with_name(path.name + ".part")
 
 
 def _size(path: Path) -> int:

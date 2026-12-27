@@ -133,11 +133,10 @@ class Tray(QObject):
     def _on_download(self, languages: str, problem: str) -> None:
         """It took minutes, and the user has long been doing something else."""
         if problem:
-            title, text, detail = "Voice typing wasn't downloaded", "%1. What has arrived is kept.", problem
+            self.note(self._say("Voice typing wasn't downloaded"), self._say(problem))
         else:
-            title, detail = "Voice typing is ready", languages
             text = "%1: pinch the microphone on the keyboard, and speak."
-        self.note(self._say(title), self._say(text, say(self._language, detail)))
+            self.note(self._say("Voice typing is ready"), self._say(text, say(self._language, languages)))
 
     @property
     def _language(self) -> str:

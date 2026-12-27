@@ -146,7 +146,7 @@ Sheet {
                     note: loading ? Words.say("%1 %", Math.floor(100 * modelData.progress)) : ""
                     tip: loading ? Words.say("It goes on while this window is closed.")
                         : there ? Words.say("Pinch the microphone on the keyboard, and speak. It takes %1 MB on the disk.", modelData.megabytes)
-                        : modelData.problem ? Words.say("%1. What has arrived is kept.", Words.say(modelData.problem))
+                        : modelData.problem ? Words.say(modelData.problem)
                         : Words.say("For typing by voice. A download of %1 MB, once. Your voice never leaves this computer.", modelData.megabytes)
                     Item {
                         anchors.verticalCenter: parent.verticalCenter
