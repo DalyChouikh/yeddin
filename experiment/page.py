@@ -3,6 +3,8 @@
 
 import http.server
 import json
+import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -67,11 +69,12 @@ for case in sys.argv[2:]:
     profile = tempfile.mkdtemp()
     if "irefox" in name:
         Path(profile, "user.js").write_text(PREFS)
-    if sys.platform == "darwin":
-        extra = ["--args", "--no-first-run", "--no-default-browser-check"] if "Chrome" in name else []
-        subprocess.run(["open", "-a", name, url, *extra])
-    else:
-        subprocess.Popen([name, "-no-remote", "-profile", profile, url])
+    flags = ["-no-remote", "-profile", profile]
+    if "irefox" not in name:
+        flags = [f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check", "--password-store=basic"]
+    quiet = subprocess.DEVNULL
+    program = subprocess.Popen([name, *flags, url], stdin=quiet, stdout=quiet, stderr=quiet, start_new_session=True)
+    print("started", case, flush=True)
     rows.clear()
     took, got, end, clicked = [], None, time.time() + 40, False
     while time.time() < end:
@@ -93,7 +96,7 @@ for case in sys.argv[2:]:
     if fields:
         fields.close()
     if sys.platform == "win32":
-        subprocess.run(["taskkill", "/F", "/T", "/IM", Path(name).name], capture_output=True)
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(program.pid)], capture_output=True)
     else:
-        subprocess.run(["pkill", "-9", *(["-i", "-f"] if sys.platform == "darwin" else ["-x"]), name])
+        os.killpg(program.pid, signal.SIGKILL)
     time.sleep(3)

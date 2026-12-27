@@ -141,7 +141,14 @@ def press(*names):
 
 
 def read():
-    return json.loads(report.read_text())
+    late = time.monotonic() + 2
+    while True:
+        try:
+            return json.loads(report.read_text())
+        except PermissionError:  # Windows, while the other program puts a new one in its place
+            if time.monotonic() > late:
+                raise
+            time.sleep(0.01)
 
 
 def menu_line(*, by_hand):
