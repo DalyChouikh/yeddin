@@ -16,6 +16,7 @@ from yeddin.core.settings import TrackingSettings
 from yeddin.domain.geometry import palm_length
 from yeddin.domain.hand import Hand, Handedness, Landmark
 from yeddin.domain.ports import ImageArray, TouchReader
+from yeddin.infrastructure.quiet_mediapipe import use_quiet_copy
 
 log = logging.getLogger(__name__)
 
@@ -39,6 +40,7 @@ class MediaPipeHandTracker:
     def __init__(
         self, model_path: Path, settings: TrackingSettings, *, mirrored: bool = True, touch: TouchReader | None = None
     ) -> None:
+        use_quiet_copy()
         options = vision.HandLandmarkerOptions(
             base_options=BaseOptions(model_asset_path=str(model_path)),
             running_mode=vision.RunningMode.VIDEO,

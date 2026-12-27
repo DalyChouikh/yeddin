@@ -37,10 +37,6 @@ _SHIPPED = {
 #: Mean difference of a small self-test picture from its reference. Another moment of the animations gives 1 to 3.
 MOST_DIFFERENT = 8.0
 _LICENCE_NAMES = ("license", "licence", "copying", "notice")
-#: MediaPipe tells Google each time it ran: its version, the system, for how long, how many pictures and how fast. There
-#: is no option against it. Yeddin promises that nothing leaves the computer, so its copy gets an address that isn't
-#: one: every system refuses it before a connection is made, and at once. Both have to be equally long.
-_REPORTS_TO, _NOWHERE = b"https://play.googleapis.com/log", b"off://yeddin-sends-it-to-nobody"
 #: The ONNX Runtime that Microsoft publishes for Windows reports to Microsoft, through Windows, under this group
 #: (4f50731a-89cf-4782-b3e0-dce8c90476ba). The one that comes with sherpa-onnx is built without it.
 _TELEMETRY_GROUP = bytes.fromhex("1a73504fcf898247b3e0dce8c90476ba")
@@ -69,16 +65,11 @@ def licences() -> None:
 
 def without_reports() -> None:
     """A copy of MediaPipe's library that reports to nobody, for yeddin.spec."""
-    import mediapipe
+    from yeddin.infrastructure.quiet_mediapipe import quiet_copy
 
     folder = BUILD / "mediapipe"
     shutil.rmtree(folder, ignore_errors=True)
-    folder.mkdir()
-    [library] = (Path(mediapipe.__file__).parent / "tasks" / "c").glob("libmediapipe.*")
-    content = library.read_bytes()
-    if content.count(_REPORTS_TO) != 1 or len(_REPORTS_TO) != len(_NOWHERE):
-        raise SystemExit(f"{library.name} has changed: find out where it sends its reports now (see _REPORTS_TO)")
-    (folder / library.name).write_bytes(content.replace(_REPORTS_TO, _NOWHERE))
+    quiet_copy(folder)
 
 
 def check_no_reports() -> None:

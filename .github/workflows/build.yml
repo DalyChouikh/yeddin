@@ -56,6 +56,15 @@ jobs:
       - name: The same with the package for the Microsoft Store
         if: runner.os == 'Windows'
         run: installer/store/try.ps1
+      - name: Nothing leaves the computer while it follows a hand and turns speech into text
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y -q strace
+          xvfb-run -a -s "-screen 0 1600x900x24" \
+            strace -f -qq --seccomp-bpf -e trace=connect -o connections.txt dist/Yeddin/Yeddin --self-test watched
+          grep "silence read" watched/steps.txt  # the speech model was there
+          grep -c AF_UNIX connections.txt        # strace saw what there was to see
+          if grep AF_INET connections.txt; then exit 1; fi
       - name: Open it, and let it look for a newer version
         if: runner.os == 'Linux'
         run: |

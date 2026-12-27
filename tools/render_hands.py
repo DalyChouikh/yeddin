@@ -26,6 +26,7 @@ from hand3d import INDEX, KNUCKLES, THUMB, Camera, Hand3D
 
 from yeddin.core.paths import models_dir
 from yeddin.infrastructure.model_store import HAND_LANDMARKER, ensure_model
+from yeddin.infrastructure.quiet_mediapipe import use_quiet_copy
 from yeddin.infrastructure.touch_model import cut_out
 
 Array = npt.NDArray[Any]
@@ -56,6 +57,7 @@ def backgrounds(videos: Path) -> Array:
 def _landmarker() -> Any:
     from mediapipe.tasks.python import BaseOptions, vision
 
+    use_quiet_copy()
     path = ensure_model(HAND_LANDMARKER, models_dir())
     options = vision.HandLandmarkerOptions(
         base_options=BaseOptions(model_asset_path=str(path)), num_hands=3, min_hand_detection_confidence=0.4

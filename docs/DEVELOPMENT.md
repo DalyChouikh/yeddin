@@ -87,7 +87,7 @@ GitHub runs them on Windows, Linux and macOS for every push. There they also mov
 
 ## MediaPipe's reports
 
-MediaPipe reports each use to Google, and has no option against it. `installer/build.py` gives the packaged copy of its library an address that leads nowhere, and stops if Google's address is still in the package. When you run Yeddin from its source, MediaPipe is Google's own copy and does report.
+MediaPipe reports each use to Google, and has no option against it. So Yeddin uses a copy of its library whose address leads nowhere (`infrastructure/quiet_mediapipe.py`). `installer/build.py` puts one into the package, and stops if Google's address is still in there. Started from its source, Yeddin makes one in its data folder. Then GitHub runs the packaged app on Linux with every connection watched, and stops if there is one to the internet.
 
 ## Releasing
 
