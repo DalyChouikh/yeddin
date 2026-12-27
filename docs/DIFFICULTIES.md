@@ -1625,16 +1625,18 @@ A friend of the author tried Yeddin on Windows. When the download of the English
 
 - It is one plain connection, and Yeddin changes no setting of the network. What a Wi-Fi driver does under a long download can't be tried there.
 
-**But the search for text fields could.** To bring its keyboard, Yeddin asked Windows' UI Automation each second what has the keyboard. From the first question on, Chromium keeps a second description of the whole page for that, and it goes on doing so after nobody asks any more. A page with 6,000 rows, the longest time that it stood still:
+**But the search for text fields could.** To bring its keyboard, Yeddin asked Windows' UI Automation each second what has the keyboard. From the first question on, Chromium keeps a second description of the whole page for that, and it goes on doing so when nobody asks any more. A page with 6,000 rows, the longest time that it stood still:
 
 | | Not asked | Through UI Automation | For the text cursor |
 |---|---|---|---|
 | Chrome | 16 ms | 3.0 s, 2.8 s | 16 ms |
 | Edge | 16 ms | 2.5 s, 2.3 s | 16 ms |
 
-With 1,500 rows it was 0.3 s. When the page changed all the time, Chrome then showed 75 pictures in two seconds instead of 128, also 90 s after the last question. On a slower computer all of this takes longer. To somebody who watches a web page, that looks like a frozen computer or a lost connection, only on this computer, and closing the browser ends it. Whether it is what the friend saw, nobody can say.
+With 1,500 rows it was 0.3 s. When the page changed all the time, Chrome then showed 75 pictures in two seconds instead of 128, also 90 s after the last question. On a slower computer all of this takes longer. To somebody who watches a web page, that looks like a frozen computer or a lost connection, only on this computer. Whether it is what the friend saw, nobody can say.
 
-**What changed.** Chrome, Edge and every other program made with Chromium (window class `Chrome_WidgetWin_…`) are now asked for their text cursor only, as Windows' magnifier does (`infrastructure/win_caret.py`). It exists only where something can be written. Clicks on 15 kinds of things on a page, in Chrome, Edge, Electron and WebView2: it knew the text fields as UI Automation did, and the number fields too, which that had missed. An answer takes 2 to 15 ms.
+**What changed.** Chrome, Edge and every other program made with Chromium (window class `Chrome_WidgetWin_…`) are now asked for their text cursor only (`infrastructure/win_caret.py`). It exists only where something can be written. Clicks on 15 kinds of things on a page, in Chrome, Edge, Electron and WebView2: it knew the text fields as UI Automation did, and the number fields too, which that had missed. An answer takes 2 to 15 ms.
+
+**Only Chromium on Windows.** The same page with Yeddin asking and without, after the first click: Firefox on all three systems, and Safari and Chrome on a Mac, showed as many pictures either way, and the longest gap was 0.21 s with the questions and 0.22 s without. Chrome on Linux tells the service nothing, and isn't slowed. So nothing changed there.
 
 **What it doesn't tell is how large the field is,** and so whether the click went into it or on a button beside it. That comes from the shape of the mouse, which is another one over text, and from whether the text cursor has moved. GitHub's computers have no mouse to be seen, so only the second is tested there.
 

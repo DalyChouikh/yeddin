@@ -1,8 +1,8 @@
 """Where the text cursor is in Chrome, Edge and every other program made with Chromium, on Windows (ctypes only).
 
-UI Automation knows more. But from the first question on, Chromium keeps a second description of the whole page for it,
-until it is closed: a large page stood still for seconds, and some stayed slow (docs/DIFFICULTIES.md, 2026-12-27). Its
-text cursor it tells anyone, for the magnifier, at no such cost. There is one only where something can be written.
+UI Automation knows more. But from the first question on, Chromium keeps a second description of the whole page for it:
+a large page stood still for seconds, and a busy one stayed slow (docs/DIFFICULTIES.md, 2026-12-27). Its text cursor it
+tells any program at no such cost. There is one only where something can be written.
 """
 
 from __future__ import annotations

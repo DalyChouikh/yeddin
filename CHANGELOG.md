@@ -7,7 +7,7 @@ What changed in each version, for the people who use Yeddin. The section of a ve
 **In your language.** Yeddin now speaks French and Arabic too: the window, the practice, the keyboard, the messages and the menu. It takes your computer's language by itself. To choose another, open the settings: it is the first line.
 
 - **In Arabic, everything runs from right to left.**
-- **Browsers stay fast.** On Windows, a large page in Chrome or Edge could stand still for seconds while Yeddin looked for text fields, and stay slower until the browser was closed. That is over, also for the many programs built like them.
+- **Browsers stay fast.** On Windows, a large page in Chrome or Edge could stand still for seconds because Yeddin looked for text fields, and stay slower afterwards. That is over, also for the many programs built like them.
 - **The keyboard comes for more fields:** in those programs also for numbers, and in an editor wherever you click.
 - **The practice shows both ways:** zoom in and out, next and previous, louder and quieter.
 - **A download needs room.** Voice typing isn't downloaded onto a disk that it would fill, and Yeddin says how much has to be free.
