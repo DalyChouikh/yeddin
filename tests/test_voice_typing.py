@@ -252,17 +252,17 @@ def test_what_was_read_too_early_is_forgotten():
 
 def test_a_model_that_can_follows_the_phrase_while_it_is_said():
     desk = Desk("One.", "Two.")
-    desk.model.follows = True
+    model = desk.model
+    model.follows = True
     desk.voice.start("ar")
-    for _ in range(2):
+    for written in (["One."], ["One.", " Two."]):
+        already = len(model.followed)
         desk.say((1, 0.5))
-        desk.until(desk.voice._heard.empty)
+        desk.until(lambda already=already: len(model.followed) > already)  # though more is still to come
         desk.say((0.45, 0), (0.3, 0.5), (PAUSE_S + 0.1, 0))
-        desk.until(desk.voice._heard.empty)
+        desk.until(lambda written=written: desk.written == written)
     desk.voice.stop()
     desk.ends()
-    assert desk.written == ["One.", " Two."]
-    assert len(desk.model.languages) == 2  # nothing is read in vain
-    assert len(desk.model.followed) > 2
-    for early in desk.model.followed:
-        assert any(np.array_equal(early, phrase[: len(early)]) for phrase in desk.model.phrases)
+    assert len(model.phrases) == 2  # nothing is read in vain
+    for early in model.followed:
+        assert any(np.array_equal(early, phrase[: len(early)]) for phrase in model.phrases)
