@@ -101,6 +101,12 @@ class PracticeOutput:
     def scroll(self, units: int) -> None:
         self.events.append(("scroll", units))
 
+    def zoom(self, units: int) -> None:
+        self.events.append(("zoom", units))
+
+    def end_zoom(self) -> None:
+        pass
+
     def tap(self, key: SystemKey) -> None:
         self.events.append(("tap", key))
 

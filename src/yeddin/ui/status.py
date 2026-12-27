@@ -70,6 +70,7 @@ class StatusModel(QObject):
         shown = (
             self._status.state, self._pose, self._title(), self._detail(), self._expanded, self._status.anchor,
             round(self._status.hold_progress, 2), self._status.button, self._status.features is None,
+            self._status.zooming,
         )  # fmt: skip
         if shown != self._shown:
             self._shown = shown
@@ -98,6 +99,7 @@ class StatusModel(QObject):
     detail = Property(str, _detail, notify=changed)
     pose = Property(str, lambda self: self._pose.value, notify=changed)
     hand = Property(bool, lambda self: self._status.features is not None, notify=changed)
+    zooming = Property(bool, lambda self: self._status.zooming, notify=changed)
     hold = Property(float, lambda self: self._status.hold_progress, notify=changed)
     goal = Property(str, lambda self: self._status.hold_goal.value if self._status.hold_goal else "", notify=changed)
     button = Property(str, lambda self: self._status.button.value if self._status.button else "", notify=changed)

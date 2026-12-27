@@ -53,8 +53,9 @@ class TouchReader(Protocol):
 class HandTracker(Protocol):
     """Finds hands in an (H, W, 3) uint8 **RGB** image. Timestamps must increase strictly."""
 
-    def detect(self, rgb: ImageArray, timestamp_ms: int, wanted: Handedness) -> tuple[Hand, ...]:
-        """``wanted`` is the hand that matters. Others may be among those found, or be all there is."""
+    def detect(self, rgb: ImageArray, timestamp_ms: int, wanted: Handedness, *, both: bool = False) -> tuple[Hand, ...]:
+        """``wanted`` is the hand that matters. Others may be among those found, or be all there is; with ``both``, the
+        user's other hand is looked for as well."""
         ...
 
     def close(self) -> None: ...
@@ -120,6 +121,14 @@ class PointerOutput(Protocol):
 
     def scroll(self, units: int) -> None:
         """Turn the wheel where the cursor is: 120 units is one notch, positive scrolls up (away from the user)."""
+        ...
+
+    def zoom(self, units: int) -> None:
+        """Zoom where the cursor is, in if positive: 120 units is as much as one notch of the wheel with Ctrl held."""
+        ...
+
+    def end_zoom(self) -> None:
+        """No more of it comes for now. To be called once after ``zoom``, or a key may stay pressed."""
         ...
 
     def close(self) -> None:

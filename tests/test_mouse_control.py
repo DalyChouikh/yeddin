@@ -34,6 +34,12 @@ class RecordingPointer:
     def scroll(self, units):
         self.events.append(("scroll", units))
 
+    def zoom(self, units):
+        self.events.append(("zoom", units))
+
+    def end_zoom(self):
+        self.events.append(("zoom ends",))
+
     def close(self):
         pass
 

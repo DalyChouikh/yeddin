@@ -25,10 +25,10 @@ from typing import Any
 
 from yeddin.domain.ports import EditKey, MouseButton, NotInLayoutError, SystemKey
 from yeddin.infrastructure.display import Display, around
+from yeddin.infrastructure.wheel import Wheel
 
 log = logging.getLogger(__name__)
 
-NOTCH = 120  # wheel units
 _BUTTONS = {MouseButton.LEFT: 1, MouseButton.RIGHT: 3}
 _WHEEL_UP, _WHEEL_DOWN = 4, 5
 #: Keysyms (X11/keysymdef.h, X11/XF86keysym.h).
@@ -44,6 +44,7 @@ _KEYSYMS = {
 }
 _EDIT_KEYSYMS = {EditKey.BACKSPACE: 0xFF08, EditKey.ENTER: 0xFF0D, EditKey.LEFT: 0xFF51, EditKey.RIGHT: 0xFF53}
 _SHIFT_L, _LEVEL3 = 0xFFE1, 0xFE03  # the keys for a layout's second and third characters
+_CONTROL_L = 0xFFE3
 _LATIN_9 = {0x13BC: "Œ", 0x13BD: "œ", 0x13BE: "Ÿ", 0x20AC: "€"}
 _MODIFIERS = {"shift": 1 << 0, "ctrl": 1 << 2, "alt": 1 << 3, "win": 1 << 6}
 _CAPS_LOCK, _NUM_LOCK = 1 << 1, 1 << 4
@@ -183,21 +184,6 @@ class Connection:
             self.display = None
 
 
-class Wheel:
-    """Turns wheel units into whole notches, keeping the rest for the next time."""
-
-    def __init__(self) -> None:
-        self._rest = 0
-
-    def notches(self, units: int) -> int:
-        if units * self._rest < 0:
-            self._rest = 0  # the other way: what was left of this way doesn't count against it
-        self._rest += units
-        whole = int(self._rest / NOTCH)
-        self._rest -= whole * NOTCH
-        return whole
-
-
 class XTestPointer:
     """Implements the ``PointerOutput`` port on X11."""
 
@@ -206,7 +192,7 @@ class XTestPointer:
         if not self._c.can_fake_input():
             raise OSError("The X server has no XTEST extension")
         self._display = self._c.display_under_cursor()
-        self._wheel = Wheel()
+        self._wheel, self._zoom, self._ctrl = Wheel(), Wheel(), False
         log.info("Driving the display %s", self._display)
 
     @property
@@ -225,13 +211,31 @@ class XTestPointer:
         self._button(_BUTTONS[button], False)
 
     def scroll(self, units: int) -> None:
-        notches = self._wheel.notches(units)
+        self._turn(self._wheel.notches(units))
+
+    def zoom(self, units: int) -> None:
+        if notches := self._zoom.notches(units):
+            self._hold_ctrl(True)
+            self._turn(notches)
+
+    def end_zoom(self) -> None:
+        self._zoom = Wheel()
+        self._hold_ctrl(False)
+
+    def close(self) -> None:
+        self.end_zoom()
+        self._c.close()
+
+    def _turn(self, notches: int) -> None:
         for _ in range(abs(notches)):
             for down in (True, False):
                 self._button(_WHEEL_UP if notches > 0 else _WHEEL_DOWN, down)
 
-    def close(self) -> None:
-        self._c.close()
+    def _hold_ctrl(self, down: bool) -> None:
+        if down is not self._ctrl and self._c.display:
+            self._ctrl = down
+            self._c.test.XTestFakeKeyEvent(self._c.display, self._c.keycode(_CONTROL_L), down, 0)
+            self._c.flush()
 
     def _button(self, button: int, down: bool) -> None:
         if self._c.display:

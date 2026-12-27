@@ -44,7 +44,9 @@ class Session:
         frame = self._engine.step()
         if frame is None:
             return None
-        return SessionFrame(frame, self._control.update(frame.tracking))
+        status = self._control.update(frame.tracking)
+        self._engine.both_hands = status.state in (ControlState.MOUSE, ControlState.SWIPE)
+        return SessionFrame(frame, status)
 
     def close(self) -> None:
         try:

@@ -27,6 +27,7 @@ from functools import cache
 
 from yeddin.domain.ports import ControlNotAllowedError, EditKey, MouseButton, NotInLayoutError, SystemKey
 from yeddin.infrastructure.display import ABSOLUTE_MAX, Display
+from yeddin.infrastructure.wheel import NOTCH, Wheel
 
 log = logging.getLogger(__name__)
 
@@ -59,13 +60,12 @@ _KEYS = {
     SystemKey.NEXT_PAGE: 109,
 }
 _EDIT_KEYS = {EditKey.BACKSPACE: 14, EditKey.ENTER: 28, EditKey.LEFT: 105, EditKey.RIGHT: 106}
-_SHIFT, _ALTGR = 42, 100
+_SHIFT, _ALTGR, _CTRL = 42, 100, 29
 _X_OFFSET = 8  # an X keycode is the kernel's plus this
 # linux/uinput.h
 UI_DEV_CREATE, UI_DEV_SETUP, UI_ABS_SETUP = 0x5501, 0x405C5503, 0x401C5504
 UI_SET_EVBIT, UI_SET_KEYBIT, UI_SET_RELBIT, UI_SET_ABSBIT = 0x40045564, 0x40045565, 0x40045566, 0x40045567
 _BUS_VIRTUAL, _VENDOR = 0x06, 0x4753  # "GS"
-NOTCH = 120
 
 
 def _open() -> int:
@@ -127,7 +127,7 @@ def _mouse() -> Device:
 
 @cache
 def _keyboard() -> Device:
-    return Device("Yeddin keys", 2, _KEYS.values(), pointer=False)
+    return Device("Yeddin keys", 2, [*_KEYS.values(), _CTRL], pointer=False)
 
 
 class UInputPointer:
@@ -135,7 +135,8 @@ class UInputPointer:
 
     def __init__(self, display: Display) -> None:
         self._device, self._display = _mouse(), display
-        self._rest = 0
+        self._keys = _keyboard()  # it has the Ctrl key
+        self._wheel, self._zoom, self._ctrl = Wheel(), Wheel(), False
         log.info("Driving the display %s", display)
 
     @property
@@ -155,14 +156,26 @@ class UInputPointer:
     def scroll(self, units: int) -> None:
         if not units:
             return
-        self._rest += units  # programs that don't know fine scrolling get the whole notches
-        notches = int(self._rest / NOTCH)
-        self._rest -= notches * NOTCH
+        notches = self._wheel.notches(units)  # for programs that don't know fine scrolling
         whole = ((EV_REL, REL_WHEEL, notches),) if notches else ()
         self._device.send((EV_REL, REL_WHEEL_HI_RES, units), *whole)
 
+    def zoom(self, units: int) -> None:
+        if notches := self._zoom.notches(units):
+            self._hold_ctrl(True)
+            self._device.send((EV_REL, REL_WHEEL_HI_RES, notches * NOTCH), (EV_REL, REL_WHEEL, notches))
+
+    def end_zoom(self) -> None:
+        self._zoom = Wheel()
+        self._hold_ctrl(False)
+
     def close(self) -> None:
-        pass
+        self.end_zoom()
+
+    def _hold_ctrl(self, down: bool) -> None:
+        if down is not self._ctrl:
+            self._ctrl = down
+            self._keys.send((EV_KEY, _CTRL, int(down)))
 
 
 class UInputKeys:

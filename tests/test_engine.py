@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from yeddin.application.engine import IDLE_AFTER_MS, IDLE_EVERY, MAX_CONSECUTIVE_MISSES, TrackingEngine, to_rgb, zoomed
+from yeddin.application.gesture_control import ControlState, ControlStatus
 from yeddin.application.session import Session
 from yeddin.domain.hand import NUM_LANDMARKS, Hand, Handedness
 from yeddin.domain.ports import FrameSourceError
@@ -30,11 +31,12 @@ class FakeSource:
 
 class FakeTracker:
     def __init__(self):
-        self.seen, self.wanted = [], []
+        self.seen, self.wanted, self.both = [], [], []
         self.closed = False
 
-    def detect(self, rgb, timestamp_ms, wanted):
+    def detect(self, rgb, timestamp_ms, wanted, *, both=False):
         self.wanted.append(wanted)
+        self.both.append(both)
         self.seen.append((rgb.copy(), timestamp_ms))
         pts = np.zeros((NUM_LANDMARKS, 3), np.float32)
         return (Hand(pts, pts, Handedness.RIGHT, 0.95),)
@@ -83,7 +85,7 @@ def test_without_a_hand_it_searches_fewer_pictures_until_one_appears():
     class Comes(FakeTracker):
         there = False
 
-        def detect(self, rgb, timestamp_ms, wanted):
+        def detect(self, rgb, timestamp_ms, wanted, *, both=False):
             hands = super().detect(rgb, timestamp_ms, wanted)
             return hands if self.there else ()
 
@@ -110,7 +112,11 @@ def test_other_settings_change_which_hand_is_looked_for():
     tracker = FakeTracker()
     left, right = (
         SimpleNamespace(
-            mouse_hand=hand, enabled=True, set_enabled=lambda _: None, close=lambda: None, update=lambda _: 0
+            mouse_hand=hand,
+            enabled=True,
+            set_enabled=lambda _: None,
+            close=lambda: None,
+            update=lambda _: ControlStatus(ControlState.MOUSE),
         )
         for hand in (Handedness.LEFT, Handedness.RIGHT)
     )
@@ -119,6 +125,15 @@ def test_other_settings_change_which_hand_is_looked_for():
     session.replace_control(right)
     session.step()
     assert tracker.wanted == [Handedness.LEFT, Handedness.RIGHT]
+
+
+def test_the_other_hand_is_looked_for_only_while_yeddin_is_awake():
+    tracker, states = FakeTracker(), iter(("sleeping", "mouse", "swipe", "disabled", "mouse"))
+    control = SimpleNamespace(update=lambda _: ControlStatus(ControlState(next(states))), close=lambda: None)
+    session = Session(TrackingEngine(FakeSource([_bgr_frame()] * 5), tracker), control)
+    for _ in range(5):
+        session.step()
+    assert tracker.both == [False, False, True, True, False]
 
 
 def test_missing_frames_eventually_raise():

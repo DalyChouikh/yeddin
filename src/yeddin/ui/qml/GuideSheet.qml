@@ -7,7 +7,7 @@ Sheet {
     property string mode: "mouse"
     readonly property var rows: { app.options; return app.hintsFor(mode) }
     sheetWidth: 384
-    readonly property int rowHeight: 45     // eight rows stay clear of the status at the top of a window of the usual size
+    readonly property int rowHeight: 40     // nine rows stay clear of the status at the top of a window of the usual size
     sheetHeight: 74 + rows.length * rowHeight + 62
     Behavior on sheetHeight { SpringAnimation { spring: 4; damping: 0.42 } }
     onOpenChanged: if (open) mode = status.mode === "swipe" ? "swipe" : "mouse"
@@ -46,7 +46,7 @@ Sheet {
                     width: list.width; height: sheet.rowHeight
                     hint: modelData
                     accent: sheet.mode === "swipe" ? Theme.swipe : Theme.mouse
-                    lit: sheet.open && sheet.status.mode === sheet.mode && (sheet.status.pose === hint.pose || (hint.pose === "thumbs_up" && sheet.status.pose === "thumbs_down")) && sheet.status.hand
+                    lit: sheet.open && sheet.status.mode === sheet.mode && sheet.status.hand && (sheet.status.zooming ? hint.motion === "apart" : hint.motion !== "apart" && (sheet.status.pose === hint.pose || (hint.pose === "thumbs_up" && sheet.status.pose === "thumbs_down")))
                 }
             }
         }

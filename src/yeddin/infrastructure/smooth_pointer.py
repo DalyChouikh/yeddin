@@ -62,6 +62,15 @@ class SmoothPointer:
         with self._lock:
             self._inner.scroll(units)
 
+    def zoom(self, units: int) -> None:
+        with self._lock:
+            self._arrive()
+            self._inner.zoom(units)
+
+    def end_zoom(self) -> None:
+        with self._lock:
+            self._inner.end_zoom()
+
     def close(self) -> None:
         """Stop the thread, with the cursor where it was sent."""
         self._closed.set()

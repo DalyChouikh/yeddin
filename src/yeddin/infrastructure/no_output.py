@@ -20,6 +20,12 @@ class NullPointer:
     def scroll(self, units: int) -> None:
         pass
 
+    def zoom(self, units: int) -> None:
+        pass
+
+    def end_zoom(self) -> None:
+        pass
+
     def close(self) -> None:
         pass
 

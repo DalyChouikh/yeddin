@@ -69,6 +69,7 @@ class TrackingEngine:
         self._mirror = mirror
         self._zoom = zoom
         self.mouse_hand = mouse_hand
+        self.both_hands = False  # whether the other one matters too
         self._clock_ms = clock_ms
         self._rate = RateMeter(alpha=0.1)
         self._latency = Ema(alpha=0.1)
@@ -102,7 +103,7 @@ class TrackingEngine:
             nothing = TrackingResult(timestamp_ms=timestamp, hands=(), inference_ms=0.0)
             return FrameResult(rgb, nothing, fps=self._rate.tick(), inference_ms=self._latency.value)
         started = time.perf_counter()
-        hands = self._tracker.detect(rgb, timestamp, self.mouse_hand)
+        hands = self._tracker.detect(rgb, timestamp, self.mouse_hand, both=self.both_hands)
         inference_ms = (time.perf_counter() - started) * 1000.0
         if hands:
             self._hand_at = timestamp

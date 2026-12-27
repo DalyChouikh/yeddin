@@ -8,6 +8,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+import cv2
 import mediapipe as mp
 import numpy as np
 from mediapipe.tasks.python import BaseOptions, vision
@@ -26,6 +27,13 @@ log = logging.getLogger(__name__)
 _WRONG_HAND_MS = 400
 #: How long the picture has to be empty before one hand is enough again. Until then, two cost nothing extra.
 _EMPTY_MS = 2000
+#: While the mouse hand is there, the other one is looked for in every so many pictures (0.27 s), and once it is found
+#: in every one. A look costs as much as the mouse hand does, 9 ms.
+_LOOK_EVERY = 8
+#: Around the mouse hand, this much is painted over for that, in palm lengths; a hand nearer than this to its middle is
+#: what is left of it.
+_COVER, _SAME = 0.25, 0.7
+_GREY = (110, 110, 110)
 #: Fingertips this far apart in the picture, in palm lengths, don't touch, so nobody needs to look.
 _FAR_APART = 0.8
 _SWAP = {Handedness.LEFT: Handedness.RIGHT, Handedness.RIGHT: Handedness.LEFT}
@@ -44,6 +52,9 @@ class MediaPipeHandTracker:
     would never be found. Then a second landmarker looks for two, until the picture stays empty. It isn't given up
     earlier, because the first one would find the hand anew, at a slightly different place.
 
+    With ``both``, the other hand is found by a landmarker of its own, in a picture where the mouse hand is painted
+    over. So the mouse hand is found exactly as if it were alone: the cursor doesn't jump when the other one appears.
+
     With ``touch``, each hand also says whether its thumb and index touch: only the picture shows it.
     """
 
@@ -58,6 +69,8 @@ class MediaPipeHandTracker:
         self._two: Any = None
         self._wrong_since: int | None = None
         self._seen_at = 0  # by the second landmarker
+        self._beside: Any = None  # the one for the other hand
+        self._beside_there, self._unlooked = False, 0
         log.info("Hand landmarker ready")
 
     def _landmarker(self, hands: int) -> Any:
@@ -71,12 +84,16 @@ class MediaPipeHandTracker:
         )
         return vision.HandLandmarker.create_from_options(options)
 
-    def detect(self, rgb: ImageArray, timestamp_ms: int, wanted: Handedness) -> tuple[Hand, ...]:
+    def detect(self, rgb: ImageArray, timestamp_ms: int, wanted: Handedness, *, both: bool = False) -> tuple[Hand, ...]:
         # MediaPipe rejects non-increasing timestamps; guard against clock ties.
         timestamp_ms = max(timestamp_ms, self._last_timestamp + 1)
         self._last_timestamp = timestamp_ms
         image = mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(rgb))
         hands = self._find(image, timestamp_ms, wanted)
+        if both and self._two is None and len(hands) == 1 and hands[0].handedness is wanted:
+            hands += self._look_beside(image.numpy_view(), timestamp_ms, hands[0])
+        else:
+            self._beside_there = False
         if self._touch is None:
             return hands
         return tuple(look_at(hand, rgb, self._touch, mirrored=self._mirrored) for hand in hands)
@@ -98,6 +115,24 @@ class MediaPipeHandTracker:
             self._forget_two()
         return hands
 
+    def _look_beside(self, rgb: ImageArray, now: int, hand: Hand) -> tuple[Hand, ...]:
+        """The other hand, if it is there."""
+        self._unlooked += 1
+        if not self._beside_there and self._unlooked < _LOOK_EVERY:
+            return ()
+        self._unlooked = 0
+        if self._beside is None:
+            self._beside = self._landmarker(hands=1)
+        rest = mp.Image(image_format=mp.ImageFormat.SRGB, data=without(hand, rgb))
+        here, palm = hand.image_points()[:, :2].mean(axis=0), palm_length(hand.image_points())
+        others = [
+            replace(other, handedness=_SWAP[hand.handedness])  # whatever it looks like: the first one is the mouse hand
+            for other in self._run(self._beside, rest, now)
+            if float(np.linalg.norm(other.image_points()[:, :2].mean(axis=0) - here)) > _SAME * palm
+        ]
+        self._beside_there = bool(others)
+        return tuple(others)
+
     def _forget_two(self) -> None:
         if self._two is not None:
             self._two.close()
@@ -115,6 +150,8 @@ class MediaPipeHandTracker:
 
     def close(self) -> None:
         self._forget_two()
+        if self._beside is not None:
+            self._beside.close()
         self._one.close()
 
     def _to_hand(self, points: Sequence[Any], world: Sequence[Any], categories: Sequence[Any], aspect: float) -> Hand:
@@ -126,6 +163,17 @@ class MediaPipeHandTracker:
             score=float(best.score),
             aspect=aspect,
         )
+
+
+def without(hand: Hand, rgb: ImageArray) -> ImageArray:
+    """The picture with the hand painted over."""
+    height, width = rgb.shape[:2]
+    outline = cv2.convexHull(hand.landmarks[:, :2] * np.array((width, height), np.float32)).astype(np.int32)
+    around = max(round(2 * _COVER * palm_length(hand.image_points()) * height), 1)
+    covered = rgb.copy()
+    cv2.fillConvexPoly(covered, outline, _GREY)
+    cv2.polylines(covered, [outline], isClosed=True, color=_GREY, thickness=around)
+    return covered
 
 
 def look_at(hand: Hand, rgb: ImageArray, touch: TouchReader, *, mirrored: bool) -> Hand:

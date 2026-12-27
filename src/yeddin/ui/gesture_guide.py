@@ -14,9 +14,10 @@ class Hint:
     pose: str  # the hand to draw, and the pose that lights this row up
     gesture: str
     action: str
-    motion: str = ""  # how the drawn hand moves: "pinch", "vertical", "horizontal", "hold", "tilt"
+    motion: str = ""  # how the drawn hand moves: "pinch", "vertical", "horizontal", "hold", "tilt", "apart"
 
 
+_ZOOM = Hint(Pose.PINCH_INDEX, "Pinch with both hands", "Zoom", "apart")
 _ALWAYS = (
     Hint(Pose.THUMBS_UP, "Thumb up or down", "Volume", "tilt"),
     Hint(Pose.FIST, "Hold a fist", "Mute", "hold"),
@@ -29,6 +30,7 @@ HINTS: dict[ControlState, tuple[Hint, ...]] = {
         Hint(Pose.PINCH_INDEX, "Pinch", "Click, drag", "pinch"),
         Hint(Pose.PINCH_MIDDLE, "Tap the middle finger", "Right click", "pinch"),
         Hint(Pose.TWO_FINGERS, "V, up or down", "Scroll", "vertical"),
+        _ZOOM,
         *_ALWAYS,
     ),
     ControlState.SWIPE: (
@@ -36,6 +38,7 @@ HINTS: dict[ControlState, tuple[Hint, ...]] = {
         Hint(Pose.POINT, "Flick left or right", "Change track", "horizontal"),
         Hint(Pose.PINCH_INDEX, "Pinch quickly", "Play, pause", "pinch"),
         Hint(Pose.PINCH_INDEX, "Pinch and pull", "Scroll", "vertical"),
+        _ZOOM,
         *_ALWAYS,
     ),
     ControlState.SLEEPING: (Hint(Pose.OPEN_PALM, "Hold an open hand", "Wake", "hold"),),
@@ -45,6 +48,7 @@ _SLIDES = (  # swipe mode, when it is for slides
     Hint(Pose.POINT, "Flick right or up", "Next slide", "horizontal"),
     Hint(Pose.POINT, "Flick left or down", "Previous slide", "horizontal"),
     Hint(Pose.PINCH_INDEX, "Pinch and pull", "Scroll", "vertical"),
+    _ZOOM,
     *_ALWAYS,
 )
 TITLES = {

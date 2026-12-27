@@ -19,7 +19,8 @@ from yeddin.domain.ports import ControlNotAllowedError, MouseButton, NotInLayout
 from yeddin.infrastructure import uinput
 from yeddin.infrastructure.camera import linux_cameras
 from yeddin.infrastructure.display import Display
-from yeddin.infrastructure.x11 import Connection, Wheel, XHotkey, XTestKeys, XTestPointer, XTestText
+from yeddin.infrastructure.wheel import Wheel
+from yeddin.infrastructure.x11 import Connection, XHotkey, XTestKeys, XTestPointer, XTestText
 
 WIDTH, HEIGHT = 1280, 720
 
@@ -127,6 +128,23 @@ def test_clicks_drags_and_the_wheel_reach_the_program_under_the_cursor(program):
     assert buttons[0][1] == pytest.approx(320, abs=1)
     assert buttons[1][1] == pytest.approx(640, abs=1), "the drag ends where the cursor went"
     pointer.close()
+
+
+def test_a_zoom_holds_ctrl_until_it_ends(program):
+    pointer = XTestPointer()
+    pointer.move_to(0.5, 0.5)
+    for units in (60, 60, 120, -60, -60):
+        pointer.zoom(units)
+    pointer.end_zoom()
+    pointer.end_zoom()
+    pointer.scroll(120)
+    pointer.zoom(120)
+    pointer.close()  # the camera stops in the middle of it
+    heard = [(kind, code) for kind, _, _, code in program.heard() if kind != Listener.MOTION]
+    down, up = ((kind, program.c.keycode(CONTROL)) for kind in (Listener.KEY_PRESS, Listener.KEY_RELEASE))
+    turn = [(Listener.PRESS, 4), (Listener.RELEASE, 4)]
+    back = [(Listener.PRESS, 5), (Listener.RELEASE, 5)]
+    assert heard == [down, *turn, *turn, *back, up, *turn, down, *turn, up]
 
 
 def test_small_turns_of_the_wheel_add_up():
@@ -277,6 +295,8 @@ def test_the_kernel_takes_our_devices_and_passes_everything_on():
     pointer.scroll(-90)
     pointer.scroll(-90)
     keys.tap(SystemKey.NEXT_PAGE)
+    pointer.zoom(120)
+    pointer.end_zoom()
 
     def read(fd):
         data = os.read(fd, 24 * 64)
@@ -288,8 +308,9 @@ def test_the_kernel_takes_our_devices_and_passes_everything_on():
     assert moved[2:] == [
         (uinput.EV_KEY, 0x110, 1), (uinput.EV_KEY, 0x110, 0), (uinput.EV_REL, uinput.REL_WHEEL_HI_RES, -90),
         (uinput.EV_REL, uinput.REL_WHEEL_HI_RES, -90), (uinput.EV_REL, uinput.REL_WHEEL, -1),
+        (uinput.EV_REL, uinput.REL_WHEEL_HI_RES, 120), (uinput.EV_REL, uinput.REL_WHEEL, 1),
     ]  # fmt: skip
-    assert read(board) == [(uinput.EV_KEY, 109, 1), (uinput.EV_KEY, 109, 0)]
+    assert read(board) == [(uinput.EV_KEY, key, down) for key in (109, 29) for down in (1, 0)], "the page key, Ctrl"
 
 
 @needs_uinput

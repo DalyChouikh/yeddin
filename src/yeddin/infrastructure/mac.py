@@ -60,6 +60,14 @@ YEDDIN_TAG = 0x59454444  # "YEDD", so Yeddin's own events can be told apart
 
 #: A notch of the wheel is 120 units, and about 100 pixels in a browser.
 PIXELS_PER_UNIT = 100 / 120
+#: A pinch on the trackpad. Apple has no public way to build one, so these are the numbers that its own events have:
+#: the kind of event, its fields for the kind of gesture, how far it has come and how much it zooms.
+_KIND_FIELD, _GESTURE = 55, 29
+_GESTURE_FIELD, _ZOOM = 110, 8
+_PHASE_FIELD, _BEGAN, _CHANGED, _ENDED = 132, 1, 2, 4
+_MAGNIFICATION_FIELD = 113
+#: What a notch of the wheel zooms: five of them double the size, as in a browser's steps from 100 to 200%.
+NOTCHES_TO_DOUBLE = 5
 #: Another press this soon and this near, in points, is part of the same double or triple click.
 DOUBLE_CLICK_S, DOUBLE_CLICK_NEAR = 0.5, 5.0
 
@@ -124,6 +132,8 @@ def _quartz() -> CDLL:
     q.CGWindowListCopyWindowInfo.restype = c_void_p
     q.CGEventSetFlags.argtypes, q.CGEventSetFlags.restype = (c_void_p, ctypes.c_uint64), None
     q.CGEventSetIntegerValueField.argtypes = (c_void_p, c_uint32, c_int64)
+    q.CGEventSetDoubleValueField.argtypes = (c_void_p, c_uint32, c_double)
+    q.CGEventSetDoubleValueField.restype = None
     q.CGEventPost.argtypes = (c_uint32, c_void_p)
     q.CGEventPost.restype = None
     q.CFRelease.argtypes, q.CFRelease.restype = (c_void_p,), None
@@ -331,6 +341,7 @@ class QuartzPointer:
         self._held: MouseButton | None = None
         self._clicks = Clicks()
         self._rest = 0.0
+        self._zooming = False
         log.info("Driving the display %s", self._display)
 
     @property
@@ -360,8 +371,25 @@ class QuartzPointer:
         if pixels:
             _post(_quartz().CGEventCreateScrollWheelEvent2(None, _PIXELS, 1, pixels, 0, 0))
 
+    def zoom(self, units: int) -> None:
+        """As two fingers on the trackpad do, which programs on a Mac know, and Ctrl with the wheel they don't."""
+        if not self._zooming:
+            self._zooming = True
+            self._pinch(_BEGAN, 0.0)
+        self._pinch(_CHANGED, 2 ** (units / 120 / NOTCHES_TO_DOUBLE) - 1)
+
+    def end_zoom(self) -> None:
+        if self._zooming:
+            self._zooming = False
+            self._pinch(_ENDED, 0.0)
+
     def close(self) -> None:
-        pass
+        self.end_zoom()
+
+    def _pinch(self, phase: int, magnification: float) -> None:
+        event = _quartz().CGEventCreate(None)
+        _quartz().CGEventSetDoubleValueField(event, _MAGNIFICATION_FIELD, magnification)
+        _post(event, {_KIND_FIELD: _GESTURE, _GESTURE_FIELD: _ZOOM, _PHASE_FIELD: phase})
 
     def _mouse(self, kind: int, button: MouseButton, fields: dict[int, int]) -> None:
         _post(_quartz().CGEventCreateMouseEvent(None, kind, self._at, _NUMBER[button]), fields)

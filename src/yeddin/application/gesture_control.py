@@ -14,7 +14,8 @@ States
   back to mouse mode.
   The hand leaving the image doesn't put it to sleep: watching reels, the hand rests between swipes.
 In both modes, thumbs up or down held changes the volume, a fist held still for ``mute_hold_s`` switches the sound off
-or on again, and an open palm kept up for ``sleep_hold_s`` after it switched the mode puts Yeddin to sleep.
+or on again, an open palm kept up for ``sleep_hold_s`` after it switched the mode puts Yeddin to sleep, and two pinching
+hands zoom as they move apart or together (``yeddin.application.zoom``).
 
 Why the fist mutes and the open palm sleeps (2026-12-25; until then the fist slept): a fist is what most of the other
 apps use to mute. An open hand resting in view was the most common accident, and now the worst it does is to put Yeddin
@@ -43,20 +44,20 @@ from __future__ import annotations
 
 import math
 import threading
-from collections import deque
 from dataclasses import dataclass
 from enum import StrEnum
-from itertools import pairwise
 from typing import Protocol
 
 from yeddin.application.gesture_recognition import Recognition
 from yeddin.application.mouse_control import CursorControl, Point, knuckle_centre
 from yeddin.application.pinch import PinchDetector
 from yeddin.application.scrolling import NOTCH, DragScroll
+from yeddin.application.speed import PACE_FRAMES, PACE_S, Speed, palm_in_image
+from yeddin.application.zoom import OtherHand, Zoom
 from yeddin.core.settings import ControlSettings
 from yeddin.domain.geometry import HandFeatures, hand_features
-from yeddin.domain.gestures import Pose, PoseReading, fingers_meet
-from yeddin.domain.hand import Hand, Handedness, Landmark, TrackingResult
+from yeddin.domain.gestures import STILL, Pose, PoseReading, fingers_meet
+from yeddin.domain.hand import Hand, Handedness, TrackingResult
 from yeddin.domain.ports import KeyOutput, MouseButton, PointerOutput, PoseClassifier, SystemKey
 
 #: How long the last action stays in the status (for the preview).
@@ -91,14 +92,8 @@ _TAP_AFTER_SWIPE_S = 0.6
 #: ends. In the test recordings, the hand did at most 1.9 before a quick pinch, and over 2.5 in most flicks to the side.
 _TAP_FLEW, _TAP_AFTER_FLIGHT_S = 2.5, 0.9
 _STAYING_S = 0.6  # a palm kept up this long after a switch: from here on, the interface shows it leads to sleep
-#: Two speeds: whether the hand is still, and how fast it goes right now (a hand that flies doesn't click). With fewer
-#: frames than this in the window, the speed isn't known, and counts as fast.
+#: Whether the hand is still: over this long, and with fewer frames than this it isn't known, and counts as not still.
 _SPEED_WINDOW_S, _SPEED_MIN_FRAMES = 0.3, 4
-_PACE_WINDOW_S, _PACE_MIN_FRAMES = 0.12, 2
-#: Nor is the pace known while the palm's length in the picture jumps: MediaPipe has then put the hand's points on a
-#: sleeve or a wall. From one picture to the next it changed by 6% at most in 130 recorded pinches, by 11 to 29% in most
-#: clicks of people whose hand wasn't there. So 5% are allowed, and 1.2 times its length in a second.
-_SLIP, _SLIP_PER_S = 0.05, 1.2
 
 
 class ControlState(StrEnum):
@@ -122,6 +117,7 @@ class ControlStatus:
     button: MouseButton | None = None  # currently held button
     action: str = ""  # the last action, for ACTION_SHOWN_S
     clicks: int = 0  # left clicks so far, so that none is missed when a frame is
+    zooming: bool = False  # both hands pinch
 
 
 class SwipeSource(Protocol):
@@ -132,8 +128,6 @@ class SwipeSource(Protocol):
     def reset(self) -> None: ...
 
 
-#: Poses that don't drive the cursor.
-_STILL = frozenset({Pose.FIST, Pose.OPEN_PALM, Pose.TWO_FINGERS, Pose.THUMBS_UP, Pose.THUMBS_DOWN})
 _VOLUME = {Pose.THUMBS_UP: SystemKey.VOLUME_UP, Pose.THUMBS_DOWN: SystemKey.VOLUME_DOWN}
 _PALM_GOAL = {
     ControlState.SLEEPING: ControlState.MOUSE,
@@ -227,39 +221,6 @@ class _Tap:
     opened: bool = False  # the fingers opened again
 
 
-def _palm(hand: Hand) -> float:
-    """The palm's length in the image (image heights): wrist to middle knuckle."""
-    wrist, knuckle = hand.landmarks[Landmark.WRIST], hand.landmarks[Landmark.MIDDLE_MCP]
-    return max(math.hypot(float(knuckle[0] - wrist[0]) * hand.aspect, float(knuckle[1] - wrist[1])), 1e-3)
-
-
-class _Speed:
-    """How fast the hand moves: knuckle centre over the last ``window_s``, in palm lengths per second
-    (wrist to middle knuckle in the image), so it doesn't depend on the distance to the camera. ``firm``: it is only
-    known while the points sit firmly on the hand."""
-
-    def __init__(self, window_s: float, min_frames: int, *, firm: bool = False) -> None:
-        self._points: deque[tuple[float, float, float, float]] = deque()
-        self._window_s, self._frames, self._firm = window_s, min_frames, firm
-        self.now = math.inf
-
-    def clear(self) -> None:
-        self._points.clear()
-        self.now = math.inf
-
-    def update(self, now: float, hand: Hand, anchor: Point) -> float:
-        self._points.append((now, anchor[0] * hand.aspect, anchor[1], palm := _palm(hand)))
-        while len(self._points) > 2 and now - self._points[0][0] > self._window_s:
-            self._points.popleft()  # a slow camera may have no two frames within the window
-        (t0, x0, y0, _), (t1, x1, y1, _) = self._points[0], self._points[-1]
-        known = len(self._points) >= self._frames and not (self._firm and self._slips())
-        self.now = math.hypot(x1 - x0, y1 - y0) / palm / max(self._window_s, t1 - t0) if known else math.inf
-        return self.now
-
-    def _slips(self) -> bool:
-        return any(abs(math.log(b[3] / a[3])) > _SLIP + _SLIP_PER_S * (b[0] - a[0]) for a, b in pairwise(self._points))
-
-
 class GestureController:
     """Not thread-safe except ``set_enabled`` and ``go_to``: call ``update``/``close`` from the tracking thread only."""
 
@@ -279,7 +240,13 @@ class GestureController:
         self._classifier = classifier
         self._swipes = swipes
         self._mirrored = mirrored
-        self._cursor = CursorControl(settings, pointer, mirrored=mirrored)
+        self._zoom, self._other_hand = Zoom(pointer), OtherHand(settings, classifier)
+        self._cursor = CursorControl(
+            settings,
+            pointer,
+            mirrored=mirrored,
+            may_wait=lambda now, pinch: self._zoom.waits(now, pinch, self._other_hand),
+        )
         self._pinch = PinchDetector(settings)  # swipe mode's; mouse mode has its own
         self._touch: _Touch | None = None
         self._touch_began = -math.inf  # when the last pinch began
@@ -295,8 +262,8 @@ class GestureController:
             self._requested_enabled.set()
         self._state = ControlState.DISABLED
         self._hold = _Hold(settings.hold_grace_s)
-        self._speed = _Speed(_SPEED_WINDOW_S, _SPEED_MIN_FRAMES)
-        self._pace = _Speed(_PACE_WINDOW_S, _PACE_MIN_FRAMES, firm=True)
+        self._speed = Speed(_SPEED_WINDOW_S, _SPEED_MIN_FRAMES)
+        self._pace = Speed(PACE_S, PACE_FRAMES, firm=True)  # a hand that flies doesn't click
         self._last_seen = 0.0
         self._volume_at: tuple[SystemKey, float] | None = None  # the key the thumbs hold and when it next steps
         self._scroll = DragScroll(pointer, settings.scroll_gain, natural=settings.natural_scroll)
@@ -330,11 +297,12 @@ class GestureController:
             return ControlStatus(ControlState.DISABLED)
 
         hand = self._dominant(tracking.hands)
+        self._other_hand.update(now, self._other(tracking.hands) if self._awake else None)
         if self._scroll.coast(now):
             self._show("Scrolling", now)
         if self._state is ControlState.SWIPE and self._swipes is not None:
             swipe = self._swipes.update(tracking.timestamp_ms, hand)
-            if swipe is not None and self._swipe_counts(now, swipe):
+            if swipe is not None and not self._zoom.active and self._swipe_counts(now, swipe):
                 self._on_swipe(now, swipe)
         if hand is None:
             return self._no_hand(now)
@@ -347,6 +315,9 @@ class GestureController:
         anchor = knuckle_centre(hand)
         if _TAP_FLEW < self._pace.update(now, hand, anchor) < math.inf:
             self._flew_at = now
+        if self._zoom.active:
+            self._zoom_on(now, hand, features, reading)
+            return self._status(now, pose=reading.pose, features=features, anchor=anchor)
         self._hold_pose(now, reading.pose, still=self._speed.update(now, hand, anchor) <= self._s.switch_max_speed)
         pose, held = self._hold.pose, self._hold.seconds(now)
 
@@ -363,6 +334,7 @@ class GestureController:
 
     def close(self) -> None:
         """Release any held button and let go of the mouse (called when tracking stops)."""
+        self._zoom.end(self._last_seen)
         self._cursor.release_button()
         self._pointer.close()
 
@@ -429,6 +401,7 @@ class GestureController:
         self._pinch.miss()
         self._volume_at = None
         self._let_go(now)
+        self._zoom.lose_hand(now)
         gone = now - self._last_seen
         if gone > _LOST_CURSOR_S:
             self._tap = None
@@ -443,9 +416,9 @@ class GestureController:
         self, now: float, pose: Pose, held: float, *, reading: PoseReading, features: HandFeatures, anchor: Point
     ) -> None:
         seen = reading.pose
-        if pose in _STILL and seen in _STILL:
+        if pose in STILL and seen in STILL:
             self._cursor.hold_still(now, features, reading)  # a fist ends a drag; no click until the fingers open again
-        elif seen in _STILL or pose is Pose.TWO_FINGERS:
+        elif seen in STILL or pose is Pose.TWO_FINGERS:
             self._cursor.miss()  # one frame named a still pose only pauses the cursor: the button stays
         if pose is Pose.TWO_FINGERS:
             # V sign: the page follows the hand's height, after ``scroll_start_s`` (the hand settling into the pose)
@@ -453,11 +426,13 @@ class GestureController:
                 self._show("Scrolling", now)
             return
         self._let_go(now)
-        if seen in _STILL:
+        if seen in STILL:
             return
         self._cursor.update(now, features, anchor, reading, self._pace.now)
         if self._cursor.button is not None:
             self._scroll.stop()  # a click stops a page still scrolling, as a touch does
+        if self._zoom.begins(now, self._cursor.pinch, self._other_hand):
+            self._cursor.give_way()
 
     def _hold_page(self, now: float, hand: Hand, anchor: Point, features: HandFeatures, reading: PoseReading) -> None:
         """Swipe mode: an index pinch takes hold of the page and moves it; let go in a flick, it keeps scrolling, or
@@ -467,16 +442,22 @@ class GestureController:
         looked = features.contact is not None
         if not fingers_meet(features) if looked else features.touch_index >= _TAP_OPEN:
             self._open_at = now
-        if reading.pose in _STILL and self._hold.pose not in _STILL:
+        if reading.pose in STILL and self._hold.pose not in STILL:
             self._pinch.miss()  # one frame named a still pose, as in mouse mode
             self._wait_for_tap(now, where)
             return
-        if reading.pose in _STILL:
+        if reading.pose in STILL:
             self._pinch.watch(now, features, reading)
             self._let_go(now)
             self._wait_for_tap(now, where)
             return
-        if not self._pinch.update(now, features, reading, self._pace.now):
+        held = self._pinch.update(now, features, reading, self._pace.now)
+        if self._zoom.begins(now, self._pinch, self._other_hand):
+            self._pinch.block()
+            self._touch = self._tap = None
+            self._scroll.stop()
+            return
+        if not held:
             if self._touch is not None and self._touch.is_tap(now) and self._s.swipes_for == "videos":
                 self._tap = _Tap(now, where, self._touch.palm)
             self._let_go(now)
@@ -484,7 +465,7 @@ class GestureController:
             return
         if self._touch is None:
             opened = now - self._open_at <= _TAP_OPEN_S
-            self._touch = _Touch(where, _palm(hand), where, now, caught=self._scroll.coasting, opened=opened)
+            self._touch = _Touch(where, palm_in_image(hand), where, now, caught=self._scroll.coasting, opened=opened)
             self._touch_began = now
             self._scroll.stop()
         touch = self._touch
@@ -502,6 +483,19 @@ class GestureController:
             touch.scrolling = True
         if touch.scrolling and self._scroll.drag(now, anchor[1]):
             self._show("Scrolling", now)
+
+    def _zoom_on(self, now: float, hand: Hand, features: HandFeatures, reading: PoseReading) -> None:
+        """Both hands pinch: nothing else happens until one of them lets go."""
+        pinch = self._cursor.pinch if self._state is ControlState.MOUSE else self._pinch
+        if reading.pose not in STILL:
+            pinch.update(now, features, reading, self._pace.now)
+        self._hold.clear()
+        self._volume_at = None
+        zoomed = self._zoom.update(now, hand, reading.pose, pinch, self._other_hand)
+        if zoomed:
+            self._show("Zoom in" if zoomed > 0 else "Zoom out", now)
+        if not self._zoom.active:
+            self._touched_at = now  # the swipe model still sees the hand flying apart
 
     def _wait_for_tap(self, now: float, where: Point) -> None:
         """Play or pause once a quick pinch is sure: open again, and the hand hasn't set off."""
@@ -609,12 +603,13 @@ class GestureController:
         cursor = self._cursor.cursor if self._state is ControlState.MOUSE else None
         return ControlStatus(
             self._state, pose, progress, goal if progress > 0 else None, features, anchor, cursor,
-            self._cursor.button, action, self._cursor.clicks,
+            self._cursor.button, action, self._cursor.clicks, self._zoom.active,
         )  # fmt: skip
 
     def _enter(self, state: ControlState) -> None:
         if state is self._state:
             return
+        self._zoom.end(self._last_seen)
         self._cursor.reset()
         self._pinch.reset()
         self._touch = self._tap = None
@@ -629,3 +624,6 @@ class GestureController:
 
     def _dominant(self, hands: tuple[Hand, ...]) -> Hand | None:
         return next((h for h in hands if h.handedness is self._s.dominant_hand), None)
+
+    def _other(self, hands: tuple[Hand, ...]) -> Hand | None:
+        return next((h for h in hands if h.handedness is not self._s.dominant_hand), None)

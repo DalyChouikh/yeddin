@@ -8,8 +8,9 @@ import pytest
 
 from handmaker import POINT, make_hand
 from test_mouse_control import RecordingKeys, RecordingPointer
-from yeddin.application.gesture_control import NOTCH, ControlState, GestureController, _Speed
+from yeddin.application.gesture_control import NOTCH, ControlState, GestureController
 from yeddin.application.gesture_recognition import Recognition
+from yeddin.application.speed import Speed
 from yeddin.core.settings import ControlSettings
 from yeddin.domain.gestures import Pose, PoseReading
 from yeddin.domain.hand import TrackingResult
@@ -231,7 +232,7 @@ def test_no_click_begins_while_the_points_slip_off_the_hand(frame_s, allowed):
     """MediaPipe sometimes sees a hand in a sleeve: then its size jumps from picture to picture."""
 
     def pace(growth):
-        speed, now = _Speed(0.12, 2, firm=True), 0.0
+        speed, now = Speed(0.12, 2, firm=True), 0.0
         for scale in (1.0, 1.0, growth):
             now += frame_s
             speed.update(now, make_hand(scale=scale), (0.5, 0.5))

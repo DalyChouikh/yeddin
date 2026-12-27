@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import math
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from yeddin.application.pinch import MiddleTap, PinchDetector
@@ -101,20 +102,29 @@ class CursorControl:
     Inside, positions are in screen heights (x from 0 to the screen's aspect), so a distance or a speed means the same
     in every direction. ``cursor`` and the pointer output use 0..1 on both axes."""
 
-    def __init__(self, settings: ControlSettings, pointer: PointerOutput, *, mirrored: bool) -> None:
+    def __init__(
+        self,
+        settings: ControlSettings,
+        pointer: PointerOutput,
+        *,
+        mirrored: bool,
+        may_wait: Callable[[float, PinchDetector], bool] = lambda now, pinch: False,
+    ) -> None:
         self._s = settings
+        self.may_wait = may_wait
         self._pointer = pointer
         self._mirrored = mirrored
         self._region = view_region(settings)
         self._aspect = pointer.aspect
         self._filter = PointFilter(settings.smoothing_min_cutoff, settings.smoothing_beta)
-        self._pinch = PinchDetector(settings)
+        self.pinch = PinchDetector(settings)
         self._tap = MiddleTap()
         self._button: MouseButton | None = None
         self._history: deque[_Sample] = deque(maxlen=_HISTORY)
         self._hand: Point | None = None  # last filtered hand position; None when it must be picked up again
         self._cursor: Point | None = None
         self._pinned_from: Point | None = None  # where the hand was when a click pinned the cursor
+        self._waiting = False  # a pinch that may turn out to be half of a zoom
         self._released_at = -math.inf
         self.clicks = 0  # left clicks so far, without the drags
 
@@ -130,22 +140,29 @@ class CursorControl:
         self, now: float, features: HandFeatures, anchor: Point, reading: PoseReading, speed: float = 0.0
     ) -> Point:
         """Move the cursor with the hand and press or release buttons; returns the cursor position. ``speed`` is the
-        hand's, in palm lengths per second."""
+        hand's, in palm lengths per second. While ``may_wait`` says so, a pinch doesn't press yet."""
         cursor, velocity = self._follow(now, anchor)
         self._history.append(_Sample(now, cursor, features.touch_index, features.touch_middle))
         touched = self._tap.touching
         held: MouseButton | None = None
-        if self._pinch.update(now, features, reading, speed):
+        if self.pinch.update(now, features, reading, speed):
             held = MouseButton.LEFT
             self._tap.reset()
         elif self._tap.update(now, features, reading, speed) and self._pinned_from is not None:
             held = MouseButton.RIGHT  # for this one frame; the hand has stayed where the tap began
-        if (held is MouseButton.LEFT and self._button is None) or (self._tap.touching and not touched):
+        presses = held is MouseButton.LEFT and self._button is None and not self._waiting
+        if presses or (self._tap.touching and not touched):
             cursor, velocity = self._rollback(now, held or MouseButton.RIGHT, cursor), (0.0, 0.0)
             self._pinned_from = self._hand
         self._cursor = cursor
         x, y = self._normalised(cursor)
         self._pointer.move_to(x, y, (velocity[0] / self._aspect, velocity[1]))
+        if held is MouseButton.LEFT and self._button is None and self.may_wait(now, self.pinch):
+            self._waiting, self._pinned_from = True, self._pinned_from or self._hand
+            return x, y
+        if self._waiting and held is None:
+            held = MouseButton.LEFT  # it was a quick click after all: for this one frame
+        self._waiting = False
         if self._button is not None and held is not self._button:
             clicked = self._button is MouseButton.LEFT and self._pinned_from is not None
             self.release_button()
@@ -163,20 +180,27 @@ class CursorControl:
         """The hand makes a pose that doesn't drive the cursor: release any button, and if the thumb touches a
         index (a fist folds it over it), no click until it has left it."""
         self.release_button()
-        self._pinch.watch(now, features, reading)
+        self.pinch.watch(now, features, reading)
         self._tap.reset()
         self.pause()
 
     def miss(self) -> None:
         """A frame that says nothing about the fingers: nothing moves, a held button stays held."""
-        self._pinch.miss()
+        self.pinch.miss()
         self._tap.miss()
 
     def lose_hand(self) -> None:
         """The hand is gone for good: let go, also of the pinch, or it would press again as soon as it comes back."""
         self.release_button()
-        self._pinch.reset()
+        self.pinch.reset()
         self._tap.reset()
+
+    def give_way(self) -> None:
+        """The pinch belongs to something else: it doesn't click, and the next one only after the fingers opened."""
+        self.release_button()
+        self.pinch.block()
+        self._tap.reset()
+        self.pause()
 
     def pause(self) -> None:
         """The hand does something else for now: the cursor stays, and later goes on from there."""
@@ -192,6 +216,7 @@ class CursorControl:
         self._released_at = -math.inf
 
     def release_button(self) -> None:
+        self._waiting = False
         if self._button is not None:
             self._pointer.release(self._button)
             self._button = None
@@ -241,7 +266,7 @@ class CursorControl:
         if self._pinned_from is None:
             return False
         tapping = self._tap.touching
-        waited = self._button is None and not tapping and now - self._released_at > DOUBLE_CLICK_S
+        waited = self._button is None and not self._waiting and not tapping and now - self._released_at > DOUBLE_CLICK_S
         if waited or math.dist(hand, self._pinned_from) > (TAP_STAYS if tapping else self._s.drag_start):
             self._pinned_from = None
             return False

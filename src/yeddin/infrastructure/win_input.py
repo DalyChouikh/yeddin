@@ -18,6 +18,7 @@ from ctypes import wintypes
 
 from yeddin.domain.ports import EditKey, MouseButton, SystemKey
 from yeddin.infrastructure.display import Display
+from yeddin.infrastructure.wheel import NOTCH, Wheel
 
 log = logging.getLogger(__name__)
 
@@ -49,6 +50,7 @@ _KEY_CODES = {
     SystemKey.PREVIOUS_PAGE: 0x21,
 }
 
+_CTRL = (0x11, 0x1D)  # virtual-key code, and where it is on the keyboard
 #: Virtual-key code, and whether it is an extended key.
 _EDIT_KEYS = {
     EditKey.BACKSPACE: (0x08, 0),
@@ -140,6 +142,7 @@ class SendInputPointer:
     def __init__(self) -> None:
         self._user32 = _user32()
         self._display = display_under_cursor(self._user32)
+        self._zoom, self._ctrl = Wheel(), False
         log.info("Driving the display %s", self._display)
 
     @property
@@ -160,8 +163,25 @@ class SendInputPointer:
         if units:
             self._send(MOUSEEVENTF_WHEEL, data=units & 0xFFFFFFFF)  # a signed amount in an unsigned field
 
+    def zoom(self, units: int) -> None:
+        """With Ctrl held, as Windows itself passes a touch zoom on to programs that don't know touch. In whole notches:
+        some programs take every message for one."""
+        if notches := self._zoom.notches(units):
+            self._hold_ctrl(True)
+            self._send(MOUSEEVENTF_WHEEL, data=notches * NOTCH & 0xFFFFFFFF)
+
+    def end_zoom(self) -> None:
+        self._zoom = Wheel()
+        self._hold_ctrl(False)
+
     def close(self) -> None:
-        pass
+        self.end_zoom()
+
+    def _hold_ctrl(self, down: bool) -> None:
+        if down is not self._ctrl:
+            self._ctrl = down
+            key = KEYBDINPUT(*_CTRL, 0 if down else KEYEVENTF_KEYUP, 0, YEDDIN_EXTRA_INFO)
+            _send_inputs(self._user32, [INPUT(INPUT_KEYBOARD, _InputUnion(ki=key))])
 
     def _send(self, flags: int, dx: int = 0, dy: int = 0, data: int = 0) -> None:
         event = INPUT(INPUT_MOUSE, _InputUnion(mi=MOUSEINPUT(dx, dy, data, flags, 0, YEDDIN_EXTRA_INFO)))

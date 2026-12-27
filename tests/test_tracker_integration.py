@@ -70,6 +70,31 @@ def test_the_hand_that_moves_the_mouse_is_found_beside_the_other_one(tracker, pi
     assert found[-8:] == [seen] * 8, found
 
 
+def test_with_both_the_other_hand_is_found_too_and_the_first_one_stays_exactly_where_it_is(tracker, pictures):
+    """The mouse hand here is the left one. In the picture it is on the right."""
+
+    def run(begin, *, both):
+        for seconds in (1, 4, 5):
+            tracker.detect(pictures("--"), begin + 1000 * seconds, Handedness.LEFT)
+        scene = ["-L"] * 10 + ["RL"] * 20 + ["-L"] * 10
+        return [
+            tracker.detect(pictures(which), begin + 5033 + 33 * n, Handedness.LEFT, both=both)
+            for n, which in enumerate(scene)
+        ]
+
+    begin = tracker._last_timestamp
+    alone, both = run(begin, both=False), run(begin + 10_000, both=True)
+    assert [len(hands) for hands in alone] == [1] * 40
+    for one, (first, *_) in zip(alone, both, strict=True):
+        assert np.array_equal(one[0].landmarks, first.landmarks)
+    sides = ["".join(hand.handedness.value[0] for hand in hands) for hands in both]
+    assert sides[:10] == ["L"] * 10
+    assert sides[20:30] == ["LR"] * 10, "looked for every eighth picture"
+    assert sides[-8:] == ["L"] * 8
+    mouse, other = both[25]
+    assert other.landmarks[:, 0].max() < 0.5 < mouse.landmarks[:, 0].min()
+
+
 @pytest.mark.parametrize(
     ("raw", "mirrored", "expected"),
     [("Left", True, "Right"), ("Right", True, "Left"), ("Left", False, "Left"), ("Right", False, "Right")],

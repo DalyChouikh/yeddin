@@ -33,6 +33,10 @@ class Pose(StrEnum):
 _LABELS = {Pose.TWO_FINGERS: "V sign", Pose.PINCH_INDEX: "Index pinch", Pose.PINCH_MIDDLE: "Middle pinch"}
 
 
+#: Poses that neither point nor pinch.
+STILL = frozenset({Pose.FIST, Pose.OPEN_PALM, Pose.TWO_FINGERS, Pose.THUMBS_UP, Pose.THUMBS_DOWN})
+
+
 @dataclass(frozen=True, slots=True)
 class PoseReading:
     """What a classifier says about one frame: the pose it names and, from a trained model, how likely each pose is."""

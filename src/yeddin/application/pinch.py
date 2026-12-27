@@ -170,13 +170,30 @@ class PinchDetector:
         self._opened = 0  # frames
         self._nearest = self._sure_since = math.inf
         self._open_at = self._seen_at = -math.inf
+        self.since = -math.inf  # when the last touch began
 
     @property
     def held(self) -> bool:
         return self._closed and not self._blocked
 
+    @property
+    def touching(self) -> bool:
+        """Whether the fingers touch, also where that is no click."""
+        return self._closed or self._contact.touching
+
+    def block(self) -> None:
+        """This touch was for something else: it doesn't count until the fingers have opened."""
+        self._blocked = self.touching
+
     def update(self, now: float, features: HandFeatures, reading: PoseReading, speed: float = 0.0) -> bool:
         """Whether the pinch is held in this frame; ``speed`` is the hand's, in palm lengths per second."""
+        touched = self.touching
+        held = self._update(now, features, reading, speed)
+        if self.touching and not touched:
+            self.since = now
+        return held
+
+    def _update(self, now: float, features: HandFeatures, reading: PoseReading, speed: float) -> bool:
         if features.contact is not None:
             self._see(now, features, _chance(features, reading), speed)
             return self.held
@@ -243,7 +260,7 @@ class PinchDetector:
         self._closed = self._blocked = self._came = False
         self._opened = 0
         self._nearest = self._sure_since = math.inf
-        self._open_at = self._seen_at = -math.inf
+        self._open_at = self._seen_at = self.since = -math.inf
 
     def _limit(self, limits: _Limits, chance: float | None) -> float:
         return self._on if chance is None else limits.at(chance)

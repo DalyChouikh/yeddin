@@ -54,10 +54,10 @@ Window {
                     required property var modelData
                     required property int index
                     width: 336
-                    implicitHeight: 46
+                    implicitHeight: 41
                     hint: modelData
                     accent: island.accent
-                    lit: island.status.hand && island.status.pose === hint.pose
+                    lit: island.status.hand && (island.status.zooming ? hint.motion === "apart" : hint.motion !== "apart" && island.status.pose === hint.pose)
                     opacity: body.open ? 1 : 0
                     Behavior on opacity { SequentialAnimation { PauseAnimation { duration: body.open ? 60 + index * 35 : 0 } NumberAnimation { duration: 180 } } }
                 }
