@@ -1603,6 +1603,8 @@ About 210 texts in the window, the practice, the panel on the desktop, the keybo
 - **A line takes its direction from its first letter,** which may be the Y of Yeddin. An invisible mark in front puts that right. The icon's menu and the notifications belong to the system and need a stronger one, and Qt draws a menu's texts in the direction of the whole program, whatever the menu says. So the program changes direction while the menu is open.
 - **Not everything is mirrored.** Left stays left where the user chooses a hand, and the camera's picture, the player in the practice and the keys stay as they are. The window's buttons stay on the right, where Qt looks for the click.
 
+**A Mac can have a language for one app alone** (System Settings, Language & Region). Qt's list of the user's languages leaves that out: with French set for Yeddin only, the window came up in English. Found by GitHub's Mac, which installs the app and sets it to French. The list comes from macOS itself now, and a test says when Qt no longer needs that.
+
 **Found by looking at every screen, and by the tests written for it:** in Arabic, the practice's dots ran into its Skip button. And French needs up to 60 pixels more for a line of the gestures list, so the list is wider in French.
 
 **Not known yet:** what people whose first language is Arabic or French think of the wording.

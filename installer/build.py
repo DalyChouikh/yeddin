@@ -151,7 +151,10 @@ def self_test() -> None:
 def windows_package() -> list[Path]:
     name = f"{APP_NAME}-{__version__}-windows-x64"
     made = [Path(shutil.make_archive(str(DIST / name), "zip", DIST, APP_NAME))]
-    iscc = shutil.which("iscc") or r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+    inno = Path(r"C:\Program Files (x86)\Inno Setup 6")
+    iscc = shutil.which("iscc") or str(inno / "ISCC.exe")
+    if inno.is_dir():
+        print("Arabic for the setup:", (inno / "Languages" / "Arabic.isl").is_file(), flush=True)
     _run(iscc, "/Qp", f"/DVersion={__version__}", f"/O{DIST}", str(ROOT / "installer" / "yeddin.iss"))
     made.append(DIST / f"{APP_NAME}-{__version__}-setup.exe")
     return made + store_package()
