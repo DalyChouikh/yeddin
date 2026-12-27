@@ -14,9 +14,11 @@ jobs:
           - { name: Chrome fields, exe: 'C:\Program Files\Google\Chrome\Application\chrome.exe', what: "fields fields:today" }
           - { name: Edge fields, exe: 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', what: "fields fields:today" }
           - { name: Firefox fields, exe: 'C:\Program Files\Mozilla Firefox\firefox.exe', what: "fields fields:today" }
-          - { name: Chrome caret, exe: 'C:\Program Files\Google\Chrome\Application\chrome.exe', what: "smooth:caret:6000:1:14 smooth:kind:6000:1:14" }
-          - { name: Chrome today, exe: 'C:\Program Files\Google\Chrome\Application\chrome.exe', what: "smooth:today:6000:60:14 smooth:today:1500:60:14 smooth:today:6000:1:14:90" }
-          - { name: Edge caret and today, exe: 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', what: "smooth:caret:6000:1:14 smooth:today:6000:60:14:20" }
+          - { name: WebView2 fields, exe: 'cmd:python experiment/web_view.py', what: "fields fields:today", needs: "pip install pywebview" }
+          - { name: Electron fields, exe: 'cmd:npx electron experiment/electron.js', what: "fields fields:today", needs: "npm install --no-save electron" }
+          - { name: Chrome caret, exe: 'C:\Program Files\Google\Chrome\Application\chrome.exe', what: "smooth:caret:6000:1:14 smooth:caret:6000:60:14" }
+          - { name: Edge caret, exe: 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', what: "smooth:caret:6000:1:14 smooth:today:6000:1:14" }
+          - { name: Firefox caret and today, exe: 'C:\Program Files\Mozilla Firefox\firefox.exe', what: "smooth:caret:6000:1:14 smooth:today:6000:1:14 smooth:today:6000:60:14" }
     runs-on: windows-latest
     timeout-minutes: 12
     steps:
@@ -25,4 +27,6 @@ jobs:
         with: { python-version: "3.13", cache: pip, cache-dependency-path: "requirements*.txt" }
       - run: pip install -r requirements.txt
       - run: pip install --no-deps -e .
+      - if: matrix.needs
+        run: ${{ matrix.needs }}
       - run: python experiment/caret.py "${{ matrix.exe }}" ${{ matrix.what }}
