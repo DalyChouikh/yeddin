@@ -77,7 +77,7 @@ def _track(settings: Settings) -> FramePacket:
     image = np.stack([40 + xx // 12, 60 + yy // 8, 90 + (xx + yy) // 20], axis=-1).astype(np.uint8)
     tracker = build_tracker(settings)
     try:
-        hands = tracker.detect(image, 1)
+        hands = tracker.detect(image, 1, settings.control.dominant_hand)
     finally:
         tracker.close()
     controller = build_controller(settings, NullPointer(), NullKeys())

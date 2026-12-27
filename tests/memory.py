@@ -13,6 +13,7 @@ import numpy as np
 
 from yeddin.bootstrap import build_tracker
 from yeddin.core.settings import Settings
+from yeddin.domain.hand import Handedness
 from yeddin.infrastructure.model_store import NEMOTRON, PARAKEET
 from yeddin.infrastructure.nemotron import NemotronTranscriber
 from yeddin.infrastructure.parakeet import ParakeetTranscriber
@@ -44,7 +45,7 @@ steps = {"window": now()}
 tracker = build_tracker(Settings())
 picture = np.random.default_rng(0).integers(0, 255, (480, 640, 3), np.uint8)
 for number in range(20):
-    tracker.detect(picture, 33 * number)
+    tracker.detect(picture, 33 * number, Handedness.RIGHT)
 steps["hand tracker too"] = now()
 noise = np.random.default_rng(0).normal(0, 0.02, 10 * 16_000).astype(np.float32)
 for language, load, files in (("en", ParakeetTranscriber, PARAKEET), ("ar", NemotronTranscriber, NEMOTRON)):

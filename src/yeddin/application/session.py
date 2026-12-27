@@ -38,6 +38,7 @@ class Session:
         control.set_enabled(self._control.enabled)
         self._control.close()
         self._control = control
+        self._engine.mouse_hand = control.mouse_hand
 
     def step(self) -> SessionFrame | None:
         frame = self._engine.step()

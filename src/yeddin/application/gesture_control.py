@@ -56,7 +56,7 @@ from yeddin.application.scrolling import NOTCH, DragScroll
 from yeddin.core.settings import ControlSettings
 from yeddin.domain.geometry import HandFeatures, hand_features
 from yeddin.domain.gestures import Pose, PoseReading, fingers_meet
-from yeddin.domain.hand import Hand, Landmark, TrackingResult
+from yeddin.domain.hand import Hand, Handedness, Landmark, TrackingResult
 from yeddin.domain.ports import KeyOutput, MouseButton, PointerOutput, PoseClassifier, SystemKey
 
 #: How long the last action stays in the status (for the preview).
@@ -318,6 +318,10 @@ class GestureController:
     @property
     def enabled(self) -> bool:
         return self._requested_enabled.is_set()
+
+    @property
+    def mouse_hand(self) -> Handedness:
+        return self._s.dominant_hand
 
     def update(self, tracking: TrackingResult) -> ControlStatus:
         now = tracking.timestamp_ms / 1000.0

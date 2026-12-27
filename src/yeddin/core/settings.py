@@ -54,13 +54,11 @@ class CameraSettings:
 
 @dataclass(frozen=True, slots=True)
 class TrackingSettings:
-    max_hands: int = 1
     min_detection_confidence: float = 0.6
     min_presence_confidence: float = 0.5
     min_tracking_confidence: float = 0.5
 
     def __post_init__(self) -> None:
-        _require(1 <= self.max_hands <= 2, "tracking.max_hands must be 1 or 2")
         for name in ("min_detection_confidence", "min_presence_confidence", "min_tracking_confidence"):
             _require(0.0 <= getattr(self, name) <= 1.0, f"tracking.{name} must be in [0, 1]")
 

@@ -14,7 +14,7 @@ from types import TracebackType
 import numpy as np
 
 from yeddin.core.metrics import Ema, RateMeter
-from yeddin.domain.hand import TrackingResult
+from yeddin.domain.hand import Handedness, TrackingResult
 from yeddin.domain.ports import FrameSource, FrameSourceError, HandTracker, ImageArray
 
 #: Consecutive empty reads tolerated before the source is considered lost (~1 s at 30 fps).
@@ -59,6 +59,7 @@ class TrackingEngine:
         *,
         mirror: bool = True,
         zoom: float = 1.0,
+        mouse_hand: Handedness = Handedness.RIGHT,
         # perf_counter, not monotonic: before Python 3.13, monotonic moves in steps of 15.6 ms on Windows, half a
         # camera frame, which reads as the hand speeding up and slowing down on every frame.
         clock_ms: Callable[[], int] = lambda: time.perf_counter_ns() // 1_000_000,
@@ -67,6 +68,7 @@ class TrackingEngine:
         self._tracker = tracker
         self._mirror = mirror
         self._zoom = zoom
+        self.mouse_hand = mouse_hand
         self._clock_ms = clock_ms
         self._rate = RateMeter(alpha=0.1)
         self._latency = Ema(alpha=0.1)
@@ -100,7 +102,7 @@ class TrackingEngine:
             nothing = TrackingResult(timestamp_ms=timestamp, hands=(), inference_ms=0.0)
             return FrameResult(rgb, nothing, fps=self._rate.tick(), inference_ms=self._latency.value)
         started = time.perf_counter()
-        hands = self._tracker.detect(rgb, timestamp)
+        hands = self._tracker.detect(rgb, timestamp, self.mouse_hand)
         inference_ms = (time.perf_counter() - started) * 1000.0
         if hands:
             self._hand_at = timestamp

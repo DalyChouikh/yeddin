@@ -1,7 +1,10 @@
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
 from yeddin.application.engine import IDLE_AFTER_MS, IDLE_EVERY, MAX_CONSECUTIVE_MISSES, TrackingEngine, to_rgb, zoomed
+from yeddin.application.session import Session
 from yeddin.domain.hand import NUM_LANDMARKS, Hand, Handedness
 from yeddin.domain.ports import FrameSourceError
 
@@ -27,10 +30,11 @@ class FakeSource:
 
 class FakeTracker:
     def __init__(self):
-        self.seen = []
+        self.seen, self.wanted = [], []
         self.closed = False
 
-    def detect(self, rgb, timestamp_ms):
+    def detect(self, rgb, timestamp_ms, wanted):
+        self.wanted.append(wanted)
         self.seen.append((rgb.copy(), timestamp_ms))
         pts = np.zeros((NUM_LANDMARKS, 3), np.float32)
         return (Hand(pts, pts, Handedness.RIGHT, 0.95),)
@@ -79,8 +83,8 @@ def test_without_a_hand_it_searches_fewer_pictures_until_one_appears():
     class Comes(FakeTracker):
         there = False
 
-        def detect(self, rgb, timestamp_ms):
-            hands = super().detect(rgb, timestamp_ms)
+        def detect(self, rgb, timestamp_ms, wanted):
+            hands = super().detect(rgb, timestamp_ms, wanted)
             return hands if self.there else ()
 
     tracker, time = Comes(), iter(range(0, 1_000_000, 33))
@@ -100,6 +104,21 @@ def test_without_a_hand_it_searches_fewer_pictures_until_one_appears():
     assert searched(60) == 60
     tracker.there = False
     assert searched(settle - 1) == settle - 1
+
+
+def test_other_settings_change_which_hand_is_looked_for():
+    tracker = FakeTracker()
+    left, right = (
+        SimpleNamespace(
+            mouse_hand=hand, enabled=True, set_enabled=lambda _: None, close=lambda: None, update=lambda _: 0
+        )
+        for hand in (Handedness.LEFT, Handedness.RIGHT)
+    )
+    session = Session(TrackingEngine(FakeSource([_bgr_frame()] * 2), tracker, mouse_hand=Handedness.LEFT), left)
+    session.step()
+    session.replace_control(right)
+    session.step()
+    assert tracker.wanted == [Handedness.LEFT, Handedness.RIGHT]
 
 
 def test_missing_frames_eventually_raise():

@@ -16,7 +16,7 @@ import numpy.typing as npt
 
 from yeddin.domain.geometry import HandFeatures
 from yeddin.domain.gestures import PoseReading
-from yeddin.domain.hand import FloatArray, Hand
+from yeddin.domain.hand import FloatArray, Hand, Handedness
 
 ImageArray = npt.NDArray[np.uint8]
 Samples = npt.NDArray[np.float32]  # sound, one channel, from -1 to 1
@@ -53,7 +53,9 @@ class TouchReader(Protocol):
 class HandTracker(Protocol):
     """Finds hands in an (H, W, 3) uint8 **RGB** image. Timestamps must increase strictly."""
 
-    def detect(self, rgb: ImageArray, timestamp_ms: int) -> tuple[Hand, ...]: ...
+    def detect(self, rgb: ImageArray, timestamp_ms: int, wanted: Handedness) -> tuple[Hand, ...]:
+        """``wanted`` is the hand that matters. Others may be among those found, or be all there is."""
+        ...
 
     def close(self) -> None: ...
 

@@ -17,7 +17,7 @@ def test_round_trip(tmp_path):
     path = tmp_path / "s.json"
     original = Settings(
         camera=CameraSettings(index=2, width=1280, height=720, backend=CameraBackend.DSHOW, mirror=False),
-        tracking=TrackingSettings(max_hands=2, min_detection_confidence=0.7),
+        tracking=TrackingSettings(min_detection_confidence=0.7),
     )
     original.save(path)
     assert Settings.load(path) == original
@@ -30,7 +30,7 @@ def test_invalid_values_fall_back_per_field(tmp_path, caplog):
         json.dumps(
             {
                 "camera": {"index": "zero", "width": 800, "backend": "nonsense", "mirror": 1, "unknown": 3},
-                "tracking": {"max_hands": 2},
+                "tracking": {"max_hands": 2, "min_tracking_confidence": 0.7},  # the first is from an early version
                 "extra_section": {},
             }
         )
@@ -41,13 +41,13 @@ def test_invalid_values_fall_back_per_field(tmp_path, caplog):
     assert s.camera.width == 800
     assert s.camera.backend is CameraBackend.AUTO
     assert s.camera.mirror is True
-    assert s.tracking.max_hands == 2
+    assert s.tracking == TrackingSettings(min_tracking_confidence=0.7)
     assert "ignored" in caplog.text
 
 
 def test_out_of_range_section_falls_back_to_defaults(tmp_path):
     path = tmp_path / "s.json"
-    path.write_text(json.dumps({"tracking": {"max_hands": 5}, "camera": {"index": 1}}))
+    path.write_text(json.dumps({"tracking": {"min_tracking_confidence": 5}, "camera": {"index": 1}}))
     s = Settings.load(path)
     assert s.tracking == TrackingSettings()
     assert s.camera.index == 1

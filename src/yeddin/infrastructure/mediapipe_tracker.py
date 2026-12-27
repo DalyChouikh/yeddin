@@ -20,6 +20,12 @@ from yeddin.infrastructure.quiet_mediapipe import use_quiet_copy
 
 log = logging.getLogger(__name__)
 
+#: Looking for a second hand doubles the work (17 ms a picture instead of 8), so it waits until the only one found has
+#: been the wrong one for this long. A lone hand is often taken for the other one, but in 63 of 64 cases for less than
+#: this (52 clips of IPN Hand, measured 2026-12-27).
+_WRONG_HAND_MS = 400
+#: How long the picture has to be empty before one hand is enough again. Until then, two cost nothing extra.
+_EMPTY_MS = 2000
 #: Fingertips this far apart in the picture, in palm lengths, don't touch, so nobody needs to look.
 _FAR_APART = 0.8
 _SWAP = {Handedness.LEFT: Handedness.RIGHT, Handedness.RIGHT: Handedness.LEFT}
@@ -34,6 +40,10 @@ class MediaPipeHandTracker:
     the opposite of the user's real hand (right hand -> "Left"). The label is therefore swapped when ``mirrored``
     is true, so "Left"/"Right" always name the user's real hands (see docs/DIFFICULTIES.md).
 
+    It looks for one hand, and sticks to it: while the user's other hand is in the picture, the one that moves the mouse
+    would never be found. Then a second landmarker looks for two, until the picture stays empty. It isn't given up
+    earlier, because the first one would find the hand anew, at a slightly different place.
+
     With ``touch``, each hand also says whether its thumb and index touch: only the picture shows it.
     """
 
@@ -41,38 +51,71 @@ class MediaPipeHandTracker:
         self, model_path: Path, settings: TrackingSettings, *, mirrored: bool = True, touch: TouchReader | None = None
     ) -> None:
         use_quiet_copy()
-        options = vision.HandLandmarkerOptions(
-            base_options=BaseOptions(model_asset_path=str(model_path)),
-            running_mode=vision.RunningMode.VIDEO,
-            num_hands=settings.max_hands,
-            min_hand_detection_confidence=settings.min_detection_confidence,
-            min_hand_presence_confidence=settings.min_presence_confidence,
-            min_tracking_confidence=settings.min_tracking_confidence,
-        )
-        self._landmarker = vision.HandLandmarker.create_from_options(options)
+        self._model_path, self._settings = model_path, settings
         self._mirrored, self._touch = mirrored, touch
         self._last_timestamp = -1
-        log.info("Hand landmarker ready (max %d hand(s))", settings.max_hands)
+        self._one = self._landmarker(hands=1)
+        self._two: Any = None
+        self._wrong_since: int | None = None
+        self._seen_at = 0  # by the second landmarker
+        log.info("Hand landmarker ready")
 
-    def detect(self, rgb: ImageArray, timestamp_ms: int) -> tuple[Hand, ...]:
+    def _landmarker(self, hands: int) -> Any:
+        options = vision.HandLandmarkerOptions(
+            base_options=BaseOptions(model_asset_path=str(self._model_path)),
+            running_mode=vision.RunningMode.VIDEO,
+            num_hands=hands,
+            min_hand_detection_confidence=self._settings.min_detection_confidence,
+            min_hand_presence_confidence=self._settings.min_presence_confidence,
+            min_tracking_confidence=self._settings.min_tracking_confidence,
+        )
+        return vision.HandLandmarker.create_from_options(options)
+
+    def detect(self, rgb: ImageArray, timestamp_ms: int, wanted: Handedness) -> tuple[Hand, ...]:
         # MediaPipe rejects non-increasing timestamps; guard against clock ties.
         timestamp_ms = max(timestamp_ms, self._last_timestamp + 1)
         self._last_timestamp = timestamp_ms
         image = mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(rgb))
-        result = self._landmarker.detect_for_video(image, timestamp_ms)
-        aspect = rgb.shape[1] / rgb.shape[0]
-        hands = tuple(
+        hands = self._find(image, timestamp_ms, wanted)
+        if self._touch is None:
+            return hands
+        return tuple(look_at(hand, rgb, self._touch, mirrored=self._mirrored) for hand in hands)
+
+    def _find(self, image: Any, now: int, wanted: Handedness) -> tuple[Hand, ...]:
+        if self._two is None:
+            hands = self._run(self._one, image, now)
+            if not hands or hands[0].handedness is wanted:
+                self._wrong_since = None
+            elif self._wrong_since is None:
+                self._wrong_since = now
+            if self._wrong_since is None or now - self._wrong_since < _WRONG_HAND_MS:
+                return hands
+            self._two, self._seen_at = self._landmarker(hands=2), now
+        hands = self._run(self._two, image, now)
+        if hands:
+            self._seen_at = now
+        elif now - self._seen_at > _EMPTY_MS:
+            self._forget_two()
+        return hands
+
+    def _forget_two(self) -> None:
+        if self._two is not None:
+            self._two.close()
+        self._two = self._wrong_since = None
+
+    def _run(self, landmarker: Any, image: Any, now: int) -> tuple[Hand, ...]:
+        result = landmarker.detect_for_video(image, now)
+        aspect = image.width / image.height
+        return tuple(
             self._to_hand(points, world, categories, aspect)
             for points, world, categories in zip(
                 result.hand_landmarks, result.hand_world_landmarks, result.handedness, strict=True
             )
         )
-        if self._touch is None:
-            return hands
-        return tuple(look_at(hand, rgb, self._touch, mirrored=self._mirrored) for hand in hands)
 
     def close(self) -> None:
-        self._landmarker.close()
+        self._forget_two()
+        self._one.close()
 
     def _to_hand(self, points: Sequence[Any], world: Sequence[Any], categories: Sequence[Any], aspect: float) -> Hand:
         best = categories[0]

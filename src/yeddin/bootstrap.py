@@ -67,7 +67,8 @@ def build_engine(settings: Settings, progress: ProgressCallback | None = None) -
     camera = settings.camera
     if camera.zoom > 1.0:
         camera = replace(camera, width=max(camera.width, 1280), height=max(camera.height, 720))
-    return TrackingEngine(OpenCVCamera(camera), tracker, mirror=camera.mirror, zoom=camera.zoom)
+    hand = settings.control.dominant_hand
+    return TrackingEngine(OpenCVCamera(camera), tracker, mirror=camera.mirror, zoom=camera.zoom, mouse_hand=hand)
 
 
 def _system_pointer() -> PointerOutput:

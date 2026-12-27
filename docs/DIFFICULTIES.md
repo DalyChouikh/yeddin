@@ -1512,4 +1512,15 @@ Found by using it: with the Arabic keyboard and an open microphone, a change to 
 - **During a download, the camera didn't start,** and Stop didn't stop it: 3 min 12 s, until Arabic had arrived. All downloads and the check of the hand model shared one lock, so that nobody who gives up and starts again meets the first attempt in the same file. Now each file has its own. A test downloads one file that never arrives while another is asked for.
 - **Stop now works while Yeddin is getting ready.** It was only looked at once the camera ran.
 - **The window was higher than the screen.** With its title bar it takes 750 lines, and a laptop with 768 has 720 above the taskbar. It now opens in the middle of the free space, and smaller if it has to. GitHub's screens are small too, so a test there looks at where the window really is.
-- **Open: the other hand can block the mouse hand.** The log said that two hands were looked for, from a setting that an early interface had. Dropping it was tried and taken back. In pictures put together from 15 public videos (IPN Hand), with the same hand mirrored as the other one and in the picture first, looking for one hand found the mouse hand in 0 to 2 % of the pictures, looking for two in all of them. With the mouse hand first, both found it always. Two take 17 ms a picture instead of 8. New installations look for one.
+
+**The other hand blocked the mouse hand.** Yeddin looked for one hand and stuck to it. With the other hand in the picture first, the one that moves the mouse wasn't found. The author's settings file hid this: it still said "two hands", from an early interface. Always looking for two takes twice the time. So a second tracker, looking for two, now steps in when the only hand found has been the wrong one for 0.4 s, and goes when the picture has been empty for 2 s. It takes 15 ms to start and 30 MB.
+
+| 15 clips of 5 s from public videos (IPN Hand) | One hand | Always two | Now |
+|---|---|---|---|
+| Other hand first (the same hand, mirrored beside it): mouse hand found | 17 % | 80 % | 78 % |
+| One hand alone: mouse hand found | 89 % | 89 % | 89 % |
+| One hand alone: time a picture | 9 ms | 18 ms | 10 ms |
+
+- **Why 0.4 s:** a lone hand is sometimes taken for the other one, in 2.7 % of the pictures and in half of 52 other clips. In 63 of 64 cases that was over sooner.
+- **Why 2 s:** hands that are hard to see come and go. Giving up after one empty picture meant waiting again each time, and an empty picture costs the same either way.
+- The setting is gone, so the author now sees what everyone sees.

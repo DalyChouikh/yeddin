@@ -1,7 +1,10 @@
 """Runs the real MediaPipe model (downloaded once into the user's model cache)."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
+from PIL import Image
 
 from handmaker import OPEN, POINT, make_hand
 from yeddin.core.paths import models_dir
@@ -26,15 +29,45 @@ def tracker():
     t.close()
 
 
+@pytest.fixture(scope="module")
+def pictures():
+    """The left half shows the first hand, the right half the second: L and R, or neither (-)."""
+    trailer = Image.open(Path(__file__).parents[1] / "docs/images/trailer.jpg").convert("RGB")
+    left = np.asarray(trailer.crop((416, 0, 752, 324)).resize((320, 480)))
+    halves = {"L": left, "R": left[:, ::-1], "-": np.full_like(left, 110)}
+    return lambda which: np.hstack([halves[side] for side in which])
+
+
 def test_no_hand_in_blank_image(tracker):
     frame = np.full((480, 640, 3), 127, np.uint8)
-    assert tracker.detect(frame, 1) == ()
+    assert tracker.detect(frame, 1, Handedness.RIGHT) == ()
 
 
 def test_repeated_timestamps_are_tolerated(tracker):
     frame = np.zeros((240, 320, 3), np.uint8)
-    tracker.detect(frame, 10)
-    tracker.detect(frame, 10)  # would raise inside MediaPipe without the guard
+    tracker.detect(frame, 10, Handedness.RIGHT)
+    tracker.detect(frame, 10, Handedness.RIGHT)  # would raise inside MediaPipe without the guard
+
+
+@pytest.mark.parametrize(
+    ("scenes", "seen"),
+    [
+        ((("R-", 20), ("RL", 10)), "LR"),  # the hand that moves the mouse comes second
+        ((("L-", 20), ("LR", 10)), "L"),  # it was there first: the other one isn't worth the work
+        ((("R-", 8), ("--", 3), ("L-", 3), ("LR", 20)), "L"),  # a short look at the other one changes nothing
+        ((("R-", 20), ("--", 3), ("RL", 10)), "LR"),  # both lost for a moment
+        ((("R-", 20), ("RL", 10), ("--", 70), ("L-", 3), ("LR", 10)), "L"),  # after two seconds, one is enough again
+    ],
+)
+def test_the_hand_that_moves_the_mouse_is_found_beside_the_other_one(tracker, pictures, scenes, seen):
+    begin = tracker._last_timestamp
+    for seconds in (1, 4, 5):  # forget the test before
+        tracker.detect(pictures("--"), begin + 1000 * seconds, Handedness.LEFT)
+    found = []
+    for number, which in enumerate(which for which, times in scenes for _ in range(times)):
+        hands = tracker.detect(pictures(which), begin + 5033 + 33 * number, Handedness.LEFT)
+        found.append("".join(sorted(hand.handedness.value[0] for hand in hands)))
+    assert found[-8:] == [seen] * 8, found
 
 
 @pytest.mark.parametrize(

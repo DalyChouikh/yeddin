@@ -84,11 +84,11 @@ def screen_size() -> tuple[int, int]:
 
 
 def load_settings(hand: Handedness | None = None) -> Settings:
-    """The user's settings, with ``hand`` if given, tracking two hands so that one can be picked when both are seen."""
+    """The user's settings, with ``hand`` if given."""
     settings = Settings.load(settings_file())
     if hand is not None:
         settings = dataclasses.replace(settings, control=dataclasses.replace(settings.control, dominant_hand=hand))
-    return dataclasses.replace(settings, tracking=dataclasses.replace(settings.tracking, max_hands=2))
+    return settings
 
 
 class _Session:
