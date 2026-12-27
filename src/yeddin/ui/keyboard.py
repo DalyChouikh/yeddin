@@ -22,7 +22,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from PySide6.QtCore import Property, QLocale, QObject, QPoint, QRect, Qt, QTimer, Signal, Slot
+from PySide6.QtCore import Property, QObject, QPoint, QRect, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QCursor, QGuiApplication
 from PySide6.QtQuick import QQuickWindow
 
@@ -31,6 +31,7 @@ from yeddin.application.keyboard import Kind, Typing, answer_to, languages_for
 from yeddin.bootstrap import build_fields, build_layers, build_text
 from yeddin.domain.ports import NotInLayoutError, TextField, TextFields, TextOutput, WindowLayers
 from yeddin.ui.backend import Backend
+from yeddin.ui.language import wanted_languages
 from yeddin.ui.overlay import float_window
 from yeddin.ui.packs import Packs
 from yeddin.ui.voice import VoiceKey
@@ -154,7 +155,7 @@ class KeyboardModel(QObject):
         parent: QObject | None = None,
     ) -> None:
         super().__init__(parent)
-        wanted = list(QLocale.system().uiLanguages())
+        wanted = wanted_languages()
         offered = languages_for(wanted)
         self._build = build
         self._typing = Typing(self, offered, language, voice=frozenset(packs.speech))

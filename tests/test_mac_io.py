@@ -33,7 +33,12 @@ def desktop(tmp_path_factory):
     script = Path(__file__).with_name("mac_desktop.py")
     pictures = os.environ.get("YEDDIN_PICTURES") or str(tmp_path_factory.mktemp("pictures"))
     ended = subprocess.run(  # noqa: S603
-        [sys.executable, str(script), pictures], capture_output=True, text=True, env=env, timeout=90, check=False
+        [sys.executable, str(script), pictures, "-AppleLanguages", "(fr)"],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=90,
+        check=False,
     )
     print(ended.stdout, ended.stderr[-3000:])
     assert ended.returncode == 0
@@ -71,6 +76,9 @@ def test_the_keys_and_the_shortcut(desktop):
 
 def test_the_apps_own_menu_can_be_named(desktop):
     assert desktop["menu"] == ["Services", "Masquer les autres"]
+    ours, of_qt = desktop["languages"]
+    assert ours[0] == "fr", "the language that is set for this program alone"
+    assert of_qt[0] != "fr", "Qt knows it now too: mac.languages() isn't needed any more"
 
 
 def test_the_overlay_floats_above_everything(desktop):

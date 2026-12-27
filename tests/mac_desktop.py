@@ -9,7 +9,7 @@ import sys
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QEventLoop, QRect, Qt, QTimer
+from PySide6.QtCore import QEvent, QEventLoop, QLocale, QRect, Qt, QTimer
 from PySide6.QtGui import QRasterWindow
 from PySide6.QtWidgets import QApplication
 
@@ -177,6 +177,7 @@ def main():  # noqa: PLR0915 - one desktop, one visit
     go(at.center().x(), at.bottom() - 30)
     found["under the capsule"] = [type(w).__name__ for w in [app.topLevelAt(at.center())] if w]
     found["menu"] = mac.name_menu({"Services": "Services", "Hide Others": "Masquer les autres"})
+    found["languages"] = [mac.languages(), list(QLocale.system().uiLanguages())]
     interface.close()
     print(json.dumps(found))
     if len(sys.argv) > 1:

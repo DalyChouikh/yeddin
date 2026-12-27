@@ -10,12 +10,13 @@ from __future__ import annotations
 import json
 import logging
 import re
+import sys
 import unicodedata
 from collections.abc import Iterable
 from functools import cache
 from pathlib import Path
 
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import Property, QLocale, QObject, Signal, Slot
 from PySide6.QtQml import QmlElement, QmlSingleton
 
 log = logging.getLogger(__name__)
@@ -28,6 +29,15 @@ RIGHT_TO_LEFT = frozenset({"ar"})
 _WORDS = Path(__file__).parent / "assets" / "words"
 _VALUE = re.compile(r"%(\d)")
 _TO_THE_LEFT = "\u200f"  # invisible: what follows is a sentence that runs from right to left
+
+
+def wanted_languages() -> list[str]:
+    """The user's languages as the system knows them, the preferred one first, like "fr-TN"."""
+    if sys.platform == "darwin":
+        from yeddin.infrastructure import mac
+
+        return mac.languages()
+    return list(QLocale.system().uiLanguages())
 
 
 def language_for(chosen: str, wanted: Iterable[str]) -> str:

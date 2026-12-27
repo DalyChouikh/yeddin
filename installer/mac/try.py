@@ -71,10 +71,15 @@ def main() -> None:
     run("/usr/bin/osascript", "-e", 'tell application "Yeddin" to quit')
     check("Quit ends it, and nothing of it is left", lambda: not running())
 
-    for language, start, leave in (("fr", "Démarrer", "Quitter Yeddin"), ("ar", "ابدأ", "إنهاء Yeddin")):
+    # In System Settings, a language can be set for one app, or for all of them.
+    for language, whose, start, leave in (
+        ("fr", BUNDLE, "Démarrer", "Quitter Yeddin"),
+        ("ar", "-g", "ابدأ", "إنهاء Yeddin"),
+    ):
         said = Path(f"{APP}/Contents/Resources/{language}.lproj/InfoPlist.strings")
         check(f"macOS finds what to say when it asks for the camera, in {language}", said.exists)
-        run("/usr/bin/defaults", "write", BUNDLE, "AppleLanguages", "-array", language)  # as in System Settings
+        before = run("/usr/bin/defaults", "read", "-g", "AppleLanguages") if whose == "-g" else ""
+        run("/usr/bin/defaults", "write", whose, "AppleLanguages", "-array", language)
         run("/usr/bin/open", APP)
         button = f'exists button "{start}" of window "Yeddin"'
         check("the window is in the Mac's language", lambda there=button: in_process("Yeddin", there) == "true", 60)
@@ -84,7 +89,10 @@ def main() -> None:
         print("the window's cross is at", in_process("Yeddin", f"get position of {cross}"))
         run("/usr/bin/osascript", "-e", 'tell application "Yeddin" to quit')
         check("it ends", lambda: not running())
-    run("/usr/bin/defaults", "delete", BUNDLE, "AppleLanguages")
+        if before:
+            run("/usr/bin/defaults", "write", whose, "AppleLanguages", before)
+        else:
+            run("/usr/bin/defaults", "delete", whose, "AppleLanguages")
 
 
 if __name__ == "__main__":

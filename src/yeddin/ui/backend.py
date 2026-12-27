@@ -9,7 +9,7 @@ from dataclasses import replace
 from enum import StrEnum
 from typing import Any
 
-from PySide6.QtCore import Property, QLocale, QObject, QSysInfo, QThread, QTimer, QUrl, QUrlQuery, Signal, Slot
+from PySide6.QtCore import Property, QObject, QSysInfo, QThread, QTimer, QUrl, QUrlQuery, Signal, Slot
 from PySide6.QtGui import QDesktopServices, QImage
 
 from yeddin import __version__
@@ -23,7 +23,7 @@ from yeddin.domain.hand import Hand, Handedness
 from yeddin.domain.ports import ControlNotAllowedError
 from yeddin.ui.access import DENIED, with_camera_access
 from yeddin.ui.gesture_guide import hints
-from yeddin.ui.language import language_for
+from yeddin.ui.language import language_for, wanted_languages
 from yeddin.ui.practice import PracticeModel
 from yeddin.ui.status import StatusModel
 from yeddin.ui.worker import FramePacket, TrackingWorker
@@ -136,7 +136,7 @@ class Backend(QObject):
     version = Property(str, lambda self: self._version, constant=True)
     language = Property(
         str,
-        lambda self: language_for(self._settings.interface.language, QLocale.system().uiLanguages()),
+        lambda self: language_for(self._settings.interface.language, wanted_languages()),
         notify=optionsChanged,
     )
     #: The practice while it runs, else null.

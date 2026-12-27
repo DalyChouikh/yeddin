@@ -191,6 +191,17 @@ def stay_awake() -> None:
     _objc().objc_autoreleasePoolPop(pool)
 
 
+def languages() -> list[str]:
+    """What the user reads, the preferred one first, like "fr-TN". Unlike Qt's list, this one knows that a language can
+    be set for one app alone."""
+    pool = _objc().objc_autoreleasePoolPush()
+    wanted = send(cocoa_class("NSLocale"), "preferredLanguages")
+    each = (send(wanted, "objectAtIndex:", i, types=(c_long,)) for i in range(send(wanted, "count", returns=c_long)))
+    codes = [(send(one, "UTF8String", returns=ctypes.c_char_p) or b"").decode() for one in each]
+    _objc().objc_autoreleasePoolPop(pool)
+    return codes
+
+
 _menu: dict[int, str] = {}  # the lines of the app's own menu, as they were called first
 
 

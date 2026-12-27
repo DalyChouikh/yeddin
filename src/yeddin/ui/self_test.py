@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import override
 
 import numpy as np
-from PySide6.QtCore import QEventLoop, QLocale, QObject, QTimer
+from PySide6.QtCore import QEventLoop, QObject, QTimer
 from PySide6.QtGui import QFont, QFontDatabase, QFontMetricsF
 from PySide6.QtNetwork import QSslSocket
 from PySide6.QtWidgets import QApplication
@@ -27,7 +27,7 @@ from yeddin.domain.hand import TrackingResult
 from yeddin.domain.ports import RATE
 from yeddin.ui.app import ARABIC_FONT, TEXT_FONT, Interface, prepare
 from yeddin.ui.backend import Phase
-from yeddin.ui.language import language_for
+from yeddin.ui.language import language_for, wanted_languages
 from yeddin.ui.worker import FramePacket, to_qimage
 
 log = logging.getLogger(__name__)
@@ -96,7 +96,7 @@ def _check_fonts() -> None:
         widths = []
         for weight in (QFont.Weight.Normal, QFont.Weight.Medium, QFont.Weight.DemiBold, QFont.Weight.Bold):
             font = QFont(family)
-            font.setPixelSize(40)
+            font.setPixelSize(200)  # Windows counts in whole pixels, a letter at a time
             font.setWeight(weight)
             widths.append(QFontMetricsF(font).horizontalAdvance(sample))
         if family not in QFontDatabase.families() or widths != sorted(set(widths)):
@@ -173,7 +173,7 @@ def run_self_test(folder: Path) -> int:
     settings = Settings(interface=InterfaceSettings(language="en"))  # as the pictures to compare with
     packet = _track(settings)
     step("tracked")
-    step(f"the system's language: {language_for('', QLocale.system().uiLanguages())}")
+    step(f"the system's language: {language_for('', wanted_languages())}")
     interface = Interface(settings, lambda _: None)
     interface.backend.has_tray = lambda: True  # so that the pictures show the same settings everywhere
     window, screen = interface.window, app.primaryScreen()
