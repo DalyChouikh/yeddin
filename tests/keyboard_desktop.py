@@ -186,12 +186,16 @@ def speak():
     listening = voice.state
     press("voice")
     wait(0.5)
-    look("spoken")
+    look("spoken", "Hi ضL'été sera beau.é")
     seen["spoken"] |= {"states": [asked, listening, voice.state]}
 
 
-def look(step):
+def look(step, text=None):
+    """``text`` is what the field should hold by now. On a busy computer, the other program can take a moment."""
     wait(0.3)
+    late = time.monotonic() + 3
+    while text is not None and read()["text"] != text and time.monotonic() < late:
+        wait(0.1)
     there = read()
     seen[step] = {"shown": window.isVisible(), "text": there["text"], "keyboard": there["keyboard"]}
     print(step, seen[step], "at", window.geometry().getRect(), "active", window.isActive(), flush=True)
@@ -276,9 +280,9 @@ try:
         wait(0.3)
         picture("keyboard")
         press("shift", "h", "i", "space", "1")
-        look("typed")
+        look("typed", "Hi 1")
         press("back")
-        look("one less")
+        look("one less", "Hi ")
         e = place(key("e"))
         go(e)
         wait(0.1)
@@ -288,11 +292,11 @@ try:
         go(e - QPoint(0, key("e").property("height")))
         wait(0.2)
         mouse.release(MouseButton.LEFT)
-        look("a relative")
+        look("a relative", "Hi é")
         press("left")
         press("language", "language")
         press("ض")
-        look("Arabic")
+        look("Arabic", "Hi ضé")
         press("language", "language")
         speak()
         press("language", "language")
