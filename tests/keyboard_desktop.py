@@ -24,12 +24,43 @@ from yeddin.domain.ports import MouseButton
 from yeddin.ui.app import App, Interface, prepare
 from yeddin.ui.backend import Phase
 
+
+class Speech:
+    """Everything of voice typing but the parts that need a voice: a microphone, and what tells and reads speech."""
+
+    megabytes, piece = 671, 512
+    there = follows = False
+
+    def is_there(self):
+        return self.there
+
+    def download(self, progress):
+        self.there = True
+
+    def load(self):
+        return self
+
+    def start(self, heard):
+        heard(np.full(16_000, 0.1, np.float32))
+
+    def stop(self): ...
+
+    def reset(self): ...
+
+    def close(self): ...
+
+    def read(self, sound, language=""):
+        return " Euh, l'été sera beau." if language else float(sound.any())
+
+
 logging.basicConfig(level=logging.DEBUG)
 faulthandler.dump_traceback_later(100, exit=True)  # where every thread is, if it hangs
 prepare()
 app = App(sys.argv)
 app.setQuitOnLastWindowClosed(False)
-interface = Interface(Settings(interface=InterfaceSettings(keyboard_language="en")), lambda _: None)
+speech = Speech()
+settings = Settings(interface=InterfaceSettings(keyboard_language="en"))
+interface = Interface(settings, lambda _: None, speech=dict.fromkeys(("en", "fr", "ar"), speech))
 backend, keyboard = interface.backend, interface.keyboard
 window = keyboard.window
 interface.window.hide()  # a click on it would drag it, and wait for a button that nobody lets go
@@ -113,38 +144,33 @@ def read():
     return json.loads(report.read_text())
 
 
-class Speech:
-    """Everything of voice typing but the parts that need a voice: a microphone, and what tells and reads speech."""
-
-    megabytes, piece = 671, 512
-    there = follows = False
-
-    def is_there(self):
-        return self.there
-
-    def download(self, progress):
-        self.there = True
-
-    def typing(self, *, changed, wrote, loudness):
-        return VoiceTyping(self, self, lambda: self, changed=changed, wrote=wrote, loudness=loudness)
-
-    def start(self, heard):
-        heard(np.full(16_000, 0.1, np.float32))
-
-    def stop(self): ...
-
-    def reset(self): ...
-
-    def close(self): ...
-
-    def read(self, sound, language=""):
-        return " Euh, l'été sera beau." if language else float(sound.any())
+def menu_line(*, by_hand):
+    """The line of the menu beside the clock. The hand's click also asks what has the keyboard now, and a menu isn't a
+    text field; the mouse may be used while no hand is there."""
+    line, menu = interface.tray.keyboard, interface.tray.menu
+    if sys.platform == "darwin":  # its menus aren't Qt's
+        line.trigger()
+    else:
+        go(QPoint(5, 5))
+        wait(0.2)
+        menu.popup(app.primaryScreen().availableGeometry().topLeft() + QPoint(200, 60))  # clear of the keyboard
+        wait(0.5)
+        at = menu.mapToGlobal(menu.actionGeometry(line).center())
+        for left in range(40, -1, -4):  # Qt's menus don't notice a pointer that jumps
+            go(at - QPoint(left, 0))
+            wait(0.03)
+        mouse.press(MouseButton.LEFT)
+        wait(0.08)
+        mouse.release(MouseButton.LEFT)
+        wait(0.05)
+    if by_hand:
+        backend.clicked.emit()
 
 
 def speak():
     """The microphone key: no at first, then the download, then a sentence."""
     voice = keyboard.model._voice
-    voice._speech = dict.fromkeys(voice.languages, Speech())
+    voice._build = lambda loads, **tells: VoiceTyping(speech, speech, {k: m.load for k, m in loads.items()}, **tells)
     press("voice")
     wait(0.4)
     picture("voice question")
@@ -282,18 +308,29 @@ try:
         click(parts["button"])
         wait(1.2)
         look("button again")
-        interface.tray.keyboard.trigger()
-        look("from the tray")
+        menu_line(by_hand=True)
+        wait(2.5)
+        look("from the menu")
+        backend.doing.show(ControlStatus(ControlState.SLEEPING))
+        wait(0.4)
+        look("no hand")
+        menu_line(by_hand=False)
+        wait(0.4)
+        look("hidden from the menu")
+        menu_line(by_hand=False)
+        wait(0.4)
+        look("by mouse")
         click(window.position() + QPoint(window.width() - 30, 16))
         look("closed")
+        backend.doing.show(ControlStatus(ControlState.MOUSE))
         click(parts["field"])
         wait(1.2)
         press("enter")
         wait(4)
         look("the field has lost it")
-        interface.tray.keyboard.trigger()
+        menu_line(by_hand=True)
         wait(4)
-        look("from the tray, without a field")
+        look("from the menu, without a field")
         keyboard.close()
         if sys.platform == "win32":
             seen["search"] = search()

@@ -9,9 +9,11 @@ from yeddin.infrastructure import model_store
 from yeddin.infrastructure.model_store import (
     ModelAsset,
     ModelStoreError,
+    PausedError,
     ensure_model,
     ensure_models,
     intact,
+    remove_models,
     sha256_of,
 )
 
@@ -149,3 +151,27 @@ def test_several_files_count_together(tmp_path, source):
     (tmp_path / "m" / "1.bin").write_bytes(b"damaged")
     assert not intact(assets, tmp_path)
     assert not (tmp_path / "m" / "1.bin").exists()  # to be downloaded again
+
+
+def test_a_download_that_yeddins_end_interrupts_keeps_what_it_has(tmp_path, shaky):
+    def progress(done, total):
+        if done > 9000:
+            raise PausedError
+
+    with pytest.raises(PausedError):
+        ensure_model(shaky, tmp_path, progress)
+    part = (tmp_path / "a" / "b.bin.part").stat().st_size
+    assert 0 < part < len(PAYLOAD)
+    Shaky.asked.clear()
+    assert ensure_model(shaky, tmp_path).read_bytes() == PAYLOAD
+    assert Shaky.asked[0] == part
+
+
+def test_a_removed_model_leaves_nothing_and_the_others_stay(tmp_path, shaky):
+    ensure_model(shaky, tmp_path)
+    (tmp_path / "a" / "made from it").touch()
+    (tmp_path / "hand_landmarker.task").touch()
+    (tmp_path / "c").mkdir()
+    remove_models((shaky,), tmp_path)
+    assert {path.name for path in tmp_path.iterdir()} == {"hand_landmarker.task", "c"}
+    remove_models((shaky,), tmp_path)

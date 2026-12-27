@@ -1,6 +1,10 @@
 """The real speech models, 671 and 682 MB: only where YEDDIN_SPEECH_MODELS names the folder that keeps them."""
 
+import json
 import os
+import subprocess
+import sys
+import warnings
 import wave
 from pathlib import Path
 
@@ -75,3 +79,18 @@ def test_arabic_becomes_text_while_it_is_said():
     assert text.startswith("لا تسأل ماذا")  # the rest may differ a little between makes of processors
     assert "يمكنك أن تقدم" in text
     assert transcriber.read(speech, "ar") == ""
+
+
+@needs_the_models
+def test_the_memory_of_a_model_comes_back():
+    for model in (PARAKEET, NEMOTRON):
+        ensure_models(model, KEPT, lambda done, total: None)
+    script = Path(__file__).with_name("memory.py")
+    command = [sys.executable, script, KEPT]
+    ran = subprocess.run(command, capture_output=True, text=True, timeout=110, check=False)  # noqa: S603
+    assert ran.returncode == 0, ran.stderr
+    used = json.loads(ran.stdout.splitlines()[-1])
+    warnings.warn(f"MB in use on {sys.platform}: {used}", stacklevel=1)  # to be read in GitHub's log
+    for language in ("en", "ar"):
+        assert used[f"voice typing in {language}"] > used["hand tracker too"] + 500
+        assert used[f"{language} given back"] < used["hand tracker too"] + 150

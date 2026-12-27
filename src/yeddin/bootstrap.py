@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -42,6 +42,7 @@ from yeddin.infrastructure.model_store import (
     ensure_model,
     ensure_models,
     intact,
+    remove_models,
 )
 
 
@@ -181,17 +182,8 @@ class SpeechModel:
             raise ModelStoreError("The speech model is damaged")
         return self.build(models_dir())
 
-    def typing(
-        self,
-        *,
-        changed: Callable[[Voice, str], None],
-        wrote: Callable[[str], None],
-        loudness: Callable[[float], None],
-    ) -> VoiceTyping:
-        from yeddin.infrastructure.microphone import SystemMicrophone
-
-        detector = load_speech_detector()
-        return VoiceTyping(SystemMicrophone(), detector, self.load, changed=changed, wrote=wrote, loudness=loudness)
+    def remove(self) -> None:
+        remove_models(self.files, models_dir())
 
 
 def build_speech() -> dict[str, SpeechModel]:
@@ -209,6 +201,20 @@ def build_speech() -> dict[str, SpeechModel]:
 
     western = SpeechModel(PARAKEET, parakeet)
     return {"en": western, "fr": western, "ar": SpeechModel(NEMOTRON, nemotron)}
+
+
+def build_voice(
+    speech: Mapping[str, SpeechModel],
+    *,
+    changed: Callable[[Voice, str], None],
+    wrote: Callable[[str], None],
+    loudness: Callable[[float], None],
+) -> VoiceTyping:
+    from yeddin.infrastructure.microphone import SystemMicrophone
+
+    loads = {language: model.load for language, model in speech.items()}
+    detector = load_speech_detector()
+    return VoiceTyping(SystemMicrophone(), detector, loads, changed=changed, wrote=wrote, loudness=loudness)
 
 
 def build_controller(

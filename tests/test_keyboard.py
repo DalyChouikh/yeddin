@@ -233,14 +233,19 @@ def test_it_writes_what_is_said_after_a_yes(seen):
 
 
 def test_it_is_there_in_mouse_mode_only_and_closes(seen):
-    steps = ("swipe mode", "mouse mode", "field again", "from the tray", "closed", "camera off")
+    steps = ("swipe mode", "mouse mode", "field again", "camera off")
     # It is gone when mouse mode ends, and only a click brings it back.
-    assert [seen[step]["shown"] for step in steps] == [False, False, True, True, False, False]
+    assert [seen[step]["shown"] for step in steps] == [False, False, True, False]
+
+
+def test_the_menu_shows_and_hides_it_whoever_clicks(seen):
+    steps = ("from the menu", "no hand", "hidden from the menu", "by mouse", "closed")
+    assert [seen[step]["shown"] for step in steps] == [True, True, False, True, False]
 
 
 def test_it_goes_when_the_field_loses_the_keyboard(seen):
     assert not seen["the field has lost it"]["shown"]
-    assert seen["from the tray, without a field"]["shown"]  # asked for, so it stays
+    assert seen["from the menu, without a field"]["shown"]  # asked for, so it stays
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows' own search")

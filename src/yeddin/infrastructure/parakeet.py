@@ -11,7 +11,7 @@ from typing import Any
 
 from yeddin.domain.ports import RATE, Samples
 from yeddin.infrastructure.processor import threads
-from yeddin.infrastructure.speech_engine import keep_to_letters, library
+from yeddin.infrastructure.speech_engine import give_back_memory, keep_to_letters, library
 
 _LETTERS = frozenset("abcdefghijklmnopqrstuvwxyzàâæçéèêëîïôœùûüÿ")
 #: How much "nothing was said" loses of its score. Without it, short phrases could stay empty; with 3, a "yes" became
@@ -54,3 +54,4 @@ class ParakeetTranscriber:
 
     def close(self) -> None:
         self._recognizer = None
+        give_back_memory()

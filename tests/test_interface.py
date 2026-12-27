@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import sys
+import threading
 import time
 from dataclasses import replace
 from pathlib import Path
@@ -491,8 +492,8 @@ def test_a_rows_tooltip_shows_when_the_mouse_rests_on_it(interface):
     interface.open()
     window.setProperty("sheet", "settings")
     wait(900)
-    rows = [i for i in window.findChildren(QQuickItem) if i.property("tip")]
-    assert len(rows) == 12
+    rows = [i for i in items(window.contentItem()) if i.property("tip")]
+    assert len(rows) == 14
     (row,) = (r for r in rows if r.property("name") == "Reach")
     tooltip = window.findChild(QQuickItem, "tooltip")
     QTest.mouseMove(window, row.mapToScene(QPointF(30, 20)).toPoint())
@@ -503,6 +504,79 @@ def test_a_rows_tooltip_shows_when_the_mouse_rests_on_it(interface):
     window.setProperty("sheet", "")
     wait(50)
     assert not tooltip.property("open")
+
+
+def items(under):
+    """Also those of a Repeater, which have no parent for findChildren."""
+    for item in under.childItems():
+        yield item
+        yield from items(item)
+
+
+class PaperSpeech:
+    """A speech model that arrives as far as it is told to."""
+
+    def __init__(self, megabytes):
+        self.megabytes, self.there, self.arrived, self.may = megabytes, False, 0.0, threading.Event()
+
+    def is_there(self):
+        return self.there
+
+    def download(self, progress):
+        while not self.may.wait(0.01):
+            progress(round(self.arrived * 1000), 1000)
+        self.there = True
+
+    def remove(self):
+        self.there = False
+
+
+def test_a_download_shows_in_the_settings_on_their_button_and_in_the_menu(app, caplog, monkeypatch):
+    western, arabic = PaperSpeech(600), PaperSpeech(200)
+    interface = Interface(Settings(), lambda _: None, speech={"en": western, "fr": western, "ar": arabic})
+    window, tray, notes = interface.window, interface.tray, []
+    monkeypatch.setattr(tray.icon, "showMessage", lambda title, text, *_: notes.append((title, text)))
+
+    def until(so):
+        for _ in range(200):
+            if so():
+                return
+            wait(20)
+        raise AssertionError("it doesn't come")
+
+    def row(name):
+        return next(i for i in items(window.contentItem()) if i.property("tip") and i.property("name") == name)
+
+    def button(name, text):
+        item = next(i for i in items(row(name)) if i.property("text") == text)
+        assert item.isVisible()
+        item.clicked.emit()
+
+    ring = window.findChild(QQuickItem, "download")
+    interface.open_settings()
+    wait(900)
+    assert window.property("sheet") == "settings"
+    assert (tray.download.isVisible(), ring.property("value")) == (False, 0)
+    button("Voice: English, French", "Download")
+    western.arrived = 0.5
+    until(lambda: row("Voice: English, French").property("note") == "50 %")
+    assert (tray.download.isVisible(), tray.download.text()) == (True, "Downloading voice typing, 50 %")
+    assert tray.icon.toolTip() == "Yeddin: downloading voice typing, 50 %"
+    assert ring.property("value") == 0.5
+    button("Voice: Arabic", "Download")
+    until(lambda: tray.download.text().endswith(" 37 %"))  # of both together
+    western.may.set()
+    arabic.may.set()
+    until(lambda: len(notes) == 2)
+    assert ("Voice typing is ready", "Arabic: pinch the microphone on the keyboard, and speak.") in notes
+    assert (tray.download.isVisible(), ring.property("value")) == (False, 0)
+    button("Voice: Arabic", "Remove")
+    assert arabic.there, "it asks once more"
+    button("Voice: Arabic", "Remove it?")
+    assert (arabic.there, western.there) == (False, True)
+    button("Voice: Arabic", "Download")
+    interface.close()
+    assert [r.message for r in caplog.records if "QML" in r.message] == []
 
 
 def test_the_edges_follow_the_mode_and_the_capsule_stays_as_long_as_the_camera_runs(interface):

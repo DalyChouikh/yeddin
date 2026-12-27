@@ -4,6 +4,7 @@ Sheet {
     id: sheet
     objectName: "settings"
     required property var app
+    required property var packs
     property bool aiming: reach.active       // shows the active region on the camera
     property real reachShown: reach.shown
     readonly property var o: app.options
@@ -13,7 +14,7 @@ Sheet {
                 if (row.pointedAt && row.tip && !aiming) return row
         return null
     }
-    sheetHeight: 500 + (o.canStay ? 43 : 0) + (o.canUpdate ? 43 : 0)
+    sheetHeight: rows.height + 26
 
     Flickable {
         id: list
@@ -22,6 +23,13 @@ Sheet {
         boundsBehavior: Flickable.DragOverBounds
         interactive: contentHeight > height
 
+        Rectangle {                          // how much more there is
+            visible: list.interactive
+            parent: list
+            x: list.width + 9; y: list.contentY / list.contentHeight * list.height
+            width: 3; height: list.height * list.height / list.contentHeight; radius: 1.5
+            color: Theme.faint
+        }
         Column {
             id: rows
             width: parent.width
@@ -114,6 +122,49 @@ Sheet {
                 name: "Keyboard on the screen"
                 tip: "Appears when your hand clicks into a text field. Pinch its keys to type."
                 Toggle { anchors.verticalCenter: parent.verticalCenter; name: "Keyboard on the screen"; checked: sheet.o.keyboard; onToggled: on => sheet.app.setOption("keyboard", on) }
+            }
+            Repeater {
+                model: sheet.packs.all
+                SettingRow {
+                    id: voice
+                    required property var modelData
+                    readonly property bool loading: modelData.state === "loading"
+                    readonly property bool there: modelData.state === "there"
+                    name: "Voice: " + modelData.name
+                    note: loading ? Math.floor(100 * modelData.progress) + " %" : ""
+                    tip: loading ? "It goes on while this window is closed."
+                        : there ? "Pinch the microphone on the keyboard, and speak. It takes " + modelData.megabytes + " MB on the disk."
+                        : modelData.problem ? modelData.problem + ". What has arrived is kept."
+                        : "For typing by voice. A download of " + modelData.megabytes + " MB, once. Your voice never leaves this computer."
+                    Item {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: voice.loading ? halt.width : pill.width
+                        height: 30
+                        RoundButton {
+                            id: halt
+                            visible: voice.loading
+                            width: 30; height: 30
+                            icon: "stop"
+                            name: "Stop the download"
+                            onClicked: voice.modelData.stop()
+                            Ring { anchors.fill: parent; thickness: 2.5; color: Theme.mouse; value: Math.max(0.02, voice.modelData.progress) }
+                        }
+                        Pill {
+                            id: pill
+                            property bool sure: false        // asked once more: it takes minutes to get it back
+                            visible: !voice.loading
+                            implicitHeight: 30
+                            text: !voice.there ? (voice.modelData.problem ? "Try again" : "Download") : sure ? "Remove it?" : "Remove"
+                            bright: sure
+                            onClicked: {
+                                if (!voice.there) voice.modelData.download()
+                                else if (sure) { sure = false; voice.modelData.remove() }
+                                else { sure = true; unsure.restart() }
+                            }
+                            Timer { id: unsure; interval: 4000; onTriggered: pill.sure = false }
+                        }
+                    }
+                }
             }
             SettingRow {
                 visible: sheet.o.canStay

@@ -7,6 +7,8 @@ is text.
 Nor is the time wasted until the pause is long enough. A model that can follows the phrase while it is being said. With
 one that can't, a phrase that seems to be over is read at once, and written if nothing more was said: only where reading
 is quick, or going on speaking would have to wait for it.
+
+The language may change while the microphone is open. Each is read by its own model; only one is in memory at a time.
 """
 
 from __future__ import annotations
@@ -15,7 +17,7 @@ import logging
 import queue
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from enum import StrEnum
 
 import numpy as np
@@ -32,6 +34,13 @@ _FORGOTTEN_S = 20.0
 _QUICK_S = 1.0
 
 
+Load = Callable[[], Transcriber]
+
+
+class _NotLoadedError(Exception):
+    """The speech model isn't usable."""
+
+
 class Voice(StrEnum):
     OFF = "off"
     LISTENING = "listening"
@@ -40,24 +49,26 @@ class Voice(StrEnum):
 
 class VoiceTyping:
     """``changed``, ``wrote`` and ``loudness`` are called from other threads. ``changed`` also says what went wrong.
-    ``load`` gets the model when somebody first speaks, and again after ``close``."""
+    ``models`` has what loads each language's model, the same for languages that share one. It is called when somebody
+    first speaks, and again after ``close``."""
 
     def __init__(
         self,
         microphone: Microphone,
         detector: SpeechDetector,
-        load: Callable[[], Transcriber],
+        models: Mapping[str, Load],
         *,
         changed: Callable[[Voice, str], None],
         wrote: Callable[[str], None],
         loudness: Callable[[float], None],
     ) -> None:
-        self._microphone, self._detector, self._load = microphone, detector, load
+        self._microphone, self._detector, self._models = microphone, detector, models
         self._transcriber: Transcriber | None = None
+        self._loaded: Load | None = None  # what ``_transcriber`` comes from
         self._took = 2 * _QUICK_S  # the last reading, in seconds; the first may be slow
         self._guess: tuple[Samples, str] | None = None
         self._changed, self._wrote, self._loudness = changed, wrote, loudness
-        self._heard: queue.SimpleQueue[Samples | None] = queue.SimpleQueue()
+        self._heard: queue.SimpleQueue[Samples | str | None] = queue.SimpleQueue()  # a str: the language from here on
         self._unwanted = threading.Event()
         self._thread: threading.Thread | None = None
         self._busy = False
@@ -75,6 +86,10 @@ class VoiceTyping:
         self._busy = True
         self._thread = threading.Thread(target=self._run, args=(language,), name="voice typing", daemon=True)
         self._thread.start()
+
+    def change(self, language: str) -> None:
+        """What is said from now on is in another language, or, if it is "", isn't written at all."""
+        self._heard.put(language)
 
     def stop(self) -> None:
         """What was said until now is still written."""
@@ -97,7 +112,7 @@ class VoiceTyping:
         """Gives the model's memory back. Only when it isn't busy."""
         if self._transcriber is not None:
             self._transcriber.close()
-            self._transcriber = None
+            self._transcriber = self._loaded = None
 
     def _hear(self, samples: Samples) -> None:
         self._heard.put(samples.copy())
@@ -107,48 +122,73 @@ class VoiceTyping:
         self._changed(Voice.LISTENING, "")
         problem = ""
         try:
-            if self._transcriber is None:
-                problem = "Voice typing doesn't start"
-                self._transcriber = self._load()
-            problem = "" if self._listen(self._transcriber, language) else "The microphone is silent"
+            self._model_for(language)
+            problem = "" if self._listen(language) else "The microphone is silent"
+        except _NotLoadedError:
+            log.exception("The speech model isn't loaded")
+            problem = "Voice typing doesn't start"
         except Exception:
             log.exception("Voice typing ended")
-            problem = problem or "Something went wrong"
+            problem = "Something went wrong"
         self._guess = None
         self._microphone.stop()
         self._busy = False  # before it says so: whoever hears it may start again at once
         self._changed(Voice.OFF, problem)
 
-    def _listen(self, transcriber: Transcriber, language: str) -> bool:
+    def _model_for(self, language: str) -> Transcriber | None:
+        """None if what is said isn't to be written."""
+        if not language:
+            return None
+        load = self._models[language]
+        if self._transcriber is None or self._loaded != load:
+            self.close()
+            self._took = 2 * _QUICK_S
+            try:
+                self._transcriber = load()
+            except Exception as exc:
+                raise _NotLoadedError from exc
+            self._loaded = load
+        return self._transcriber
+
+    def _listen(self, language: str) -> bool:
         """Whether the microphone works: one that is muted or not allowed gives nothing but zeros."""
         phrases = Phrases(self._detector)
         quiet, wrote = 0, False
         sounds, zeros = False, 0  # zeros: how many before the first sound
         while (samples := self._heard.get()) is not None:
+            if isinstance(samples, str):
+                if (last := phrases.end()) is not None:
+                    wrote |= self._write(last, language, wrote)
+                language, phrases, quiet = samples, Phrases(self._detector), 0
+                continue
             sounds = sounds or bool(samples.any())
             zeros += 0 if sounds else len(samples)
             for phrase in phrases.hear(samples):
-                wrote |= self._write(transcriber, phrase, language, wrote)
-            if self._heard.empty():
-                self._get_ahead(transcriber, phrases, language)
-            quiet = 0 if phrases.speaking else quiet + len(samples)
+                wrote |= self._write(phrase, language, wrote)
+            if self._heard.empty() and phrases.speaking:
+                self._get_ahead(phrases, language)
+            quiet = 0 if phrases.speaking and language else quiet + len(samples)
             if quiet > _FORGOTTEN_S * RATE:
                 break
         silent = not sounds and zeros > RATE
         if (last := phrases.end()) is not None and not self._unwanted.is_set():
             self._changed(Voice.WRITING, "")
-            self._write(transcriber, last, language, wrote)
+            self._write(last, language, wrote)
         return not silent or self._unwanted.is_set()
 
-    def _get_ahead(self, transcriber: Transcriber, phrases: Phrases, language: str) -> None:
+    def _get_ahead(self, phrases: Phrases, language: str) -> None:
+        """Somebody is speaking. After a change of the language it is only now that its model is loaded: the key goes
+        through all languages, and most are only passed."""
+        if (transcriber := self._model_for(language)) is None:
+            return
         if transcriber.follows:
             if (so_far := phrases.so_far()) is not None:
                 transcriber.follow(so_far, language)
         elif self._took < _QUICK_S and (perhaps := phrases.perhaps()) is not None:
             self._guess = perhaps, self._read(transcriber, perhaps, language)
 
-    def _write(self, transcriber: Transcriber, phrase: Samples, language: str, follows: bool) -> bool:
-        if self._unwanted.is_set():
+    def _write(self, phrase: Samples, language: str, follows: bool) -> bool:
+        if self._unwanted.is_set() or (transcriber := self._model_for(language)) is None:
             return False
         guess, self._guess = self._guess, None
         known = guess is not None and np.array_equal(guess[0], phrase)

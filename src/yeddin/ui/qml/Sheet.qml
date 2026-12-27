@@ -5,6 +5,7 @@ Item {
     id: sheet
     required property Item stage
     property Item origin                 // the button
+    property Item dock                   // the bar it is in
     property bool open: false
     property real sheetWidth: 344
     property real sheetHeight: 400
@@ -26,9 +27,13 @@ Item {
         return Qt.rect(p.x, p.y, origin.width, origin.height)
     }
     readonly property real toW: Math.min(sheetWidth, width - 32)
-    readonly property real toH: Math.min(sheetHeight, height - 132)
-    readonly property real toX: width > 820 ? Math.min(width - toW - 28, width / 2 + 40) : (width - toW) / 2
-    readonly property real toY: width > 820 ? Math.max(60, height - 112 - toH) : height - 108 - toH
+    // Above the dock, and beside it if it is too tall for that.
+    readonly property bool wide: width > 820
+    readonly property real past: dock ? dock.x + dock.width + 16 : width
+    readonly property bool beside: wide && sheetHeight > height - 112 - 52 && past + toW + 20 <= width
+    readonly property real toH: Math.min(sheetHeight, height - (beside ? 26 + 52 : wide ? 112 + 52 : 132))
+    readonly property real toX: wide ? Math.max(beside ? past : 0, Math.min(width - toW - 28, width / 2 + 40)) : (width - toW) / 2
+    readonly property real toY: height - (beside ? 26 : wide ? 112 : 108) - toH
     function between(a, b, k) { return a + (b - a) * k }
 
     MouseArea { anchors.fill: parent; enabled: sheet.open; onClicked: sheet.closed() }

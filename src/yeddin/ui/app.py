@@ -6,7 +6,7 @@ import faulthandler
 import logging
 import os
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from types import TracebackType
 from typing import cast, override
@@ -19,6 +19,7 @@ from PySide6.QtWidgets import QApplication
 
 import yeddin.ui.items  # noqa: F401 - registers the items painted in Python with QML
 from yeddin import APP_NAME, __version__
+from yeddin.bootstrap import SpeechModel
 from yeddin.core.paths import logs_dir
 from yeddin.core.session import name_on_windows
 from yeddin.core.settings import Settings
@@ -26,6 +27,7 @@ from yeddin.ui.backend import Backend
 from yeddin.ui.hotkey import GlobalHotkey
 from yeddin.ui.keyboard import Keyboard
 from yeddin.ui.overlay import Overlay
+from yeddin.ui.packs import Packs
 from yeddin.ui.single import OnlyOne
 from yeddin.ui.title_bar import TitleBar
 from yeddin.ui.tray import Tray, tray_available
@@ -70,27 +72,37 @@ class Interface:
         save_settings: Callable[[Settings], None],
         leave: Callable[[], None] = lambda: None,
         version: str = __version__,
+        speech: Mapping[str, SpeechModel] | None = None,
     ) -> None:
         self.backend = Backend(settings, save_settings, version)
         self.backend.has_tray = tray_available
+        self.packs = Packs(speech, self.backend)
         self._engine = QQmlApplicationEngine()
         self._engine.warnings.connect(_log_qml)
-        self.window = self._load("Main.qml", app=self.backend)
+        self.window = self._load("Main.qml", app=self.backend, packs=self.packs)
         self.island = self._load("Island.qml", status=self.backend.doing)
         self.title_bar = TitleBar(self.window)
         self.overlay = Overlay(self.backend, self.island)
-        self.keyboard = Keyboard(self.backend, lambda model: self._load("Keyboard.qml", keys=model))
+        self.keyboard = Keyboard(self.backend, self.packs, lambda model: self._load("Keyboard.qml", keys=model))
         self._hotkey = GlobalHotkey(settings.control.hotkey, self.backend)
         self._hotkey.activated.connect(self.backend.toggle_control)
         self._hotkey.register()
-        self.tray = Tray(self.backend, QIcon(str(ICON)), self.open, leave)
+        self.tray = Tray(
+            self.backend,
+            self.packs,
+            QIcon(str(ICON)),
+            open_window=self.open,
+            open_settings=self.open_settings,
+            leave=leave,
+        )
         self.updates = Updates(self.backend)  # looks by itself only once it is started
         self.updates.found.connect(self.tray.tell_newer)
         self.updates.nothing_newer.connect(self.tray.tell_newest)
         self.updates.failed.connect(self.tray.tell_no_answer)
         self.updates.checking.connect(self.tray.set_checking)
         self.tray.checkAsked.connect(self.updates.check_now)
-        self.tray.keyboardAsked.connect(self.keyboard.open)
+        self.tray.keyboardAsked.connect(self.keyboard.toggle)
+        self.keyboard.shownChanged.connect(self.tray.set_keyboard)
         self.backend.quitAsked.connect(leave)
         self.backend.hideAsked.connect(self._hide)
 
@@ -102,6 +114,10 @@ class Interface:
         self.window.setWindowStates(states)
         self.window.raise_()
         self.window.requestActivate()
+
+    def open_settings(self) -> None:
+        self.open()
+        self.window.setProperty("sheet", "settings")
 
     def on_dock_click(self, state: Qt.ApplicationState) -> None:
         if state == Qt.ApplicationState.ApplicationActive and not self.backend.shown:
@@ -126,6 +142,7 @@ class Interface:
     def close(self) -> bool:
         """False if the camera didn't stop."""
         self.updates.close()
+        self.packs.end()
         self.tray.close()
         self._hotkey.unregister()
         self.window.hide()

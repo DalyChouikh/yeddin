@@ -4,6 +4,7 @@ import Yeddin
 Window {
     id: root
     required property var app
+    required property var packs         // of voice typing; see packs.py
     readonly property var status: app.status
     readonly property bool live: app.phase === "live"
     readonly property color accent: Theme.accent(status.mode, status.hold)
@@ -207,13 +208,21 @@ Window {
                 onClicked: root.sheet = on ? "" : "guide"
                 Hand { anchors.centerIn: parent; width: 30; height: 30; palm: 11; pose: "two_fingers"; color: guideButton.on ? Theme.onAccent : Theme.ink }
             }
-            RoundButton { id: settingsButton; icon: "settings"; name: news ? "Settings, a new version is out" : "Settings"; news: root.app.options.newer !== ""; on: root.sheet === "settings"; onClicked: root.sheet = on ? "" : "settings" }
+            RoundButton {
+                id: settingsButton
+                icon: "settings"
+                name: news ? "Settings, a new version is out" : "Settings"
+                news: root.app.options.newer !== ""
+                on: root.sheet === "settings"
+                onClicked: root.sheet = on ? "" : "settings"
+                Ring { objectName: "download"; anchors.fill: parent; color: Theme.mouse; value: root.packs.loading ? Math.max(0.02, root.packs.progress) : 0 }
+            }
         }
     }
 
-    GuideSheet { stage: stage; app: root.app; status: root.status; origin: guideButton; open: root.sheet === "guide"; onClosed: root.sheet = "" }
+    GuideSheet { stage: stage; app: root.app; status: root.status; origin: guideButton; dock: dock; open: root.sheet === "guide"; onClosed: root.sheet = "" }
     Practice { id: practice; anchors.fill: parent; stage: stage; app: root.app; onOpenChanged: if (open) root.sheet = "" }
-    SettingsSheet { id: settings; stage: stage; app: root.app; origin: settingsButton; open: root.sheet === "settings"; onClosed: root.sheet = "" }
+    SettingsSheet { id: settings; stage: stage; app: root.app; packs: root.packs; origin: settingsButton; dock: dock; open: root.sheet === "settings"; onClosed: root.sheet = "" }
     Tooltip { stage: stage; row: settings.pointedAt }
 
     TitleBar { anchors { left: parent.left; right: parent.right; top: parent.top } height: root.titleHeight; host: root }

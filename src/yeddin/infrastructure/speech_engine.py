@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import ctypes
 import sys
 from pathlib import Path
 
@@ -20,7 +22,6 @@ def library() -> Path | None:
 
     if sys.platform != "win32":
         return None
-    import ctypes
     from ctypes import wintypes
 
     kernel = ctypes.WinDLL("kernel32")
@@ -47,3 +48,15 @@ def keep_to_letters(folder: Path, letters: frozenset[str], name: str) -> Path:
     changed = folder / f"joiner.{name}.onnx"
     changed.write_bytes(joiner)
     return changed
+
+
+def give_back_memory() -> None:
+    """What a model has freed goes back to the system. Otherwise the program keeps it for later, on Linux up to 800 MB:
+    see docs/DIFFICULTIES.md, 2026-12-27."""
+    with contextlib.suppress(OSError, AttributeError):  # a C library without it
+        if sys.platform == "linux":
+            ctypes.CDLL("libc.so.6").malloc_trim(ctypes.c_size_t(0))
+        elif sys.platform == "darwin":
+            ctypes.CDLL("/usr/lib/libSystem.B.dylib").malloc_zone_pressure_relief(None, ctypes.c_size_t(0))
+        else:
+            ctypes.CDLL("ucrtbase")._heapmin()

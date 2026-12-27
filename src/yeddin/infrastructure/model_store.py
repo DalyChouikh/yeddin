@@ -8,6 +8,7 @@ from __future__ import annotations
 import errno
 import hashlib
 import logging
+import shutil
 import threading
 import time
 import urllib.request
@@ -86,6 +87,10 @@ class DiskFullError(ModelStoreError):
     """There is no room for the file. What had arrived is gone again."""
 
 
+class PausedError(Exception):
+    """For ``progress`` to raise: the download ends here, and what has arrived is kept for the next time."""
+
+
 class _WrongFileError(ModelStoreError):
     """All of it has arrived, and it isn't what was published."""
 
@@ -115,6 +120,13 @@ def ensure_models(assets: tuple[ModelAsset, ...], directory: Path, progress: Pro
     for asset in assets:
         ensure_model(asset, directory, moved)
         before += asset.size
+
+
+def remove_models(assets: tuple[ModelAsset, ...], directory: Path) -> None:
+    """All files of a model that has a folder of its own, also those that were made from them."""
+    for folder in {(directory / asset.filename).parent for asset in assets} - {directory}:
+        if folder.is_dir():
+            shutil.rmtree(folder)
 
 
 def intact(assets: tuple[ModelAsset, ...], directory: Path) -> bool:
@@ -162,6 +174,8 @@ def _download_verified(asset: ModelAsset, dest: Path, progress: ProgressCallback
     except ModelStoreError as exc:
         if isinstance(exc, (_WrongFileError, DiskFullError)) or not _size(part):
             part.unlink(missing_ok=True)
+        raise
+    except PausedError:
         raise
     except Exception:  # the user doesn't want it any more
         part.unlink(missing_ok=True)

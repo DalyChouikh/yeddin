@@ -40,6 +40,7 @@ class PaperModel:
         self.follows, self.followed, self.phrases = False, [], []
         self.may.set()
         self.busy = threading.Event()
+        self.closed = 0
 
     def follow(self, speech, language):
         self.followed.append(speech)
@@ -55,7 +56,7 @@ class PaperModel:
         return text
 
     def close(self):
-        pass
+        self.closed += 1
 
 
 class Desk:
@@ -63,8 +64,14 @@ class Desk:
         self.microphone, self.model = PaperMicrophone(), PaperModel(texts)
         self.states, self.written, self.off = [], [], threading.Event()
         self.loads, self.damaged, self.lingers = 0, False, 0.0
+        self.arabic, self.arabic_loads = PaperModel(["واحد", "اثنان"]), 0
         self.voice = VoiceTyping(
-            self.microphone, Loudness(), self.load, changed=self.changed, wrote=self.written.append, loudness=float
+            self.microphone,
+            Loudness(),
+            {"en": self.load, "fr": self.load, "ar": self.load_arabic},
+            changed=self.changed,
+            wrote=self.written.append,
+            loudness=float,
         )
 
     def load(self):
@@ -72,6 +79,11 @@ class Desk:
         if self.damaged:
             raise RuntimeError("no such file")
         return self.model
+
+    def load_arabic(self):
+        assert self.model.closed == self.loads  # never two of them in memory
+        self.arabic_loads += 1
+        return self.arabic
 
     def changed(self, state, problem):
         self.states.append((state, problem))
@@ -254,7 +266,7 @@ def test_a_model_that_can_follows_the_phrase_while_it_is_said():
     desk = Desk("One.", "Two.")
     model = desk.model
     model.follows = True
-    desk.voice.start("ar")
+    desk.voice.start("en")
     for written in (["One."], ["One.", " Two."]):
         already = len(model.followed)
         desk.say((1, 0.5))
@@ -266,3 +278,54 @@ def test_a_model_that_can_follows_the_phrase_while_it_is_said():
     assert len(model.phrases) == 2  # nothing is read in vain
     for early in model.followed:
         assert any(np.array_equal(early, phrase[: len(early)]) for phrase in model.phrases)
+
+
+def test_the_language_changes_while_the_microphone_is_open():
+    desk = Desk("Um, hello.", "Euh, bonjour.", "Again.")
+    desk.voice.start("en")
+    desk.say((1, 0.5), (0.2, 0))  # what was said before the key is still English, though its pause isn't over
+    desk.voice.change("fr")
+    desk.say((0.5, 0), (1, 0.5), (PAUSE_S + 0.1, 0))
+    desk.until(lambda: desk.written == ["Hello.", " Bonjour."])
+    assert desk.loads == 1  # the same model knows both
+    desk.voice.change("ar")
+    desk.say((0.5, 0), (1, 0.5), (PAUSE_S + 0.1, 0))
+    desk.until(lambda: desk.written[2:] == [" واحد"])
+    desk.voice.change("en")
+    desk.say((0.5, 0), (1, 0.5))
+    desk.voice.stop()
+    desk.ends()
+    assert desk.written[3:] == [" Again."]
+    assert desk.model.languages == ["en", "fr", "en"]
+    assert desk.arabic.languages == ["ar"]
+    assert (desk.loads, desk.arabic_loads, desk.arabic.closed) == (2, 1, 1)
+
+
+def test_a_language_that_is_only_passed_loads_nothing():
+    desk = Desk("Bonjour.", "Salut.")
+    desk.voice.start("fr")
+    desk.say((0.5, 0), (1, 0.5), (PAUSE_S + 0.1, 0))
+    desk.voice.change("ar")
+    desk.say((2, 0.01))
+    desk.voice.change("en")
+    desk.voice.change("fr")
+    desk.say((0.5, 0), (1, 0.5))
+    desk.voice.stop()
+    desk.ends()
+    assert desk.written == ["Bonjour.", " Salut."]
+    assert (desk.loads, desk.arabic_loads) == (1, 0)
+
+
+def test_what_is_said_in_a_language_without_a_model_is_not_written():
+    desk = Desk("One.", "Two.")
+    desk.voice.start("en")
+    desk.say((1, 0.5), (PAUSE_S + 0.1, 0))
+    desk.voice.change("")
+    desk.say((3, 0.5), (1, 0))
+    desk.voice.change("en")
+    desk.say((1, 0.5), (PAUSE_S + 0.1, 0))
+    desk.until(lambda: desk.written == ["One.", " Two."])
+    desk.voice.change("")
+    desk.say((21, 0.5))  # whoever goes on speaking has forgotten the microphone too
+    desk.ends()
+    assert desk.states[-1] == (Voice.OFF, "")

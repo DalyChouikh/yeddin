@@ -13,7 +13,7 @@ import numpy as np
 
 from yeddin.domain.ports import RATE, Samples
 from yeddin.infrastructure.processor import threads
-from yeddin.infrastructure.speech_engine import keep_to_letters, library
+from yeddin.infrastructure.speech_engine import give_back_memory, keep_to_letters, library
 
 #: Arabic's, with the signs for its vowels, and those of names like "Windows".
 _LETTERS = frozenset(
@@ -72,6 +72,7 @@ class NemotronTranscriber:
 
     def close(self) -> None:
         self._recognizer = self._stream = None
+        give_back_memory()
 
     def _work(self) -> None:
         while self._recognizer.is_ready(self._stream):

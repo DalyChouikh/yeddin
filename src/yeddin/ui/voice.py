@@ -1,111 +1,125 @@
-"""The keyboard's microphone key: gets the speech model once, opens the microphone, and says how things stand.
+"""The keyboard's microphone key: opens the microphone, and says how things stand.
 
-    off -> asking -> loading -> off        the first time in a language: may its model be downloaded?
+    off -> asking -> off                    the first time in a language: may its model be downloaded?
     off -> opening -> listening -> writing -> off
 
-Nothing is downloaded unless the user agreed to it, and the microphone is only open while the key is lit. It opens at
-once: the model is loaded while the user already speaks.
+Nothing is downloaded unless the user agreed to it (``Pack``), and the microphone is only open while the key is lit. It
+opens at once: the model is loaded while the user already speaks. What is said is in the keyboard's language, also when
+that changes meanwhile.
 """
 
 from __future__ import annotations
 
 import logging
-import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 from yeddin.application.voice_typing import Voice, VoiceTyping
-from yeddin.bootstrap import SpeechModel, build_speech
+from yeddin.bootstrap import build_voice
 from yeddin.domain.ports import MicrophoneError
-from yeddin.infrastructure.model_store import DiskFullError
 from yeddin.ui.access import with_microphone_access
+from yeddin.ui.packs import Pack, Packs
 
 log = logging.getLogger(__name__)
 
-#: A speech model needs about as much memory as its file is large, so it goes when it hasn't been used for a while.
-_KEEP_MS = 5 * 60_000
+#: A speech model takes almost a gigabyte of memory, so it goes soon after its last use. Loading it again takes two
+#: seconds, most of which pass while the user already speaks.
+_KEEP_MS = 60_000
 _PROBLEM_MS = 6_000
 _LOUD = 0.12  # the loudness of a voice near the microphone
-
-
-class _GaveUpError(Exception):
-    """The download was stopped by the user."""
 
 
 class VoiceKey(QObject):
     changed = Signal()
     loudnessChanged = Signal()
     wrote = Signal(str)
-    _fetched = Signal(str)
-    _moved = Signal(float)
     _told = Signal(str, str)
     _heard = Signal(float)
 
     def __init__(
-        self, speech: Callable[[], Mapping[str, SpeechModel]] = build_speech, parent: QObject | None = None
+        self,
+        packs: Packs,
+        language: str,
+        build: Callable[..., VoiceTyping] = build_voice,
+        parent: QObject | None = None,
     ) -> None:
         super().__init__(parent)
-        self._speech = speech()
-        self._state, self._problem, self._progress, self._loudness = "off", "", 0.0, 0.0
+        self._packs, self._build = packs, build
+        self._state, self._problem, self._loudness = "off", "", 0.0
         self._typing: VoiceTyping | None = None
-        self._model: SpeechModel | None = None  # the one that ``_typing`` works with
-        self._language = ""
-        self._complaint = ""  # to be told once the microphone is closed
-        self._wanted = threading.Event()  # the user still waits for what is being prepared
+        self._language = language  # the keyboard's
+        self._spoken = ""  # what ``_typing`` writes; "" while the language's model isn't there
+        self._asks_next = False  # once the microphone is closed
+        self._complaint = ""  # to be told then
         self._forget = QTimer(self, interval=_KEEP_MS, singleShot=True)
         self._forget.timeout.connect(self._let_go)
         self._calm = QTimer(self, interval=_PROBLEM_MS, singleShot=True)
         self._calm.timeout.connect(self._say_nothing)
-        self._fetched.connect(self._on_fetched)
-        self._moved.connect(self._on_moved)
         self._told.connect(self._on_told)
         self._heard.connect(self._on_heard)
+        packs.changed.connect(self._on_packs)
+        for one in packs.packs:
+            one.leaving.connect(self._on_leaving)
 
     state = Property(str, lambda self: self._state, notify=changed)
     problem = Property(str, lambda self: self._problem, notify=changed)
-    progress = Property(float, lambda self: self._progress, notify=changed)
     loudness = Property(float, lambda self: self._loudness, notify=loudnessChanged)
-    megabytes = Property(int, lambda self: self._wanted_model.megabytes if self._language else 0, notify=changed)
+    #: Of the keyboard's language; null if it can't be spoken.
+    pack = Property(QObject, lambda self: self._pack, notify=changed)
+    #: The microphone is open, and the language is one whose model isn't there.
+    deaf = Property(bool, lambda self: self._state == "listening" and not self._spoken, notify=changed)
 
     @property
-    def languages(self) -> frozenset[str]:
-        """Those that this computer can write down."""
-        return frozenset(self._speech)
+    def _pack(self) -> Pack | None:
+        return self._packs.of(self._language)
 
     @property
-    def _wanted_model(self) -> SpeechModel:
-        return self._speech[self._language]
+    def _there(self) -> bool:
+        return self._pack is not None and self._pack.look()
 
-    def press(self, language: str) -> None:
+    def press(self) -> None:
         self._say_nothing()
         match self._state:
             case "off":
-                self._language = language
-                if self._wanted_model.is_there():
-                    self._open()
-                else:
-                    self._go("asking")
+                self._open_or_ask()
             case "asking":
                 self._go("off")
             case "listening" if self._typing is not None:
+                self._asks_next = not self._spoken
                 self._typing.stop()
+
+    def change(self, language: str) -> None:
+        """The keyboard has another language."""
+        self._language = language
+        if self._state == "asking":
+            self._state = "off"
+        self._speak()
+        self.changed.emit()
+
+    def _speak(self) -> None:
+        """Once the microphone is open: in the keyboard's language, if that is possible."""
+        spoken = self._language if self._there else ""
+        if self._state == "listening" and self._typing is not None and spoken != self._spoken:
+            self._spoken = spoken
+            self._typing.change(spoken)
+
+    def _open_or_ask(self) -> None:
+        if self._there:
+            self._open()
+        elif self._pack is not None and self._pack.missing:
+            self._go("asking")
 
     @Slot()
     def download(self) -> None:
-        if self._state == "asking":
-            self._progress = 0.0
-            self._wanted = wanted = threading.Event()
-            wanted.set()
-            self._go("loading")
-            fetch = threading.Thread(
-                target=self._fetch, args=(wanted, self._wanted_model), name="download", daemon=True
-            )
-            fetch.start()
+        if self._state == "asking" and self._pack is not None:
+            self._pack.download()
+            self._go("off")  # nobody expects the microphone to open minutes after they asked for a download
 
     @Slot()
     def drop(self) -> None:
         """The keyboard has gone. Nothing more is written; a download goes on, since it was asked for."""
+        self._asks_next = False
         if self._typing is not None and self._state in ("listening", "writing"):
             self._typing.drop()
         elif self._state in ("asking", "opening"):
@@ -121,12 +135,10 @@ class VoiceKey(QObject):
 
     @Slot()
     def give_up(self) -> None:
-        """Not now, or: stop the download."""
-        self._wanted.clear()
+        """Not now."""
         self._go("off")
 
     def end(self) -> None:
-        self._wanted.clear()
         if self._typing is not None and not self._typing.end():
             log.warning("The speech model is still at work")
             return
@@ -138,26 +150,16 @@ class VoiceKey(QObject):
             self._calm.start()
         self.changed.emit()
 
-    def _fetch(self, wanted: threading.Event, model: SpeechModel) -> None:
-        def moved(done: int, total: int) -> None:
-            if not wanted.is_set():
-                raise _GaveUpError
-            self._moved.emit(done / total if total else 0.0)
+    @Slot()
+    def _on_packs(self) -> None:
+        self._speak()  # its model has come
+        if self._state == "asking" and self._pack is not None and not self._pack.missing:
+            self._state = "off"  # answered in the settings
+        self.changed.emit()
 
-        problem = ""
-        try:
-            model.download(moved)
-        except _GaveUpError:
-            return
-        except Exception as exc:
-            log.warning("The speech model wasn't downloaded: %s", exc)
-            problem = "The disk is full" if isinstance(exc, DiskFullError) else "No connection"
-        if wanted.is_set():
-            self._fetched.emit(problem)
-
-    @Slot(str)
-    def _on_fetched(self, problem: str) -> None:
-        self._go("off", problem)  # nobody expects the microphone to open some minutes after they asked for a download
+    @Slot()
+    def _on_leaving(self) -> None:
+        self.end()
 
     def _open(self) -> None:
         self._state = "opening"
@@ -170,29 +172,23 @@ class VoiceKey(QObject):
         if not allowed:
             self._go("off", "Yeddin may not hear you: System Settings, Privacy & Security, Microphone")
             return
+        if not self._there:  # the language has changed while the system asked
+            self._go("off")
+            return
         self._forget.stop()
-        try:
-            self._typing_with(self._wanted_model).start(self._language)
-        except MicrophoneError as exc:
-            log.warning("The microphone doesn't open: %s", exc)
-            self._go("off", "No microphone")
-
-    def _typing_with(self, model: SpeechModel) -> VoiceTyping:
-        if self._typing is None or self._model is not model:
-            self._let_go()
-            self._model = model
-            self._typing = model.typing(
+        if self._typing is None:
+            self._typing = self._build(
+                self._packs.speech,
                 changed=lambda voice, problem: self._told.emit(voice.value, problem),
                 wrote=self.wrote.emit,
                 loudness=self._heard.emit,
             )
-        return self._typing
-
-    @Slot(float)
-    def _on_moved(self, share: float) -> None:
-        if self._state == "loading" and (share - self._progress >= 0.005 or share >= 1):
-            self._progress = share
-            self.changed.emit()
+        self._spoken = self._language
+        try:
+            self._typing.start(self._spoken)
+        except MicrophoneError as exc:
+            log.warning("The microphone doesn't open: %s", exc)
+            self._go("off", "No microphone")
 
     @Slot(str, str)
     def _on_told(self, state: str, problem: str) -> None:
@@ -203,6 +199,10 @@ class VoiceKey(QObject):
         else:
             self._forget.stop()
         self._go(state, problem)
+        if state == Voice.OFF.value and self._asks_next:
+            self._asks_next = False
+            self._open_or_ask()
+        self._speak()  # the language has changed before the microphone was open
 
     @Slot(float)
     def _on_heard(self, loudness: float) -> None:
@@ -219,6 +219,5 @@ class VoiceKey(QObject):
     @Slot()
     def _let_go(self) -> None:
         self._forget.stop()
-        typing, self._typing = self._typing, None
-        if typing is not None:
-            typing.close()
+        if self._typing is not None:
+            self._typing.close()

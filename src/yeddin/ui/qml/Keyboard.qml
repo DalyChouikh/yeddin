@@ -12,6 +12,7 @@ Window {
     readonly property real row: Math.round(letter * 0.78)
     readonly property real bar: 30
     readonly property var voice: keys.voice
+    readonly property var pack: voice.pack
     readonly property bool asks: voice.state === "asking"
 
     width: Math.round(11.5 * letter + 2 * pad)
@@ -90,7 +91,7 @@ Window {
             Row {
                 id: waves
                 anchors.centerIn: parent
-                visible: keyboard.voice.state === "listening"
+                visible: keyboard.voice.state === "listening" && !words.visible
                 spacing: 4
                 Repeater {
                     model: [0.45, 0.7, 1, 0.8, 0.95, 0.6, 0.4]
@@ -112,7 +113,8 @@ Window {
                 color: keyboard.voice.problem ? Theme.bad : Theme.soft
                 text: keyboard.voice.problem ? keyboard.voice.problem
                     : keyboard.voice.state === "writing" ? "Writing…"
-                    : keyboard.voice.state === "loading" ? "Getting voice typing: " + Math.floor(100 * keyboard.voice.progress) + " %" : ""
+                    : keyboard.pack && keyboard.pack.state === "loading" ? "Downloading voice typing, " + Math.floor(100 * keyboard.pack.progress) + " %"
+                    : keyboard.voice.deaf ? "Voice typing isn't downloaded for this language" : ""
             }
         }
         Item {
@@ -209,7 +211,7 @@ Window {
                 }
                 Label {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: "Your voice never leaves this computer. Needed once: a download of " + keyboard.voice.megabytes + " MB."
+                    text: "Your voice never leaves this computer. Needed once" + (keyboard.pack ? ", for " + keyboard.pack.name.replace(", ", " and ") + ": a download of " + keyboard.pack.megabytes + " MB." : ".")
                     size: Math.round(keyboard.letter * 0.2)
                     color: Theme.soft
                 }

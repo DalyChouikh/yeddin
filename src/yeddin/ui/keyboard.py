@@ -4,9 +4,11 @@
   program that is asked may take its time.
 - The window (``qml/Keyboard.qml``) takes clicks but never the focus: the text field keeps the keyboard.
 - It lies at the bottom of the screen, or at the top when it would cover the place that was clicked.
-- It is there only in mouse mode, the one mode in which the hand can press its keys. When that ends it is gone, and
-  only another click brings it back: nobody expects a keyboard after waking Yeddin up.
+- For a text field, it is there only in mouse mode, the one mode in which the hand can press its keys. When that ends it
+  is gone, and only another click brings it back: nobody expects a keyboard after waking Yeddin up.
 - It goes when the text field it came for has lost the keyboard, whatever took it, like a window that closed.
+- Opened from the menu, it stays until it is closed there or with its X, or the camera is turned off. It may have been
+  opened with the mouse, and the mouse can press its keys too.
 - What is typed goes straight to the system (``TextOutput``). It is never kept, nor logged.
 """
 
@@ -17,7 +19,7 @@ import queue
 import sys
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from typing import Any
 
 from PySide6.QtCore import Property, QLocale, QObject, QPoint, QRect, Qt, QTimer, Signal, Slot
@@ -26,10 +28,11 @@ from PySide6.QtQuick import QQuickWindow
 
 from yeddin.application.gesture_control import ControlState
 from yeddin.application.keyboard import Kind, Typing, answer_to, languages_for
-from yeddin.bootstrap import SpeechModel, build_fields, build_layers, build_speech, build_text
+from yeddin.bootstrap import build_fields, build_layers, build_text
 from yeddin.domain.ports import NotInLayoutError, TextField, TextFields, TextOutput, WindowLayers
 from yeddin.ui.backend import Backend
 from yeddin.ui.overlay import float_window
+from yeddin.ui.packs import Packs
 from yeddin.ui.voice import VoiceKey
 
 log = logging.getLogger(__name__)
@@ -147,16 +150,16 @@ class KeyboardModel(QObject):
         self,
         build: Callable[[], TextOutput],
         language: str,
+        packs: Packs,
         parent: QObject | None = None,
-        speech: Callable[[], Mapping[str, SpeechModel]] = build_speech,
     ) -> None:
         super().__init__(parent)
-        self._voice = VoiceKey(speech, self)
-        self._voice.wrote.connect(self._write)
         wanted = list(QLocale.system().uiLanguages())
         offered = languages_for(wanted)
         self._build = build
-        self._typing = Typing(self, offered, language, voice=self._voice.languages)
+        self._typing = Typing(self, offered, language, voice=frozenset(packs.speech))
+        self._voice = VoiceKey(packs, self._typing.language, parent=self)
+        self._voice.wrote.connect(self._write)
         self._output: TextOutput | None = None
 
     def type(self, text: str) -> None:
@@ -189,7 +192,7 @@ class KeyboardModel(QObject):
     def press(self, kind: str, text: str) -> None:
         keys = self._typing
         if kind == Kind.VOICE:
-            self._voice.press(keys.language)
+            self._voice.press()
             return
         language, signs, shift = keys.language, keys.signs, keys.shift
         try:
@@ -201,6 +204,7 @@ class KeyboardModel(QObject):
         if (keys.language, keys.signs) != (language, signs):
             self.rowsChanged.emit()
         if keys.language != language:
+            self._voice.change(keys.language)
             self.languageChanged.emit(keys.language)
 
     @Slot()
@@ -238,10 +242,14 @@ def place_for(size: tuple[int, int], area: QRect, clicked: QPoint) -> QPoint:
 class Keyboard(QObject):
     """Decides when the keyboard is there, and where."""
 
+    shownChanged = Signal(bool)
+
     def __init__(
         self,
         backend: Backend,
+        packs: Packs,
         window_for: Callable[[KeyboardModel], QQuickWindow],
+        *,
         fields: Callable[[], TextFields] = build_fields,
         text: Callable[[], TextOutput] = build_text,
         layers: Callable[[int], WindowLayers | None] = build_layers,
@@ -251,9 +259,11 @@ class Keyboard(QObject):
         self._build_layers = layers
         self._layers: WindowLayers | None = None
         self._in_sight = QTimer(self, interval=_IN_SIGHT_EVERY_MS)
-        self._opened = self._in_mouse_mode = False
+        self._opened = False  # for a text field
+        self._pinned = False  # from the menu
+        self._in_mouse_mode = False
         self._watcher: Watcher | None = None
-        self.model = KeyboardModel(text, backend.settings.interface.keyboard_language, self)
+        self.model = KeyboardModel(text, backend.settings.interface.keyboard_language, packs, self)
         self.window = window_for(self.model)
         self.window.setFlags(_FLAGS)
         self.window.visibleChanged.connect(self._on_visible)
@@ -270,16 +280,30 @@ class Keyboard(QObject):
         return bool(self.window.property("wanted"))
 
     @Slot()
-    def open(self, for_a_field: bool = False) -> None:
-        """From the menu it stays until it is closed; for a text field, as long as that has the keyboard."""
+    def toggle(self) -> None:
+        """The menu's line."""
+        if self.shown:
+            self.close()
+            return
+        self._pinned = True
+        self._place(None)
+        self._refresh()
+
+    def _open(self) -> None:
+        """For a text field, as long as that has the keyboard."""
         self._opened = True
-        self._follow(for_a_field)
-        self._place()
+        self._follow(True)
+        self._place(QCursor.pos())
+        self._refresh()
+
+    def _field_lost(self) -> None:
+        self._opened = False
+        self._follow(False)
         self._refresh()
 
     @Slot()
     def close(self) -> None:
-        self._opened = False
+        self._opened = self._pinned = False
         self._follow(False)
         self._refresh()
 
@@ -299,9 +323,9 @@ class Keyboard(QObject):
     @Slot(object)
     def _on_answer(self, opens: bool | None) -> None:
         if opens is True:
-            self.open(for_a_field=True)
+            self._open()
         elif opens is False:
-            self.close()
+            self._field_lost()
 
     @Slot()
     def _refresh(self) -> None:
@@ -310,15 +334,18 @@ class Keyboard(QObject):
         if not live or (self._in_mouse_mode and not mouse):
             self._opened = False
             self._follow(False)
+        self._pinned = self._pinned and live
         self._in_mouse_mode = mouse
         if live and self._backend.settings.interface.keyboard:
             self._watch()
         elif self._watcher is not None:
             self._stop_watching()
-        wanted = self._opened and mouse
+        wanted = self._pinned or (self._opened and mouse)
         if not wanted:
             self.model.drop_voice()
-        self.window.setProperty("wanted", wanted)
+        if wanted != self.shown:
+            self.window.setProperty("wanted", wanted)
+            self.shownChanged.emit(wanted)
 
     def _follow(self, on: bool) -> None:
         if self._watcher is not None:
@@ -338,13 +365,13 @@ class Keyboard(QObject):
         if not watcher.end():
             log.warning("The program that was asked for its text field doesn't answer")
 
-    def _place(self) -> None:
+    def _place(self, field: QPoint | None) -> None:
         """Only while it isn't there: a keyboard that jumps from under the hand can't be typed on."""
         if self.window.isVisible():
             return
-        clicked = QCursor.pos()
-        screen = QGuiApplication.screenAt(clicked) or QGuiApplication.primaryScreen()
+        screen = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
         area = screen.availableGeometry()
+        clicked = field or area.topLeft()
         self.window.setScreen(screen)
         self.window.setProperty("letter", min(_LETTER, area.width() * _SHARE / float(self.window.property("letters"))))
         self.window.setPosition(place_for((self.window.width(), self.window.height()), area, clicked))
