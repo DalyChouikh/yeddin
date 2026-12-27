@@ -1507,3 +1507,9 @@ Found by using it: with the Arabic keyboard and an open microphone, a change to 
 - **A model leaves the memory one minute after its last use,** not five, and there is never more than one. Coming back takes 2 to 3 s, during which the microphone already listens.
 - **A smaller model was tried and left.** Canary 180M flash (NVIDIA, CC BY 4.0, 207 MB to download) takes half the memory, 520 to 605 MB. But it gets 8.7% of the English and 9.2% of the French words wrong, where Parakeet gets 4.9% and 6.9%, and it has to be told the language: told English while French is spoken, it translates.
 - **Finding out the language by itself was tried and left,** since it needs both models at once: 1.6 GB, and a download that many would never use. In read sentences it was right after two seconds, in accented English in 4 of 9.
+
+**The first try on a laptop** found what the tests hadn't:
+- **During a download, the camera didn't start,** and Stop didn't stop it: 3 min 12 s, until Arabic had arrived. All downloads and the check of the hand model shared one lock, so that nobody who gives up and starts again meets the first attempt in the same file. Now each file has its own. A test downloads one file that never arrives while another is asked for.
+- **Stop now works while Yeddin is getting ready.** It was only looked at once the camera ran.
+- **The window was higher than the screen.** With its title bar it takes 750 lines, and a laptop with 768 has 720 above the taskbar. It now opens in the middle of the free space, and smaller if it has to. GitHub's screens are small too, so a test there looks at where the window really is.
+- **Twice the work, unseen.** The log said that two hands were looked for. An early interface had a setting for that, gone before 1.0, but its value stayed in the file. It is now dropped when the settings are read.

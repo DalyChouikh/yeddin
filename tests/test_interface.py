@@ -18,7 +18,7 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.environ["QT_QUICK_BACKEND"] = "software"
 
 import build_shaders
-from PySide6.QtCore import QEventLoop, QPointF, QRectF, QSysInfo, Qt, QTimer, QUrl, QUrlQuery
+from PySide6.QtCore import QEventLoop, QPointF, QRect, QRectF, QSysInfo, Qt, QTimer, QUrl, QUrlQuery
 from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtQuick import QQuickItem
 from PySide6.QtTest import QTest
@@ -35,13 +35,13 @@ from yeddin.domain.hand import Handedness, TrackingResult
 from yeddin.domain.ports import ControlNotAllowedError, FrameSourceError, MouseButton, SystemKey
 from yeddin.ui import backend as backend_module
 from yeddin.ui import worker as worker_module
-from yeddin.ui.app import Interface, prepare
+from yeddin.ui.app import Interface, in_sight, prepare
 from yeddin.ui.backend import REACH_MAX, REACH_MIN, Backend, Phase, feedback_url, reach_of, with_reach
 from yeddin.ui.gesture_guide import HINTS, hints, hold_title
 from yeddin.ui.hand_shape import draw_hand
 from yeddin.ui.items import hand_shapes
 from yeddin.ui.status import StatusModel
-from yeddin.ui.worker import FramePacket, to_qimage
+from yeddin.ui.worker import FramePacket, TrackingWorker, to_qimage
 
 MOUSE, SWIPE, SLEEPING, OFF = ControlState.MOUSE, ControlState.SWIPE, ControlState.SLEEPING, ControlState.DISABLED
 
@@ -444,6 +444,40 @@ def interface(app, caplog):
         yield i
         i.close()
     assert [r.message for r in caplog.records if "QML" in r.message] == []
+
+
+@pytest.mark.parametrize(
+    ("area", "expected"),
+    [
+        (QRect(0, 0, 1920, 1032), QRect(440, 167, 1040, 720)),  # the frame, not the window, is in the middle
+        (QRect(0, 0, 1366, 720), QRect(163, 30, 1040, 682)),  # the taskbar takes 48 of 768 lines
+        (QRect(-1024, 40, 1024, 700), QRect(-1016, 70, 1008, 662)),
+    ],
+)
+def test_the_window_opens_where_all_of_it_can_be_seen(area, expected):
+    window = QRect(300, 200, 1040, 720)
+    frame = window.adjusted(-8, -30, 8, 8)
+    assert in_sight(window, frame, area) == expected
+
+
+def test_stopped_while_it_gets_ready_it_never_opens_the_camera(app, monkeypatch):
+    told, progress = [], []
+    worker = TrackingWorker(Settings(), control_enabled=True)
+    worker.status_changed.connect(told.append)
+    worker.finished.connect(lambda: told.append("finished"))
+    worker.failed.connect(told.append)
+
+    def build(settings, progress, **others):
+        worker.stop()
+        progress(1, 2)  # of the hand model; from the source it is downloaded
+
+    monkeypatch.setattr(worker_module, "build_session", build)
+    worker.run()
+    session = SimpleNamespace(set_control_enabled=progress.append, close=lambda: progress.append("closed"))
+    monkeypatch.setattr(worker_module, "build_session", lambda *_, **others: session)
+    worker.run()
+    assert told == ["Getting ready", "finished"] * 2
+    assert progress == [True, "closed"]
 
 
 def test_every_screen_loads_without_a_qml_warning(interface):

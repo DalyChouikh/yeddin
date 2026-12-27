@@ -30,7 +30,8 @@ def x_server():
         pytest.skip("needs Xvfb")
     reader, writer = os.pipe()
     server = subprocess.Popen(  # noqa: S603
-        ["Xvfb", "-displayfd", str(writer), "-screen", "0", f"{WIDTH}x{HEIGHT}x24"],  # noqa: S607
+        # Without -noreset it starts afresh when its last program leaves, and refuses the next one meanwhile.
+        ["Xvfb", "-noreset", "-displayfd", str(writer), "-screen", "0", f"{WIDTH}x{HEIGHT}x24"],  # noqa: S607
         pass_fds=[writer],
         stderr=-3,
     )

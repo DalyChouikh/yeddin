@@ -207,32 +207,6 @@ def test_a_download_that_was_stopped_ends(packs, speech, arabic):
     assert ended == [("Arabic", "")]
 
 
-def test_a_download_that_starts_again_waits_until_the_stopped_one_is_over(packs, speech, monkeypatch):
-    at_work, most, network = 0, 0, threading.Event()
-
-    def download(progress):
-        nonlocal at_work, most
-        at_work += 1
-        most = max(most, at_work)
-        try:
-            network.wait(5)
-            progress(1, 2)
-            speech.there = True
-        finally:
-            at_work -= 1
-
-    monkeypatch.setattr(speech, "download", download)
-    pack = packs.packs[0]
-    for _ in range(3):
-        pack.download()
-        until(lambda: at_work)
-        pack.stop()
-    pack.download()
-    network.set()
-    until(lambda: pack.state == "there")
-    assert most == 1
-
-
 def test_it_can_be_removed_also_while_it_is_used(key, packs, speech):
     speech.there = True
     key.press()

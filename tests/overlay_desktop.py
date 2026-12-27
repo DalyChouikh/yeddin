@@ -8,7 +8,7 @@ import sys
 import threading
 import time
 
-from PySide6.QtCore import QRect
+from PySide6.QtCore import QPoint, QRect
 from PySide6.QtGui import QCursor
 
 from yeddin.application.gesture_control import ControlState, ControlStatus
@@ -54,6 +54,23 @@ def close():
     threading.Thread(target=click).start()
 
 
+def seen_part():
+    """Of the window, in real pixels. Windows adds an edge of 8 pixels to it that nobody sees."""
+    if sys.platform != "win32":
+        return window.frameGeometry()
+    import ctypes
+    from ctypes import wintypes
+
+    bounds = wintypes.RECT()
+    handle = ctypes.c_void_p(int(window.winId()))
+    ctypes.WinDLL("dwmapi").DwmGetWindowAttribute(handle, 9, ctypes.byref(bounds), ctypes.sizeof(bounds))
+    ratio = window.devicePixelRatio()
+    return QRect(
+        QPoint(round(bounds.left / ratio), round(bounds.top / ratio)),
+        QPoint(round(bounds.right / ratio) - 1, round(bounds.bottom / ratio) - 1),
+    )
+
+
 def look(step):
     """What is on the screen where the capsule belongs: its dark middle, and how many colours."""
     area = QRect(capsule.x() + capsule.width() - 80, capsule.y() + capsule.height() - 72, 40, 40)
@@ -84,6 +101,7 @@ wait(1)
 interface.open()
 wait(0.8)
 look("open")
+seen["place"] = [r.getRect() for r in (seen_part(), window.screen().availableGeometry(), window.geometry())]
 backend._set_phase(Phase.LIVE)
 show(ControlState.MOUSE)
 wait(0.8)

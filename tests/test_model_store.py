@@ -175,3 +175,49 @@ def test_a_removed_model_leaves_nothing_and_the_others_stay(tmp_path, shaky):
     remove_models((shaky,), tmp_path)
     assert {path.name for path in tmp_path.iterdir()} == {"hand_landmarker.task", "c"}
     remove_models((shaky,), tmp_path)
+
+
+class Stuck(BaseHTTPRequestHandler):
+    """Gives half of the file, and the rest only when it may."""
+
+    begun = may = threading.Event()
+
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(PAYLOAD)))
+        self.end_headers()
+        self.wfile.write(PAYLOAD[: len(PAYLOAD) // 2])
+        self.wfile.flush()
+        self.begun.set()
+        self.may.wait(10)
+        self.wfile.write(PAYLOAD[len(PAYLOAD) // 2 :])
+
+    def log_message(self, *args): ...
+
+
+def test_a_download_keeps_only_those_waiting_who_want_the_same_file(tmp_path, source, monkeypatch):
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    monkeypatch.setattr(Stuck, "may", threading.Event())
+    monkeypatch.setattr(Stuck, "begun", threading.Event())
+    server = HTTPServer(("127.0.0.1", 0), Stuck)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    digest = hashlib.sha256(PAYLOAD).hexdigest()
+    speech = ModelAsset("speech", f"http://127.0.0.1:{server.server_port}/", digest, "speech/model.onnx", len(PAYLOAD))
+    models, done = tmp_path / "models", []
+    both = [threading.Thread(target=lambda: done.append(ensure_model(speech, models))) for _ in range(2)]
+    for thread in both:
+        thread.start()
+    try:
+        assert Stuck.begun.wait(5)
+        camera = threading.Thread(target=ensure_model, args=(_asset(source, digest), models), daemon=True)
+        camera.start()
+        camera.join(5)
+        assert not camera.is_alive(), "the hand model, which the camera needs"
+        assert done == []
+    finally:
+        Stuck.may.set()
+        for thread in both:
+            thread.join(5)
+        server.shutdown()
+        server.server_close()
+    assert [path.read_bytes() for path in done] == [PAYLOAD, PAYLOAD]

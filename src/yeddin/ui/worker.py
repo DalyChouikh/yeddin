@@ -15,7 +15,7 @@ from yeddin.application.session import Session, SessionFrame
 from yeddin.bootstrap import build_controller, build_session
 from yeddin.core.settings import Settings
 from yeddin.domain.ports import ControlNotAllowedError, FrameSourceError, ImageArray
-from yeddin.infrastructure.model_store import ModelStoreError
+from yeddin.infrastructure.model_store import ModelStoreError, PausedError
 
 log = logging.getLogger(__name__)
 
@@ -106,6 +106,9 @@ class TrackingWorker(QObject):
             session = build_session(settings, progress=self._report_download, pointer=practice, keys=practice)
             self._session = session  # publish first, then apply: no lost update from set_control_enabled
             session.set_control_enabled(self._control_enabled or practice is not None)
+            if self._stop.is_set():
+                session.close()
+                return
             self.status_changed.emit("Opening the camera")
             with session:
                 log.info("Tracking from %s", session.source_description)
@@ -115,6 +118,8 @@ class TrackingWorker(QObject):
                     if frame is not None and self._gui_ready.is_set():
                         self._gui_ready.clear()
                         self.frame_ready.emit(FramePacket(to_qimage(frame.frame.frame_rgb), frame))
+        except PausedError:
+            log.info("Stopped before the hand model had arrived")
         except ControlNotAllowedError as exc:
             log.warning("%s", exc)
             self.refused.emit(exc)
@@ -129,5 +134,7 @@ class TrackingWorker(QObject):
             self.finished.emit()
 
     def _report_download(self, done: int, total: int) -> None:
+        if self._stop.is_set():
+            raise PausedError
         if total:
             self.status_changed.emit(f"Downloading the hand model, {100 * done // total}%")

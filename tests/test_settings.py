@@ -30,7 +30,7 @@ def test_invalid_values_fall_back_per_field(tmp_path, caplog):
         json.dumps(
             {
                 "camera": {"index": "zero", "width": 800, "backend": "nonsense", "mirror": 1, "unknown": 3},
-                "tracking": {"max_hands": 2},
+                "tracking": {"min_tracking_confidence": 0.7},
                 "extra_section": {},
             }
         )
@@ -41,7 +41,7 @@ def test_invalid_values_fall_back_per_field(tmp_path, caplog):
     assert s.camera.width == 800
     assert s.camera.backend is CameraBackend.AUTO
     assert s.camera.mirror is True
-    assert s.tracking.max_hands == 2
+    assert s.tracking.min_tracking_confidence == 0.7
     assert "ignored" in caplog.text
 
 
@@ -72,9 +72,9 @@ def test_camera_validation(kwargs):
 def test_the_file_holds_only_what_was_changed(tmp_path):
     path = tmp_path / "settings.json"
     Settings().save(path)
-    assert json.loads(path.read_text()) == {"version": 1}
+    assert json.loads(path.read_text()) == {"version": 2}
     Settings(control=ControlSettings(precision=0.5)).save(path)
-    assert json.loads(path.read_text()) == {"version": 1, "control": {"precision": 0.5}}
+    assert json.loads(path.read_text()) == {"version": 2, "control": {"precision": 0.5}}
 
 
 def test_a_file_from_before_versions_gives_way_to_better_defaults(tmp_path):
@@ -87,6 +87,16 @@ def test_a_file_from_before_versions_gives_way_to_better_defaults(tmp_path):
     assert (control.smoothing_beta, control.pinch_on) == (14.0, 0.18), "chosen values stay"
     path.write_text(json.dumps({"version": 1, "control": {"enabled_on_start": False}}))
     assert not Settings.load(path).control.enabled_on_start, "the switch, turned off, stays off"
+
+
+@pytest.mark.parametrize("version", [{}, {"version": 1}])
+def test_a_second_hand_that_the_window_no_longer_offers_is_not_looked_for(tmp_path, version):
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({**version, "tracking": {"max_hands": 2, "min_tracking_confidence": 0.7}}))
+    settings = Settings.load(path)
+    assert settings.tracking == TrackingSettings(min_tracking_confidence=0.7)
+    settings.save(path)
+    assert json.loads(path.read_text())["version"] == 2
 
 
 @pytest.fixture

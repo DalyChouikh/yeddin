@@ -412,7 +412,7 @@ class Backend(QObject):
 
     def _stop(self) -> None:
         if self._worker is not None and self._phase is not Phase.STOPPING:
-            self._set_phase(Phase.STOPPING)
+            self._set_phase(Phase.STOPPING, "Stopping" if self._phase is Phase.STARTING else "")
             self._worker.stop()
 
     @Slot(object)

@@ -11,7 +11,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import cast, override
 
-from PySide6.QtCore import QEvent, Qt, QUrl
+from PySide6.QtCore import QEvent, QPoint, QRect, Qt, QUrl
 from PySide6.QtGui import QIcon
 from PySide6.QtQml import QQmlApplicationEngine, QQmlError
 from PySide6.QtQuick import QQuickWindow
@@ -63,6 +63,15 @@ def prepare() -> None:
         os.environ.setdefault("QT_QPA_PLATFORM", "xcb;wayland")
 
 
+def in_sight(window: QRect, frame: QRect, area: QRect) -> QRect:
+    """Where ``window`` goes when it opens: in the middle of ``area``, and smaller if it would reach past it, as on a
+    laptop whose 768 lines it shares with the taskbar. ``frame`` is the window with its edges."""
+    outer = frame.size().boundedTo(area.size())
+    left = area.x() + (area.width() - outer.width()) // 2
+    top = area.y() + (area.height() - outer.height()) // 2
+    return QRect(QPoint(left, top) + window.topLeft() - frame.topLeft(), window.size() - (frame.size() - outer))
+
+
 class Interface:
     """The windows, over a ``Backend``. ``leave`` ends the app."""
 
@@ -80,6 +89,8 @@ class Interface:
         self._engine = QQmlApplicationEngine()
         self._engine.warnings.connect(_log_qml)
         self.window = self._load("Main.qml", app=self.backend, packs=self.packs)
+        area = self.window.screen().availableGeometry()
+        self.window.setGeometry(in_sight(self.window.geometry(), self.window.frameGeometry(), area))
         self.island = self._load("Island.qml", status=self.backend.doing)
         self.title_bar = TitleBar(self.window)
         self.overlay = Overlay(self.backend, self.island)

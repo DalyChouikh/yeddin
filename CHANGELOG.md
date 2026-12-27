@@ -25,6 +25,7 @@ What changed in each version, for the people who use Yeddin. The section of a ve
 
 **Yeddin now looks at your fingertips.** Until now it measured how far apart two points on your hand were, and that can't tell touching fingers from nearly touching ones. A small network now sees it in the camera's picture. In two recordings with 131 pinches, 124 click instead of 62, and 1 click comes without a touch instead of 11. The same goes for play and pause.
 
+- On a small laptop screen, the window opens above the taskbar instead of reaching under it.
 - Yeddin started from its source no longer lets Google's MediaPipe report that it was used. The installed versions haven't since 1.1.1.
 - When GitHub gives no answer about the newest version, Yeddin asks again after an hour instead of the next day. That can happen where many people share one internet address, as in an office.
 

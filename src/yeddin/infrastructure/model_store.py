@@ -23,7 +23,9 @@ ProgressCallback = Callable[[int, int], None]  # (bytes_done, bytes_total or 0 i
 _CHUNK = 1 << 16
 _AGAIN = 3  # times in a row that nothing arrives, once something has
 _WAIT_S = 2.0
-_one_at_a_time = threading.Lock()  # who gives up and asks again must not meet the first attempt in the same file
+#: One for each file: who gives up and asks again must not meet the first attempt. Other files don't wait for it, since
+#: a download takes minutes, and the camera needs only the hand model.
+_in_use: dict[str, threading.Lock] = {}
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,7 +102,7 @@ def ensure_model(
 ) -> Path:
     """Return the local path of ``asset``, downloading it if missing or corrupted."""
     path = directory / asset.filename
-    with _one_at_a_time:
+    with _in_use.setdefault(str(path), threading.Lock()):
         if path.is_file():
             if sha256_of(path) == asset.sha256:
                 return path

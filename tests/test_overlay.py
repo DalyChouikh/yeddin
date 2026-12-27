@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from PySide6.QtCore import QRect
 
 
 @pytest.fixture(scope="module")
@@ -33,6 +34,12 @@ def test_the_capsule_is_there_as_long_as_the_camera_runs(seen):
 def test_the_window_draws_its_own_title_bar_only_on_windows(seen):
     """Fails when a new version of Qt draws its own somewhere else: then see title_bar.py."""
     assert (seen["title bar"] > 0) == (sys.platform == "win32")
+
+
+def test_the_window_opens_beside_the_taskbar_and_not_under_it(seen):
+    """GitHub's screens are smaller than the window."""
+    window, area, _ = (QRect(*sides) for sides in seen["place"])
+    assert area.contains(window), seen["place"]
 
 
 def test_a_closed_window_lets_go_of_the_keyboard(seen):
