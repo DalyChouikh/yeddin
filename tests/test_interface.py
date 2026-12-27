@@ -8,6 +8,7 @@ import sys
 import threading
 import time
 from dataclasses import replace
+from itertools import pairwise
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -545,6 +546,25 @@ def items(under):
     for item in under.childItems():
         yield item
         yield from items(item)
+
+
+def test_no_two_rows_of_the_gestures_touch(app):
+    """Two can light up at once. Both lists: in the window, and over the desktop."""
+    interface = Interface(Settings(), lambda _: None)
+    b = interface.backend
+    b._set_phase(Phase.LIVE)
+    b.doing.show(ControlStatus(SWIPE, Pose.PINCH_INDEX))
+    interface.window.setProperty("sheet", "guide")
+    wait(100)
+    for window in (interface.window, interface.island):
+        rows = [item for item in items(window.contentItem()) if item.objectName() == "hint" and item.isVisible()]
+        sides = sorted((r.y(), r.y() + r.height()) for r in rows)
+        assert len(sides) == len(HINTS[SWIPE])
+        assert all(below[0] - above[1] >= 4 for above, below in pairwise(sides)), sides
+        for row in rows:
+            hand = next(item for item in row.childItems() if item.property("travel") is not None)
+            assert hand.y() - hand.property("travel") >= 0, "the hand stays inside its row, also while it moves"
+    interface.close()
 
 
 class PaperSpeech:

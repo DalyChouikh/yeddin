@@ -387,9 +387,13 @@ class QuartzPointer:
         self.end_zoom()
 
     def _pinch(self, phase: int, magnification: float) -> None:
-        event = _quartz().CGEventCreate(None)
-        _quartz().CGEventSetDoubleValueField(event, _MAGNIFICATION_FIELD, magnification)
-        _post(event, {_KIND_FIELD: _GESTURE, _GESTURE_FIELD: _ZOOM, _PHASE_FIELD: phase})
+        q = _quartz()
+        event = q.CGEventCreate(None)
+        # In this order: before it is a gesture, and a zoom, an event has no room for how much it zooms.
+        for field, value in ((_KIND_FIELD, _GESTURE), (_GESTURE_FIELD, _ZOOM), (_PHASE_FIELD, phase)):
+            q.CGEventSetIntegerValueField(event, field, value)
+        q.CGEventSetDoubleValueField(event, _MAGNIFICATION_FIELD, magnification)
+        _post(event)
 
     def _mouse(self, kind: int, button: MouseButton, fields: dict[int, int]) -> None:
         _post(_quartz().CGEventCreateMouseEvent(None, kind, self._at, _NUMBER[button]), fields)

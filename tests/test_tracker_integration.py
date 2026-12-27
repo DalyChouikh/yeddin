@@ -89,7 +89,7 @@ def test_with_both_the_other_hand_is_found_too_and_the_first_one_stays_exactly_w
         assert np.array_equal(one[0].landmarks, first.landmarks)
     sides = ["".join(hand.handedness.value[0] for hand in hands) for hands in both]
     assert sides[:10] == ["L"] * 10
-    assert sides[20:30] == ["LR"] * 10, "looked for every eighth picture"
+    assert sides[20:30] == ["LR"] * 10, "looked for every tenth picture"
     assert sides[-8:] == ["L"] * 8
     mouse, other = both[25]
     assert other.landmarks[:, 0].max() < 0.5 < mouse.landmarks[:, 0].min()

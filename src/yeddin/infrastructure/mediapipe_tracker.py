@@ -27,9 +27,9 @@ log = logging.getLogger(__name__)
 _WRONG_HAND_MS = 400
 #: How long the picture has to be empty before one hand is enough again. Until then, two cost nothing extra.
 _EMPTY_MS = 2000
-#: While the mouse hand is there, the other one is looked for in every so many pictures (0.27 s), and once it is found
+#: While the mouse hand is there, the other one is looked for in every so many pictures (0.33 s), and once it is found
 #: in every one. A look costs as much as the mouse hand does, 9 ms.
-_LOOK_EVERY = 8
+_LOOK_EVERY = 10
 #: Around the mouse hand, this much is painted over for that, in palm lengths; a hand nearer than this to its middle is
 #: what is left of it.
 _COVER, _SAME = 0.25, 0.7

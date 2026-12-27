@@ -20,7 +20,7 @@ def wait(ms):
 
 
 class Program(QRasterWindow):
-    """Writes down every turn of the wheel, whether Ctrl is held, and every pinch on a trackpad."""
+    """Writes down every turn of the wheel, with the keys held to it, and every pinch on a trackpad."""
 
     def __init__(self):
         super().__init__()
@@ -28,8 +28,8 @@ class Program(QRasterWindow):
 
     def event(self, event):
         if event.type() is QEvent.Type.Wheel:
-            ctrl = bool(event.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.MetaModifier))
-            self.heard.append(["ctrl and wheel" if ctrl else "wheel", event.angleDelta().y()])
+            held = [key for key in Qt.KeyboardModifier if key.value and key in event.modifiers()]
+            self.heard.append([" and ".join([*(key.name for key in held), "wheel"]), event.angleDelta().y()])
         elif event.type() is QEvent.Type.NativeGesture:
             self.heard.append([event.gestureType().name, event.value()])
         return super().event(event)
@@ -62,6 +62,8 @@ def main():
         found[name], program.heard = program.heard, []
 
     program.heard = []
+    pointer.scroll(120)
+    step("wheel before it")
     step("in", *[30] * 20)
     step("out", *[-30] * 40)
     pointer.scroll(120)

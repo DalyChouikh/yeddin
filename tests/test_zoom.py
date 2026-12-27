@@ -176,9 +176,9 @@ def desktop():
 
 @pytest.mark.skipif(sys.platform == "darwin", reason="a Mac zooms like its trackpad")
 def test_programs_see_ctrl_and_the_wheel(desktop):
-    assert desktop["in"] == [["ctrl and wheel", 120]] * 5
-    assert desktop["out"] == [["ctrl and wheel", -120]] * 10
-    assert desktop["wheel after it"] == [["wheel", 120]]
+    assert desktop["in"] == [["ControlModifier and wheel", 120]] * 5
+    assert desktop["out"] == [["ControlModifier and wheel", -120]] * 10
+    assert desktop["wheel before it"] == desktop["wheel after it"] == [["wheel", 120]]
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="Mac only")
@@ -186,4 +186,5 @@ def test_programs_on_a_mac_see_two_fingers_on_the_trackpad(desktop):
     for way, times in (("in", 2.0), ("out", 0.25)):
         values = [value for kind, value in desktop[way] if kind == "ZoomNativeGesture"]
         assert math.prod(1 + v for v in values) == pytest.approx(times, rel=0.02), desktop
-    assert not any(kind == "ZoomNativeGesture" for kind, _ in desktop["wheel after it"])
+    for when in ("wheel before it", "wheel after it"):
+        assert {kind for kind, _ in desktop[when]} == {"wheel"}, desktop[when]

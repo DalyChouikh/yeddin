@@ -7,8 +7,8 @@ Sheet {
     property string mode: "mouse"
     readonly property var rows: { app.options; return app.hintsFor(mode) }
     sheetWidth: 384
-    readonly property int rowHeight: 40     // nine rows stay clear of the status at the top of a window of the usual size
-    sheetHeight: 74 + rows.length * rowHeight + 62
+    // Nine rows of 36, 4 apart, stay clear of the status at the top of a window of the usual size.
+    sheetHeight: 74 + rows.length * (36 + list.spacing) - list.spacing + 62
     Behavior on sheetHeight { SpringAnimation { spring: 4; damping: 0.42 } }
     onOpenChanged: if (open) mode = status.mode === "swipe" ? "swipe" : "mouse"
     Connections {
@@ -39,11 +39,12 @@ Sheet {
         Column {
             id: list
             width: parent.width
+            spacing: 4      // a row lights up as a whole: never two that touch
             Repeater {
                 model: sheet.rows
                 HintRow {
                     required property var modelData
-                    width: list.width; height: sheet.rowHeight
+                    width: list.width
                     hint: modelData
                     accent: sheet.mode === "swipe" ? Theme.swipe : Theme.mouse
                     lit: sheet.open && sheet.status.mode === sheet.mode && sheet.status.hand && (sheet.status.zooming ? hint.motion === "apart" : hint.motion !== "apart" && (sheet.status.pose === hint.pose || (hint.pose === "thumbs_up" && sheet.status.pose === "thumbs_down")))

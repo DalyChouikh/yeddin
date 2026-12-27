@@ -7,27 +7,28 @@ Item {
     property bool lit: false
     property color accent: Theme.mouse
     property bool acting: hover.hovered || lit
-    implicitHeight: 52
+    objectName: "hint"
+    implicitHeight: 36
 
     HoverHandler { id: hover }
     Rectangle {
         anchors.fill: parent
-        radius: 18
+        radius: height / 2
         color: row.lit ? Qt.alpha(row.accent, 0.26) : hover.hovered ? "#14ffffff" : "transparent"
         Behavior on color { ColorAnimation { duration: 180 } }
     }
     ActingHand {
         id: hand
-        x: 9
+        x: 11
         anchors.verticalCenter: parent.verticalCenter
-        width: 40; height: 40
+        width: 38; height: 26       // it stays inside its row, also while it moves
         pose: row.hint.pose
         motion: row.hint.motion
         acting: row.acting
         color: row.lit ? row.accent : Theme.ink
     }
     Label {
-        anchors { left: hand.right; leftMargin: 13; right: action.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
+        anchors { left: hand.right; leftMargin: 12; right: action.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
         text: row.hint.gesture
     }
     Label {

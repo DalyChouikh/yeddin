@@ -24,7 +24,7 @@ from yeddin.domain.gestures import STILL, Pose
 from yeddin.domain.hand import Hand, Landmark
 from yeddin.domain.ports import PointerOutput, PoseClassifier
 
-_TOGETHER_S, _WAIT_S = 0.7, 0.2
+_TOGETHER_S, _WAIT_S = 0.5, 0.2
 #: About to close: the fingertips are nearer than this, and came nearer by so much within so long (palm lengths). Or
 #: the picture already shows them touching.
 _NEAR, _COMES, _COMES_S = 0.75, 0.12, 0.35

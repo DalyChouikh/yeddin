@@ -47,6 +47,7 @@ Window {
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
             opacity: body.open ? 1 : 0
             visible: opacity > 0
+            spacing: 4      // as in GuideSheet.qml
             Behavior on opacity { NumberAnimation { duration: 200 } }
             Repeater {
                 model: island.status.hints
@@ -54,7 +55,6 @@ Window {
                     required property var modelData
                     required property int index
                     width: 336
-                    implicitHeight: 41
                     hint: modelData
                     accent: island.accent
                     lit: island.status.hand && (island.status.zooming ? hint.motion === "apart" : hint.motion !== "apart" && island.status.pose === hint.pose)
