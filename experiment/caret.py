@@ -13,6 +13,9 @@ u.FindWindowExW.argtypes = (c_void_p, c_void_p, ctypes.c_wchar_p, ctypes.c_wchar
 u.GetClassNameW.argtypes = u.GetWindowTextW.argtypes = (c_void_p, ctypes.c_wchar_p, c_int)
 u.GetWindowThreadProcessId.argtypes = u.GetWindowRect.argtypes = u.LoadCursorW.argtypes = (c_void_p, c_void_p)
 o.AccessibleObjectFromWindow.argtypes = (c_void_p, c_uint32, c_void_p, c_void_p)
+# Without a mouse, Windows shows no cursor, unless its keys for the mouse are on.
+keys = (wintypes.DWORD * 7)(28, 3, 40, 3000, 0, 0, 0)
+print("mouse keys", u.SystemParametersInfoW(0x37, 28, keys, 0), "mouse", u.GetSystemMetrics(19))
 IACC = wf._guid("618736e0-3c3d-11cf-810c-00aa00389b71")
 
 class GUI(ctypes.Structure):
@@ -109,7 +112,8 @@ def settle():
     if mine := [f for f in found if f[1].startswith("page")]:
         w = mine[0][0]; p = c_void_p(w)
         u.ShowWindow(p, 1); u.SetWindowPos(p, None, 0, 0, 1000, 720, 0x40)
-        strike(0x12); u.SetForegroundWindow(p); time.sleep(1)
+        if u.GetForegroundWindow() != w: strike(0x12); u.SetForegroundWindow(p)
+        time.sleep(1)
         print(NAME, "in front:", cls(u.GetForegroundWindow()), u.GetForegroundWindow() == w, flush=True)
 
 def shut():
@@ -149,6 +153,7 @@ def fields(also_today):
 
 def smooth(ask, nrows, every, seconds):
     browse(f"/big?rows={nrows}&every={every}")
+    if "firefox" in EXE: click(300, 400)  # its first page comes with a bar
     f = wf.AutomationFields() if ask == "today" else None
     rows.clear(); time.sleep(6); before = list(rows); rows.clear(); took, got = [], None
     end = time.time() + seconds
