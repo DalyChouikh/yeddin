@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -213,6 +215,9 @@ def test_an_index_pinch_with_the_fingertips_apart_is_a_pointing_finger() -> None
     reading = classifier.read(apart, hand_features(apart))
     assert reading.pose is Pose.POINT, "not the next likely pose: a fist would let go of what is held"
     assert reading.chance(Pose.PINCH_INDEX) == pytest.approx(0.7), "what the model said stays known"
+    seen_apart, seen_touching = replace(touching, touch=0.1), replace(apart, touch=0.9)
+    assert classifier.read(seen_apart, hand_features(seen_apart)).pose is Pose.POINT, "the picture knows better"
+    assert classifier.read(seen_touching, hand_features(seen_touching)).pose is Pose.PINCH_INDEX
 
 
 def test_what_looks_like_a_fist_can_be_an_index_pinch_from_the_front() -> None:

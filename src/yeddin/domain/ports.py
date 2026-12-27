@@ -40,6 +40,14 @@ class FrameSource(Protocol):
     def description(self) -> str: ...
 
 
+class TouchReader(Protocol):
+    """Sees in the picture whether the tips of a hand's thumb and index touch."""
+
+    def read(self, rgb: ImageArray, landmarks: FloatArray, *, flipped: bool) -> float:
+        """How surely they do, 0 to 1. ``flipped``: the hand looks like a left one does in a mirror."""
+        ...
+
+
 class HandTracker(Protocol):
     """Finds hands in an (H, W, 3) uint8 **RGB** image. Timestamps must increase strictly."""
 

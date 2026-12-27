@@ -351,6 +351,17 @@
       "other": 18,
       "play_pause": 0,
       "a_minute_on_20_strangers": 0.16
+    },
+    "touch": {
+      "recordings": 2,
+      "pinches": 131,
+      "clicked": 126,
+      "clicks_without_a_touch": 3,
+      "strangers": {
+        "people": 10,
+        "minutes_pointing": 21.2,
+        "clicks": 8
+      }
     }
   },
   "motion_model": {
@@ -379,5 +390,14 @@
       "people": 30
     },
     "examples": 89282
+  },
+  "touch_model": {
+    "trained": "2026-12-27",
+    "tool": "tools/train_touch.py",
+    "networks": 4,
+    "steps": 3000,
+    "pictures": 52892,
+    "hand": "generic-hand of @webxr-input-profiles/assets 1.0.20, (c) 2019 Amazon, MIT licence, drawn by tools/render_hands.py",
+    "rooms": "frames of IPN Hand, CC BY 4.0, https://gibranbenitez.github.io/IPN_Hand/"
   }
 }

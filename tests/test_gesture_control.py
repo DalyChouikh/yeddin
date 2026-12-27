@@ -1,11 +1,14 @@
 """The modes and what each gesture does in them (yeddin.application.gesture_control), with a pose classifier and a
 swipe source whose answers the test chooses."""
 
+import math
+from dataclasses import replace
+
 import pytest
 
 from handmaker import POINT, make_hand
 from test_mouse_control import RecordingKeys, RecordingPointer
-from yeddin.application.gesture_control import NOTCH, ControlState, GestureController
+from yeddin.application.gesture_control import NOTCH, ControlState, GestureController, _Speed
 from yeddin.application.gesture_recognition import Recognition
 from yeddin.core.settings import ControlSettings
 from yeddin.domain.gestures import Pose, PoseReading
@@ -62,9 +65,9 @@ class Rig:
         self.t_ms = 0
         self.x = self.y = 0.5
 
-    def hold(self, pose, seconds, *, dy=0.0, dx=0.0, hand=True, pinch=None, gap=0.004):
+    def hold(self, pose, seconds, *, dy=0.0, dx=0.0, hand=True, pinch=None, gap=0.004, touch=None):
         """``pose`` for ``seconds``; the hand moves (``dx``, ``dy``) (image heights) over that time.
-        ``pinch``: the thumb is ``gap`` metres beside that fingertip."""
+        ``pinch``: the thumb is ``gap`` metres beside that fingertip. ``touch``: what the picture shows of it."""
         self.poses.pose = pose
         frames = max(1, round(seconds * 1000 / FRAME_MS))
         status = None
@@ -72,7 +75,8 @@ class Rig:
             self.t_ms += FRAME_MS
             self.x += dx / frames
             self.y += dy / frames
-            hands = (make_hand(extended=POINT, pinch=pinch, pinch_gap=gap, image_xy=(self.x, self.y)),) if hand else ()
+            seen = make_hand(extended=POINT, pinch=pinch, pinch_gap=gap, image_xy=(self.x, self.y))
+            hands = (replace(seen, touch=touch),) if hand else ()
             status = self.ctrl.update(TrackingResult(self.t_ms, hands, 5.0))
             self.after(status)
         return status
@@ -209,6 +213,33 @@ def test_a_quick_pinch_from_the_front_plays_or_pauses():
     rig.hold(Pose.PINCH_INDEX, 0.15, pinch="index", gap=0.0195)
     rig.hold(Pose.POINT, 0.5, pinch="index", gap=0.029)
     assert rig.keys.taps == [SystemKey.PLAY_PAUSE]
+
+
+@pytest.mark.parametrize(("shown", "taps"), [(0.95, [SystemKey.PLAY_PAUSE]), (0.2, [])])
+def test_the_picture_decides_whether_a_quick_pinch_plays_or_pauses(shown, taps):
+    """The fingertips measure the same all the time: only the picture shows that they meet."""
+    rig = Rig()
+    rig.to_swipe()
+    rig.hold(Pose.POINT, 0.5, pinch="index", gap=0.02, touch=0.05)
+    rig.hold(Pose.POINT, 0.15, pinch="index", gap=0.02, touch=shown)
+    rig.hold(Pose.POINT, 0.5, pinch="index", gap=0.02, touch=0.05)
+    assert rig.keys.taps == taps
+
+
+@pytest.mark.parametrize(("frame_s", "allowed"), [(1 / 30, 1.06), (0.1, 1.15)])
+def test_no_click_begins_while_the_points_slip_off_the_hand(frame_s, allowed):
+    """MediaPipe sometimes sees a hand in a sleeve: then its size jumps from picture to picture."""
+
+    def pace(growth):
+        speed, now = _Speed(0.12, 2, firm=True), 0.0
+        for scale in (1.0, 1.0, growth):
+            now += frame_s
+            speed.update(now, make_hand(scale=scale), (0.5, 0.5))
+        return speed.now
+
+    assert pace(allowed) < 0.1
+    assert pace(1 / allowed) < 0.1
+    assert pace(1.25) == math.inf
 
 
 def test_two_quick_pinches_in_a_row_play_or_pause_once():

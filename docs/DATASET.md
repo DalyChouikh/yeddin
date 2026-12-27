@@ -176,6 +176,8 @@ python tools/train_swipes.py D:/yeddin.npz --strangers D:/none.npz --lent D:/len
 python tools/train_poses.py D:/yeddin.npz --strangers D:/IPN --out D:/yeddin_pose.npz
 ```
 
+Whether the fingertips touch, the app sees in the picture. So its clicks are only true with the dataset's videos too: `python tools/strangers.py D:/IPN --pictures D:/IPN/videos`. A third of the videos (75 of 200) have a few frames fewer than hand points, which then don't fit the picture. Those are left out.
+
 `none.npz` holds some moments of each person and every one that fools the model in the app, or another one (`--model`). The model in the app now was trained with those that fooled the model of 1.3.1, and those that fooled a first try with drawn flicks.
 
 `lent.npz` also holds 14,000 windows drawn from a formula (`tools/drawn_flicks.py`), done by the same strangers' hands: flicks of the arm, of the wrist or of both, as long as the recorded ones, and what looks close to them but isn't a swipe (swinging back, coming back, going slowly).
@@ -183,6 +185,18 @@ python tools/train_poses.py D:/yeddin.npz --strangers D:/IPN --out D:/yeddin_pos
 A model that meets strangers only as "none" learns to ignore strangers. So the second file has to go with the first (docs/DIFFICULTIES.md, 2026-12-25). For the poses, the recorded hands are used once more with the finger lengths of those people, for the same reason.
 
 IPN Hand: G. Benitez-Garcia, J. Olivares-Mercado, G. Sanchez-Perez, K. Yanai, "IPN Hand: A Video Dataset and Benchmark for Real-Time Continuous Hand Gesture Recognition", ICPR 2020. Its hand points: G. Benitez-Garcia, J. Olivares-Mercado, G. Sanchez-Perez, H. Takahashi, "IPN HandS: Efficient Annotation Tool and Dataset for Skeleton-Based Hand Gesture Recognition", Applied Sciences 15(11), 6321, 2025. Both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## Fingers that touch
+
+Nobody can label a photo of a hand, seen from the front, with "a gap of 3 mm". So the network that sees whether thumb and index touch learns from a 3-D hand: `tools/render_hands.py` bends it and photographs it (skin, light, blur, a real room behind it), lets MediaPipe find it as the app does, and writes down the true gap. The network in the app learned from 52,892 such pictures; 22,892 of them come from a first version of the tool.
+
+```powershell
+pip install numba scipy keras "jax[cpu]"
+python tools/render_hands.py right.glb D:/IPN/videos --out D:/hands.npz --count 53000
+python tools/train_touch.py D:/hands.npz --out D:/yeddin_touch.npz
+```
+
+The 3-D hand is the "generic-hand" of [WebXR Input Profiles](https://github.com/immersive-web/webxr-input-profiles) (npm package `@webxr-input-profiles/assets` 1.0.20), (c) 2019 Amazon, MIT licence. The rooms are frames of IPN Hand's videos. No recording of our own is used: those only test it.
 
 ## Everyday use
 

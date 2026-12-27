@@ -50,9 +50,9 @@ class PoseReading:
 #: photo), so 0.6 was too strict.
 OPEN_PALM_MIN_PINCH = 0.45
 
-#: Thumb-index distance (palm lengths, in the image) from which it is no index pinch, however sure the pose model is: it
-#: also names a finger that points down over a hanging thumb one. Those measured 0.24-0.40, real ones 0.08-0.20 (5th to
-#: 95th percentile; docs/DIFFICULTIES.md, 2026-12-26).
+#: Thumb-index distance (palm lengths, in the image) from which it is no index pinch, however sure the pose model is,
+#: where nobody looked at the picture (``Hand.touch``): the model also names a finger that points down over a hanging
+#: thumb one. Those measured 0.24-0.40, real ones 0.08-0.20 (5th to 95th percentile; docs/DIFFICULTIES.md, 2026-12-26).
 NO_PINCH = 0.28
 
 #: An index pinch in a hand that faces the camera: to the pose model it is a fist, because the index folds down. The
@@ -61,10 +61,15 @@ NO_PINCH = 0.28
 FRONT_PINCH_HEIGHT, FRONT_PINCH_MIDDLE = -0.15, 0.42
 
 
+def fingers_meet(features: HandFeatures) -> bool:
+    """Do thumb and index touch in this frame? The picture tells, or, where nobody looked, their distance."""
+    return features.touch_index <= NO_PINCH if features.contact is None else features.contact >= 0.5
+
+
 def is_front_pinch(features: HandFeatures) -> bool:
     return (
         features.folded
-        and features.touch_index < NO_PINCH
+        and fingers_meet(features)
         and features.index_height > FRONT_PINCH_HEIGHT
         and features.touch_middle > FRONT_PINCH_MIDDLE
     )

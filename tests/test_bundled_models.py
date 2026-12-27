@@ -7,7 +7,14 @@ import pytest
 
 from yeddin.application.gesture_recognition import NONE, SWIPE_POSES
 from yeddin.infrastructure import bundled_models
-from yeddin.infrastructure.bundled_models import MOTION_MODEL, POSE_MODEL, BundledModel, load_bundled
+from yeddin.infrastructure.bundled_models import (
+    MOTION_MODEL,
+    POSE_MODEL,
+    TOUCH_MODEL,
+    BundledModel,
+    load_bundled,
+    load_touch,
+)
 from yeddin.infrastructure.model_store import ModelStoreError
 
 
@@ -17,6 +24,13 @@ def test_the_shipped_models_load():
     assert {"open_palm", "fist", "two_fingers", "thumbs_up", "thumbs_down"} <= set(pose.classes)
     assert NONE in motion.classes
     assert {"swipe_left", "swipe_right", "swipe_up", "swipe_down"} <= set(motion.classes)
+
+
+def test_the_model_that_sees_touching_fingertips_loads():
+    touch = load_touch()
+    assert 0 <= touch.read(np.zeros((480, 640, 3), np.uint8), np.full((21, 3), 0.5, np.float32), flipped=False) <= 1
+    with pytest.raises(ModelStoreError, match="SHA-256"):
+        load_touch(BundledModel(TOUCH_MODEL.filename, "0" * 64))
 
 
 def test_the_swipe_models_check_of_itself_sees_every_answer():

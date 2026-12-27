@@ -46,6 +46,7 @@ import threading
 from collections import deque
 from dataclasses import dataclass
 from enum import StrEnum
+from itertools import pairwise
 from typing import Protocol
 
 from yeddin.application.gesture_recognition import Recognition
@@ -54,7 +55,7 @@ from yeddin.application.pinch import PinchDetector
 from yeddin.application.scrolling import NOTCH, DragScroll
 from yeddin.core.settings import ControlSettings
 from yeddin.domain.geometry import HandFeatures, hand_features
-from yeddin.domain.gestures import Pose, PoseReading
+from yeddin.domain.gestures import Pose, PoseReading, fingers_meet
 from yeddin.domain.hand import Hand, Landmark, TrackingResult
 from yeddin.domain.ports import KeyOutput, MouseButton, PointerOutput, PoseClassifier, SystemKey
 
@@ -78,7 +79,8 @@ _FIST_AFTER_SWIPE_S = 1.0
 _TOUCH_SLOP = 0.12  # palm lengths a pinch moves before the page follows, so a sideways flick doesn't scroll
 #: A quick pinch: at most this long, hardly moving (palm lengths), and named an index pinch by the model in at least two
 #: frames and half of them. A pointing hand rests its thumb near the index finger, so the fingertips must have met
-#: (``_TAP_TOUCH``, palm lengths), having been apart just before (``_TAP_OPEN``) and being apart again after.
+#: (``_TAP_TOUCH``, palm lengths), having been apart just before (``_TAP_OPEN``) and being apart again after. Where the
+#: picture was looked at (``Hand.touch``), it says all of this instead.
 _TAP_S, _TAP_TRAVEL, _TAP_SURE = 0.5, 0.2, 0.5
 _TAP_TOUCH, _TAP_OPEN, _TAP_OPEN_S = 0.24, 0.30, 0.4
 #: Then it waits this long, in case the fingers only brushed as the hand set off for a swipe: a hand that moves farther
@@ -93,6 +95,10 @@ _STAYING_S = 0.6  # a palm kept up this long after a switch: from here on, the i
 #: frames than this in the window, the speed isn't known, and counts as fast.
 _SPEED_WINDOW_S, _SPEED_MIN_FRAMES = 0.3, 4
 _PACE_WINDOW_S, _PACE_MIN_FRAMES = 0.12, 2
+#: Nor is the pace known while the palm's length in the picture jumps: MediaPipe has then put the hand's points on a
+#: sleeve or a wall. From one picture to the next it changed by 6% at most in 130 recorded pinches, by 11 to 29% in most
+#: clicks of people whose hand wasn't there. So 5% are allowed, and 1.2 times its length in a second.
+_SLIP, _SLIP_PER_S = 0.05, 1.2
 
 
 class ControlState(StrEnum):
@@ -229,11 +235,12 @@ def _palm(hand: Hand) -> float:
 
 class _Speed:
     """How fast the hand moves: knuckle centre over the last ``window_s``, in palm lengths per second
-    (wrist to middle knuckle in the image), so it doesn't depend on the distance to the camera."""
+    (wrist to middle knuckle in the image), so it doesn't depend on the distance to the camera. ``firm``: it is only
+    known while the points sit firmly on the hand."""
 
-    def __init__(self, window_s: float, min_frames: int) -> None:
-        self._points: deque[tuple[float, float, float]] = deque()
-        self._window_s, self._frames = window_s, min_frames
+    def __init__(self, window_s: float, min_frames: int, *, firm: bool = False) -> None:
+        self._points: deque[tuple[float, float, float, float]] = deque()
+        self._window_s, self._frames, self._firm = window_s, min_frames, firm
         self.now = math.inf
 
     def clear(self) -> None:
@@ -241,13 +248,16 @@ class _Speed:
         self.now = math.inf
 
     def update(self, now: float, hand: Hand, anchor: Point) -> float:
-        self._points.append((now, anchor[0] * hand.aspect, anchor[1]))
+        self._points.append((now, anchor[0] * hand.aspect, anchor[1], palm := _palm(hand)))
         while len(self._points) > 2 and now - self._points[0][0] > self._window_s:
             self._points.popleft()  # a slow camera may have no two frames within the window
-        (t0, x0, y0), (t1, x1, y1) = self._points[0], self._points[-1]
-        known = len(self._points) >= self._frames
-        self.now = math.hypot(x1 - x0, y1 - y0) / _palm(hand) / max(self._window_s, t1 - t0) if known else math.inf
+        (t0, x0, y0, _), (t1, x1, y1, _) = self._points[0], self._points[-1]
+        known = len(self._points) >= self._frames and not (self._firm and self._slips())
+        self.now = math.hypot(x1 - x0, y1 - y0) / palm / max(self._window_s, t1 - t0) if known else math.inf
         return self.now
+
+    def _slips(self) -> bool:
+        return any(abs(math.log(b[3] / a[3])) > _SLIP + _SLIP_PER_S * (b[0] - a[0]) for a, b in pairwise(self._points))
 
 
 class GestureController:
@@ -286,7 +296,7 @@ class GestureController:
         self._state = ControlState.DISABLED
         self._hold = _Hold(settings.hold_grace_s)
         self._speed = _Speed(_SPEED_WINDOW_S, _SPEED_MIN_FRAMES)
-        self._pace = _Speed(_PACE_WINDOW_S, _PACE_MIN_FRAMES)
+        self._pace = _Speed(_PACE_WINDOW_S, _PACE_MIN_FRAMES, firm=True)
         self._last_seen = 0.0
         self._volume_at: tuple[SystemKey, float] | None = None  # the key the thumbs hold and when it next steps
         self._scroll = DragScroll(pointer, settings.scroll_gain, natural=settings.natural_scroll)
@@ -450,7 +460,8 @@ class GestureController:
         changes track when flicked sideways."""
         x = anchor[0] if self._mirrored else 1.0 - anchor[0]
         where = (x * hand.aspect, anchor[1])
-        if features.touch_index >= _TAP_OPEN:
+        looked = features.contact is not None
+        if not fingers_meet(features) if looked else features.touch_index >= _TAP_OPEN:
             self._open_at = now
         if reading.pose in _STILL and self._hold.pose not in _STILL:
             self._pinch.miss()  # one frame named a still pose, as in mouse mode
@@ -478,8 +489,9 @@ class GestureController:
         touch.farthest = max(touch.farthest, math.hypot(sideways, up_down))
         chance = reading.chance(Pose.PINCH_INDEX)
         touch.frames += 1
-        touch.nearest = min(touch.nearest, features.touch_index)
-        touch.sure += reading.pose is Pose.PINCH_INDEX if chance is None else chance >= 0.5
+        touch.nearest = 0.0 if looked else min(touch.nearest, features.touch_index)
+        named = reading.pose is Pose.PINCH_INDEX if chance is None else chance >= 0.5
+        touch.sure += fingers_meet(features) if looked else named
         if touch.spent:
             return
         if not touch.scrolling and abs(up_down) > max(_TOUCH_SLOP, abs(sideways)):

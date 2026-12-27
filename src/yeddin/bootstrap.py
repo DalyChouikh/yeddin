@@ -15,7 +15,7 @@ from yeddin.core.paths import models_dir
 from yeddin.core.session import on_wayland
 from yeddin.core.settings import Settings
 from yeddin.domain.ports import HandTracker, KeyOutput, PointerOutput, TextFields, TextOutput, WindowLayers
-from yeddin.infrastructure.bundled_models import MOTION_MODEL, POSE_MODEL, load_bundled
+from yeddin.infrastructure.bundled_models import MOTION_MODEL, POSE_MODEL, load_bundled, load_touch
 from yeddin.infrastructure.model_store import HAND_LANDMARKER, ProgressCallback, ensure_model
 
 
@@ -26,7 +26,7 @@ def build_tracker(settings: Settings, progress: ProgressCallback | None = None) 
     shipped = Path(__file__).parent / "models"
     folder = shipped if (shipped / HAND_LANDMARKER.filename).is_file() else models_dir()
     model_path = ensure_model(HAND_LANDMARKER, folder, progress)
-    return MediaPipeHandTracker(model_path, settings.tracking, mirrored=settings.camera.mirror)
+    return MediaPipeHandTracker(model_path, settings.tracking, mirrored=settings.camera.mirror, touch=load_touch())
 
 
 def build_engine(settings: Settings, progress: ProgressCallback | None = None) -> TrackingEngine:

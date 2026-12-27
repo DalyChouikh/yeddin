@@ -1,12 +1,15 @@
 """Fifty people who move a pointing hand about, and never swipe or click: what does Yeddin see there?
 
     python tools/strangers.py FOLDER                      # swipes and clicks nobody made, by the 20 people for testing
+    python tools/strangers.py FOLDER --pictures VIDEOS    # the same, looking at the fingertips in the pictures too
     python tools/strangers.py FOLDER --windows OUT.npz    # examples of "none" from the other 30, to train on:
                                                           # some of each person, and all that fool --model
 
 The hands are those of IPN Hand (Benitez-Garcia et al., "IPN Hand: A Video Dataset and Benchmark for Real-Time
 Continuous Hand Gesture Recognition", ICPR 2020), CC BY 4.0, https://gibranbenitez.github.io/IPN_Hand/. FOLDER holds
-three downloads from there: the annotations (zip), the hand points found by MediaPipe (zip) and metadata.csv.
+three downloads from there: the annotations (zip), the hand points found by MediaPipe (zip) and metadata.csv. The app
+also sees in the picture whether the fingertips touch, so its clicks are only true with VIDEOS, the dataset's videos. A
+third of those have a few frames fewer than hand points, so the points don't fit the picture; they are left out.
 
 Its "throw left/right/up/down" are other movements than Yeddin's swipes (the hand closes, then flings open), so they
 are never used, as swipes or as "none".
@@ -17,6 +20,7 @@ from __future__ import annotations
 import argparse
 import csv
 import dataclasses
+import glob
 import json
 import math
 import sys
@@ -28,6 +32,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+import cv2
 import numpy as np
 import numpy.typing as npt
 
@@ -39,8 +44,9 @@ from yeddin.core.settings import Settings
 from yeddin.domain.features import MOTION_SECONDS, MOTION_STEPS, POSE_SIZE, motion_window
 from yeddin.domain.hand import Hand, Handedness, Landmark, TrackingResult
 from yeddin.domain.ports import MouseButton, SystemKey
-from yeddin.infrastructure.bundled_models import MOTION_MODEL, POSE_MODEL, load_bundled
+from yeddin.infrastructure.bundled_models import MOTION_MODEL, POSE_MODEL, load_bundled, load_touch
 from yeddin.infrastructure.gesture_model import GestureModel
+from yeddin.infrastructure.mediapipe_tracker import look_at
 
 FPS, ASPECT = 30, 640 / 480
 POINTING, THROWS = 1, (5, 6, 7, 8)  # classes, counted from 0 in the order of the dataset's page
@@ -58,6 +64,7 @@ class Video:
     side: Handedness
     points: npt.NDArray[np.float32]  # (frames, 21, 3), NaN where no hand was found
     doing: npt.NDArray[np.int64]  # class of each frame, -1 between the annotated ones
+    touch: npt.NDArray[np.float64] | None = None  # how surely thumb and index touch, if the pictures were looked at
 
     @property
     def person(self) -> str:
@@ -70,6 +77,12 @@ class Video:
     @property
     def t_ms(self) -> npt.NDArray[np.int64]:
         return np.rint(np.arange(len(self.points)) * 1000 / FPS).astype(np.int64)
+
+    def hand(self, frame: int) -> Hand | None:
+        if not self.seen[frame]:
+            return None
+        p = self.points[frame]
+        return Hand(p, p, self.side, 1.0, ASPECT, None if self.touch is None else float(self.touch[frame]))
 
 
 def _holding(folder: Path, part: str) -> tuple[Path, dict[str, str]]:
@@ -111,6 +124,26 @@ def load(folder: Path, name: str) -> Video:
     return Video(name, Handedness.RIGHT if used == "Right" else Handedness.LEFT, points, doing)
 
 
+def film(pictures: Path, video: Video) -> cv2.VideoCapture | None:
+    """The video itself, if it fits the hand points."""
+    path = next((p for p in pictures.rglob(f"{glob.escape(video.name)}.*")), None)
+    opened = cv2.VideoCapture(str(path)) if path else None
+    fits = opened is not None and int(opened.get(cv2.CAP_PROP_FRAME_COUNT)) == len(video.points)
+    return opened if fits else None
+
+
+def looked_at(video: Video, film: cv2.VideoCapture) -> Video:
+    """The same video, with what its pictures show of the fingertips."""
+    reader, touch = load_touch(), np.zeros(len(video.points))
+    for i in range(len(touch)):
+        read, picture = film.read()
+        hand = video.hand(i)
+        if read and hand is not None:
+            rgb = cv2.cvtColor(picture, cv2.COLOR_BGR2RGB)
+            touch[i] = look_at(hand, np.asarray(rgb, np.uint8), reader, mirrored=False).touch
+    return dataclasses.replace(video, touch=touch)
+
+
 def videos(folder: Path) -> list[str]:
     return sorted(_holding(folder, "landmarks_mp_hands")[1])
 
@@ -134,8 +167,8 @@ def swipes_nobody_made(video: Video) -> tuple[float, int]:
         gate=PoseGate(PoseRecognizer(load_bundled(POSE_MODEL), mirrored=False)),
     )
     pointing, t_ms, count = video.doing == POINTING, video.t_ms, 0
-    for t, p, seen in zip(t_ms, video.points, video.seen, strict=True):
-        swipe = detector.update(int(t), Hand(p, p, video.side, 1.0, ASPECT) if seen else None)
+    for i, t in enumerate(t_ms):
+        swipe = detector.update(int(t), video.hand(i))
         if swipe is not None:
             at = int(np.searchsorted(t_ms, swipe.seen_ms or t))
             count += bool(pointing[max(0, at - _INSIDE) : at + 1].all())
@@ -172,9 +205,9 @@ def clicks_nobody_made(video: Video) -> tuple[int, int]:
     buttons = _Buttons()
     app = build_controller(dataclasses.replace(settings, control=control, camera=camera), buttons, buttons)
     app.go_to(ControlState.MOUSE)
-    for t, p, seen in zip(video.t_ms.tolist(), video.points, video.seen, strict=True):
-        buttons.t_ms = t
-        app.update(TrackingResult(t, (Hand(p, p, video.side, 1.0, ASPECT),) if seen else (), 0.0))
+    for i, t in enumerate(video.t_ms.tolist()):
+        buttons.t_ms, hand = t, video.hand(i)
+        app.update(TrackingResult(t, (hand,) if hand else (), 0.0))
     pointing, count = video.doing == POINTING, dict.fromkeys(MouseButton, 0)
     for t, button in buttons.presses:
         at = int(np.searchsorted(video.t_ms, t))
@@ -216,8 +249,13 @@ def none_windows(video: Video, model: GestureModel | None = None) -> npt.NDArray
     return np.concatenate(windows) if windows else np.empty((0, MOTION_STEPS, POSE_SIZE), np.float16)
 
 
-def _measure(folder: Path, name: str) -> tuple[str, float, int, int, int]:
+def _measure(folder: Path, pictures: Path | None, name: str) -> tuple[str, float, int, int, int]:
     video = load(folder, name)
+    if pictures:
+        found = film(pictures, video)
+        if found is None:
+            return name, 0.0, 0, 0, 0
+        video = looked_at(video, found)
     return name, *swipes_nobody_made(video), *clicks_nobody_made(video)
 
 
@@ -228,6 +266,7 @@ def _windows(folder: Path, model: Path | None, name: str) -> npt.NDArray[np.floa
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--pictures", type=Path, help="folder with the dataset's videos")
     parser.add_argument("--windows", type=Path, help="write the examples of the 30 training people to this file")
     parser.add_argument("--model", type=Path, help="the swipe model they should fool (the one in the app)")
     parser.add_argument("--videos", type=int, default=4, help="of each person (1 is quicker)")
@@ -245,7 +284,9 @@ def main() -> int:
         minutes: defaultdict[str, float] = defaultdict(float)
         swipes: defaultdict[str, int] = defaultdict(int)
         clicks = np.zeros(2, int)
-        for name, m, s, *pressed in pool.map(partial(_measure, args.folder), chosen):
+        for name, m, s, *pressed in pool.map(partial(_measure, args.folder, args.pictures), chosen):
+            if not m:
+                continue
             minutes[person(name)] += m
             swipes[person(name)] += s
             clicks += pressed

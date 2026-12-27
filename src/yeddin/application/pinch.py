@@ -1,21 +1,25 @@
 """Is the thumb touching a fingertip? The decision behind every click and drag.
 
-Two witnesses, neither good enough alone (docs/DIFFICULTIES.md, 2026-12-23):
+- **The left button** (``PinchDetector``) is held while the thumb and the index touch: a click, or a drag.
+- **The right click** (``MiddleTap``) is a tap: the thumb touches the middle finger *and leaves it again*. A pointing
+  hand rests its thumb there, in 48% of the frames of 30 people who point, so touching can't be the sign.
+
+Whether thumb and index touch is seen in the camera's picture (``Hand.touch``). Each picture's answer moves a belief,
+and the belief decides (``_Contact``). How far apart the two points measure can't: touching tips gave 0.14-0.30 palm
+lengths, tips a few millimetres apart 0.16-0.39 (docs/DIFFICULTIES.md, 2026-12-26). For a click the hand must also be
+calm, and the pose model mustn't rule a pinch out.
+
+Recordings hold only the hand's points, and the right click has no picture of its own. There, two witnesses decide:
 - the distance between the two fingertips in the image. It is precise when the hand is seen from the side, but in a
   hand that points at the camera the thumb and the index overlap in the image while they are far apart in depth;
 - the trained pose model. It knows a pinch from a point at any angle, but names about one frame in twenty wrong.
 
 So the distance that counts as touching depends on how likely the model finds that pinch: nearly nothing when it says
-no, a generous one when it is sure. That still clicked 21 times a minute for people who only pointed (docs/
-DIFFICULTIES.md, 2026-12-26), so a click is also a movement (``_Closing``): the fingers were apart, they close, they
-stay closed for a moment, and the hand doesn't fly meanwhile. Those false clicks were made at 9 palm lengths a second
-in the middle, 95% of the real ones under 4.
-
-- **The left button** (``PinchDetector``) is held while the thumb and the index touch: a click, or a drag. How far open
-  fingers are depends on the view: 0.40-0.50 from the side, 0.30-0.35 from the front. So it lets go by how much farther
-  apart they are than they were; the hand's speed doesn't count, or it would drop what is dragged.
-- **The right click** (``MiddleTap``) is a tap: the thumb touches the middle finger *and leaves it again*. A pointing
-  hand rests its thumb there, in 48% of the frames of 30 people who point, so touching can't be the sign.
+no, a generous one when it is sure. A click is also a movement (``_Closing``): the fingers were apart, they close, they
+stay closed for a moment, and the hand doesn't fly meanwhile. False clicks were made at 9 palm lengths a second in the
+middle, 95% of the real ones under 4. How far open fingers are depends on the view: 0.40-0.50 from the side, 0.30-0.35
+from the front. So the button lets go by how much farther apart they are than they were; the hand's speed doesn't count,
+or it would drop what is dragged.
 
 Without a model (the rules used by the tools and some tests), the limit is ``pinch_on``.
 """
@@ -62,6 +66,16 @@ _FAST_FOLDED = 1.2
 _HANGS = -0.3
 _SURE, _SURE_S = 0.9, 0.4  # a pinch this sure for this long counts, also when it closed while the hand was flying
 
+#: How the answers of single pictures become touching or not (``_Contact``): how often a second fingers meet or part,
+#: (less often in a drag), how much a picture's answer weighs, and when it counts as touching, and as apart again.
+_CHANGES, _DRAG_CHANGES, _WEIGHT, _MEET, _PART = 7.0, 2.0, 1.3, 0.9, 0.25
+_LEAST = 0.02  # no single picture is surer than this
+#: Fingers that have opened as above are hardly seen to touch, unless the picture is very sure that they do.
+_OPENED, _CERTAIN = 0.25, 0.8
+#: A pinch that the model finds less likely than this is something else that touches, or no hand at all.
+_POSSIBLE = 0.15
+_LOST_S = 0.2  # a hand not seen for this long starts over
+
 _TAP_APART, _TAP_TOUCH, _TAP_FAST = 0.42, 0.24, 2.0
 _TAP_CHANCE = 0.5
 _TAP_OPENS = 0.15  # palm lengths from the nearest point: the thumb has left the finger
@@ -99,12 +113,48 @@ class _Closing:
         return now - self._since >= needs and now - self._apart_at <= _CLOSING_S
 
 
+class _Contact:
+    """Do the fingertips touch, going by what all pictures so far showed? One picture is wrong now and then, and fingers
+    rarely meet and part within a few pictures: so each answer moves a belief, and only a belief that is sure enough
+    changes the state.
+
+    How far apart they measure can't tell a touch, but that they open can: the view is the same just before."""
+
+    def __init__(self) -> None:
+        self.reset()
+
+    def reset(self) -> None:
+        self._belief, self._at = 0.05, -math.inf
+        self._nearest, self._since = math.inf, 0.0
+        self.touching = False
+
+    def update(self, now: float, seen: float, distance: float) -> bool:
+        if now - self._at > _LOST_S:
+            self.reset()
+            self._at = now
+        drag = self.touching and now - self._since >= _DRAG_S
+        if self.touching:
+            self._nearest = min(distance, self._nearest + _NEAREST_RISES * (now - self._at))
+            if distance > self._nearest + (_DRAG_OPENS if drag else _OPENS) and seen < _CERTAIN:
+                seen = min(seen, _OPENED)
+        changed = (1 - math.exp(-2 * (_DRAG_CHANGES if drag else _CHANGES) * (now - self._at))) / 2
+        believed = self._belief * (1 - changed) + (1 - self._belief) * changed
+        seen = min(max(seen, _LEAST), 1 - _LEAST)
+        touch, apart = believed * seen**_WEIGHT, (1 - believed) * (1 - seen) ** _WEIGHT
+        self._belief, self._at = touch / (touch + apart), now
+        if not self.touching and self._belief > _MEET:
+            self.touching, self._nearest, self._since = True, distance, now
+        elif self.touching and self._belief < _PART:
+            self.touching = False
+        return self.touching
+
+
 class PinchDetector:
     """The thumb and the index: held or not."""
 
     def __init__(self, settings: ControlSettings) -> None:
         self._on, self._gap = settings.pinch_on, settings.pinch_off - settings.pinch_on
-        self._closing = _Closing(_APART)
+        self._closing, self._contact = _Closing(_APART), _Contact()
         self._closed = self._blocked = False
         self._opened = 0  # frames
         self._nearest = self._sure_since = math.inf
@@ -116,6 +166,9 @@ class PinchDetector:
 
     def update(self, now: float, features: HandFeatures, reading: PoseReading, speed: float = 0.0) -> bool:
         """Whether the pinch is held in this frame; ``speed`` is the hand's, in palm lengths per second."""
+        if features.contact is not None:
+            self._see(now, features, _chance(features, reading), speed)
+            return self.held
         touch, chance = features.touch_index, _chance(features, reading)
         if self._closed:
             self._nearest = min(touch, self._nearest + _NEAREST_RISES * (now - self._seen_at))
@@ -140,11 +193,23 @@ class PinchDetector:
         self._seen_at = now
         return self.held
 
+    def _see(self, now: float, features: HandFeatures, chance: float | None, speed: float) -> None:
+        """The picture shows whether they touch, so no distance has to be guessed."""
+        if not self._contact.update(now, features.contact or 0.0, features.touch_index):
+            self._closed = self._blocked = False
+            self._sure_since = now
+        elif not self._closed:
+            calm = speed <= (_FAST_FOLDED if features.folded else _FAST) and features.index_height > _HANGS
+            possible = chance is None or chance >= _POSSIBLE
+            self._closed = possible and (calm or now - self._sure_since >= _SURE_S)
+
     def watch(self, now: float, features: HandFeatures, reading: PoseReading) -> None:
         """A frame in a pose that never clicks (a fist also folds the thumb over the index): let go, and ignore the
         pinch until the fingers have opened."""
         self.update(now, features, reading)
-        if features.touch_index < self._limit(_HOLDS, _chance(features, reading)):
+        if features.contact is not None:
+            self._closed = self._contact.touching
+        elif features.touch_index < self._limit(_HOLDS, _chance(features, reading)):
             self._closed = True
         self._blocked = self._closed
 
@@ -154,6 +219,7 @@ class PinchDetector:
 
     def reset(self) -> None:
         self._closing.reset()
+        self._contact.reset()
         self._closed = self._blocked = False
         self._opened = 0
         self._nearest = self._sure_since = math.inf

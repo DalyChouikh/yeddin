@@ -12,6 +12,8 @@ What changed in each version, for the people who use Yeddin. The section of a ve
 - **Some programs don't say when a text field was clicked.** For those, choose **Show the keyboard** from the icon beside the clock.
 - To switch it off, use **Keyboard on the screen** in the settings.
 
+**Yeddin now looks at your fingertips.** Until now it measured how far apart two points on your hand were, and that can't tell touching fingers from nearly touching ones. A small network now sees it in the camera's picture. In two recordings with 131 pinches, 126 click instead of 58, and 3 clicks come without a touch instead of 13. The same goes for play and pause.
+
 - When GitHub gives no answer about the newest version, Yeddin asks again after an hour instead of the next day. That can happen where many people share one internet address, as in an office.
 
 ## 1.5.0

@@ -4,6 +4,7 @@ import json
 import zipfile
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
 import strangers
@@ -74,3 +75,24 @@ def test_nobody_is_in_both_halves() -> None:
 
 def test_a_hand_that_only_points_never_clicks(folder: Path) -> None:
     assert strangers.clicks_nobody_made(strangers.load(folder, NAME)) == (0, 0)
+
+
+def test_the_pictures_are_looked_at_only_where_they_fit(folder: Path) -> None:
+    video = strangers.load(folder, NAME)
+
+    def film(frames: int) -> None:
+        writer = cv2.VideoWriter(str(folder / f"{NAME}.avi"), cv2.VideoWriter.fourcc(*"MJPG"), 30, (160, 120))
+        for _ in range(frames):
+            writer.write(np.full((120, 160, 3), 90, np.uint8))
+        writer.release()
+
+    assert strangers.film(folder, video) is None, "there is no video"
+    film(FRAMES - 4)
+    assert strangers.film(folder, video) is None, "its pictures don't fit the points"
+    film(FRAMES)
+    opened = strangers.film(folder, video)
+    assert opened is not None
+    seen = strangers.looked_at(video, opened)
+    assert seen.touch is not None
+    assert (seen.touch.min(), seen.touch.max()) == (0.0, 0.0), "the thumb hangs far from the index"
+    assert strangers.clicks_nobody_made(seen) == (0, 0)

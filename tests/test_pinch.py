@@ -10,7 +10,7 @@ from yeddin.domain.gestures import Pose, PoseReading
 FRAME_S = 1 / 30
 
 
-def fingers(index=1.0, middle=1.0, *, folded=False, height=1.0):
+def fingers(index=1.0, middle=1.0, *, folded=False, height=1.0, contact=None):
     return HandFeatures(
         index,
         middle,
@@ -19,6 +19,7 @@ def fingers(index=1.0, middle=1.0, *, folded=False, height=1.0):
         touch_middle=middle,
         folded=folded,
         index_height=height,
+        contact=contact,
     )
 
 
@@ -187,6 +188,78 @@ def test_without_a_model_the_settings_decide(index):
 
 
 # ------------------------------------------------------------------------------------------- the right click
+# --------------------------------------------------------------------------- when the picture shows the touch
+APART, TOUCH = fingers(0.3, contact=0.1), fingers(0.3, contact=0.9)  # from the front both measure the same
+#: Pointing, says the model, but it doesn't rule a pinch out. In real touches, it never did.
+POINTING = PoseReading(Pose.POINT, {Pose.POINT: 0.7, Pose.PINCH_INDEX: 0.2, Pose.FIST: 0.1})
+
+
+def test_the_picture_decides_not_the_distance(index):
+    index.feed(APART, model(Pose.PINCH_INDEX), 60)
+    assert not index.detector.held
+    assert index.feed(TOUCH, POINTING, 2)[-1]
+    assert not index.feed(APART, model(Pose.PINCH_INDEX), 2)[-1]
+
+
+def test_quick_pinches_seen_in_the_picture_are_clicks_of_their_own(index):
+    clicks, before = 0, False
+    for _ in range(5):
+        for held in index.feed(APART, POINTING, 3) + index.feed(TOUCH, POINTING, 3):
+            clicks += held and not before
+            before = held
+    assert clicks == 5
+
+
+def test_one_wrong_picture_changes_nothing(index):
+    index.feed(APART, POINTING, 10)
+    assert not any(index.feed(TOUCH, POINTING) + index.feed(APART, POINTING, 5))
+    index.feed(TOUCH, POINTING, 20)  # a drag
+    assert all(index.feed(APART, POINTING) + index.feed(TOUCH, POINTING, 5))
+
+
+def test_pictures_that_say_perhaps_never_click(index):
+    assert not any(index.feed(fingers(0.2, contact=0.5), model(Pose.PINCH_INDEX), 90))
+
+
+def test_what_the_model_rules_out_is_no_pinch_but_a_drag_goes_on(index):
+    """Something else that touches, or points that aren't on the hand at all."""
+    assert not any(index.feed(TOUCH, model(Pose.POINT), 30))
+    assert index.feed(TOUCH, POINTING)[-1]
+    assert all(index.feed(TOUCH, model(Pose.POINT), 30))
+
+
+def test_fingers_that_open_let_go_though_the_picture_is_not_sure(index):
+    assert index.feed(TOUCH, POINTING, 5)[-1]
+    assert not index.feed(fingers(0.5, contact=0.6), POINTING, 3)[-1]
+    index.feed(TOUCH, POINTING, 5)
+    assert index.feed(fingers(0.35, contact=0.6), POINTING, 20)[-1]
+
+
+def test_a_touch_seen_in_flight_counts_when_the_hand_has_slowed_down(index):
+    assert not any(index.feed(TOUCH, model(Pose.PINCH_INDEX), 6, speed=6.0))
+    assert index.feed(TOUCH, model(Pose.PINCH_INDEX), 1, speed=1.0) == [True]
+    assert all(index.feed(TOUCH, model(Pose.PINCH_INDEX), 10, speed=6.0))  # a drag may be fast
+
+
+def test_after_a_fist_the_fingers_must_be_seen_apart_first(index):
+    for _ in range(10):
+        index.now += FRAME_S
+        index.detector.watch(index.now, TOUCH, model(Pose.FIST))
+    assert not any(index.feed(TOUCH, POINTING, 20))
+    index.feed(APART, POINTING, 3)
+    assert index.feed(TOUCH, POINTING, 3)[-1]
+
+
+def test_a_camera_of_ten_pictures_a_second_clicks_too():
+    f = Fingers(PinchDetector(ControlSettings()))
+    for features, expected in ((APART, False), (TOUCH, True), (APART, False)):
+        for _ in range(3):
+            f.now += 0.1
+            held = f.detector.update(f.now, features, POINTING)
+        assert held is expected
+
+
+# --------------------------------------------------------------------------------------------- the right click
 def test_the_right_click_comes_when_the_thumb_leaves_the_middle_finger(middle):
     assert not any(middle.feed(fingers(middle=0.12), model(Pose.PINCH_MIDDLE), 10))
     assert middle.detector.touching

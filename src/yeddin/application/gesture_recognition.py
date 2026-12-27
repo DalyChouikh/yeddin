@@ -28,7 +28,7 @@ import numpy.typing as npt
 
 from yeddin.domain.features import MOTION_SECONDS, MOTION_STEPS, POSE_SIZE, motion_window, pose_vector, view_points
 from yeddin.domain.geometry import HandFeatures
-from yeddin.domain.gestures import NO_PINCH, Pose, PoseReading, is_front_pinch
+from yeddin.domain.gestures import Pose, PoseReading, fingers_meet, is_front_pinch
 from yeddin.domain.hand import NUM_LANDMARKS, FloatArray, Hand
 from yeddin.domain.ports import GestureClassifier
 
@@ -125,7 +125,7 @@ class ModelPoseClassifier:
             chances[Pose.PINCH_INDEX] = chances.get(Pose.PINCH_INDEX, 0.0) + chances.get(Pose.FIST, 0.0)
             chances[Pose.FIST] = 0.0
         pose = max(chances, key=chances.__getitem__)
-        if pose is Pose.PINCH_INDEX and features.touch_index > NO_PINCH:
+        if pose is Pose.PINCH_INDEX and not fingers_meet(features):
             pose = Pose.POINT
         return PoseReading(pose, chances)
 

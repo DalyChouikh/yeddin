@@ -24,7 +24,7 @@ Everything runs locally. No video is stored or sent anywhere.
 | Gesture | Action |
 |---|---|
 | Index finger pointing, hand moving | Move the cursor (smoothed with the One-Euro filter, relative or absolute mapping) |
-| Thumb + index pinch, closing on a hand that isn't flying (2026-12-26) | Left click |
+| Thumb + index pinch: the fingertips touch in the picture, on a hand that isn't flying (2026-12-27) | Left click |
 | Thumb taps the middle finger (touches it and leaves it again within 1.5 s; 2026-12-26, until then a pinch) | Right click |
 | Thumb + index pinch held, then move | Drag & drop |
 | Double pinch | Double click |
@@ -34,7 +34,7 @@ Everything runs locally. No video is stored or sent anywhere.
 |---|---|---|
 | V sign (two fingers up), hand moving up/down | Mouse | Scroll, like a phone: hand up, page down |
 | Index pinch, then pull | Swipe | Scroll with the hand; let go while moving and the page runs on; flick sideways: previous / next track |
-| Quick index pinch, in one place, the fingers really touching | Swipe | Play / pause, 0.25 s later, in case it was the start of a swipe |
+| Quick index pinch, in one place, the fingertips touching in the picture | Swipe | Play / pause, 0.25 s later, in case it was the start of a swipe |
 | Swipe up / swipe down, made pointing | Swipe | Next / previous video: 3 wheel notches. Of the two ways a finger goes for each, the faster one counts, as learned from the flicks before |
 | Swipe left / right, made pointing | Swipe | Previous / next track |
 | Thumb up / thumb down, held | Both | Volume up / down, repeating while held |
@@ -87,7 +87,8 @@ webcam ─► MediaPipe Hand Landmarker ─► 21 points × (x,y,z) per hand
 - **Our models**, trained with TensorFlow/Keras and the categorical cross-entropy loss:
   - **Static:** 63 → Dense 128 → Dense 64 → softmax K, on normalised landmarks.
   - **Dynamic:** (30, 63) → Conv1D/GRU → softmax M.
-- **Continuous controls** (cursor position, scroll speed, pinch distance) are computed geometrically from the landmarks, not classified.
+- **Continuous controls** (cursor position, scroll speed) are computed geometrically from the landmarks, not classified.
+- **Whether thumb and index touch** is seen in the camera's picture by a third small network, because the landmarks can't tell (2026-12-27).
 
 ## 4. Data and training
 

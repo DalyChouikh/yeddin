@@ -49,6 +49,7 @@ class HandFeatures:
     touch_index: float = 1.0  # thumb tip <-> end of the index as seen in the image, without depth, in palm lengths
     touch_middle: float = 1.0  # thumb tip <-> middle tip, also without depth
     folded: bool = False  # the index bends back down, as when it lands on the thumb in a hand that faces the camera
+    contact: float | None = None  # how surely the picture shows thumb and index touching, 0 to 1 (``Hand.touch``)
     index_height: float = 1.0  # the index tip above its knuckle, along the palm; in a fist it is far below
 
     @property
@@ -100,4 +101,5 @@ def hand_features(hand: Hand) -> HandFeatures:
         touch_middle=_flat(image, L.THUMB_TIP, L.MIDDLE_TIP) / palm,
         folded=folded,
         index_height=_index_height(image) / palm,
+        contact=hand.touch,
     )

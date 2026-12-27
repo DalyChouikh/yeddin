@@ -32,7 +32,7 @@ _READABLE_FORMATS = (1, 2)
 CHECK_TOLERANCE = 1e-4
 
 FloatArray = npt.NDArray[np.float32]
-_Layer = Callable[[FloatArray], FloatArray]
+Layer = Callable[[FloatArray], FloatArray]
 
 
 class ModelError(Exception):
@@ -44,6 +44,8 @@ def _activation(name: str) -> Callable[[FloatArray], FloatArray]:
         return lambda x: x
     if name == "relu":
         return lambda x: np.asarray(np.maximum(x, 0), np.float32)
+    if name == "sigmoid":
+        return lambda x: np.asarray(1 / (1 + np.exp(-x)), np.float32)
     if name == "softmax":
 
         def softmax(x: FloatArray) -> FloatArray:
@@ -54,12 +56,12 @@ def _activation(name: str) -> Callable[[FloatArray], FloatArray]:
     raise ModelError(f"unsupported activation {name!r}")
 
 
-def _dense(spec: Mapping[str, Any], kernel: FloatArray, bias: FloatArray) -> _Layer:
+def _dense(spec: Mapping[str, Any], kernel: FloatArray, bias: FloatArray) -> Layer:
     act = _activation(spec["activation"])
     return lambda x: act(x @ kernel + bias)
 
 
-def _conv1d(spec: Mapping[str, Any], kernel: FloatArray, bias: FloatArray) -> _Layer:
+def _conv1d(spec: Mapping[str, Any], kernel: FloatArray, bias: FloatArray) -> Layer:
     """Keras Conv1D, channels last. ``kernel``: (size, in, out)."""
     size, stride, dilation = kernel.shape[0], int(spec["strides"]), int(spec["dilation_rate"])
     span = (size - 1) * dilation + 1
@@ -77,26 +79,49 @@ def _conv1d(spec: Mapping[str, Any], kernel: FloatArray, bias: FloatArray) -> _L
     return conv
 
 
-def _max_pool1d(spec: Mapping[str, Any]) -> _Layer:
+def _conv2d(spec: Mapping[str, Any], kernel: FloatArray, bias: FloatArray) -> Layer:
+    """Keras Conv2D, channels last, padding "same". ``kernel``: (height, width, in, out)."""
+    size, stride = kernel.shape[0], int(spec["strides"])
+    if spec["padding"] != "same" or kernel.shape[1] != size:
+        raise ModelError(f"unsupported Conv2D padding {spec['padding']!r}, kernel {kernel.shape[:2]}")
+    act = _activation(spec["activation"])
+    flat = kernel.transpose(2, 0, 1, 3).reshape(-1, kernel.shape[3])  # as sliding_window_view orders a window
+
+    def pads(length: int) -> tuple[int, int]:
+        missing = max((-(-length // stride) - 1) * stride + size - length, 0)
+        return missing // 2, missing - missing // 2
+
+    def conv(x: FloatArray) -> FloatArray:
+        x = np.pad(x, ((0, 0), pads(x.shape[1]), pads(x.shape[2]), (0, 0)))
+        windows = np.lib.stride_tricks.sliding_window_view(x, (size, size), axis=(1, 2))[:, ::stride, ::stride]
+        return act(windows.reshape(*windows.shape[:3], -1) @ flat + bias)
+
+    return conv
+
+
+def _max_pool1d(spec: Mapping[str, Any]) -> Layer:
     size, stride = int(spec["pool_size"]), int(spec["strides"])
     if spec["padding"] != "valid":
         raise ModelError(f"unsupported MaxPooling1D padding {spec['padding']!r}")
     return lambda x: np.lib.stride_tricks.sliding_window_view(x, size, axis=1)[:, ::stride].max(axis=-1)
 
 
-def _build(spec: Mapping[str, Any], weights: list[FloatArray]) -> _Layer:
+_WEIGHTED = {"Dense": _dense, "Conv1D": _conv1d, "Conv2D": _conv2d}
+
+
+def build_layer(spec: Mapping[str, Any], weights: list[FloatArray]) -> Layer:
     kind = spec["type"]
-    expected = {"Dense": 2, "Conv1D": 2}.get(kind, 0)
+    expected = 2 if kind in _WEIGHTED else 0
     if len(weights) != expected:
         raise ModelError(f"{kind} needs {expected} weight arrays, the file has {len(weights)}")
-    if kind == "Dense":
-        return _dense(spec, *weights)
-    if kind == "Conv1D":
-        return _conv1d(spec, *weights)
+    if kind in _WEIGHTED:
+        return _WEIGHTED[kind](spec, *weights)
     if kind == "MaxPooling1D":
         return _max_pool1d(spec)
     if kind == "GlobalAveragePooling1D":
         return lambda x: x.mean(axis=1)
+    if kind == "Flatten":
+        return lambda x: x.reshape(len(x), -1)
     if kind == "Dropout":  # only active while training
         return lambda x: x
     raise ModelError(f"unsupported layer {kind!r}")
@@ -110,7 +135,7 @@ class GestureModel:
     classes: tuple[str, ...]
     input_shape: tuple[int, ...]
     meta: Mapping[str, Any]
-    _members: tuple[tuple[_Layer, ...], ...]  # one layer list per network
+    _members: tuple[tuple[Layer, ...], ...]  # one layer list per network
 
     @property
     def members(self) -> int:
@@ -132,7 +157,9 @@ class GestureModel:
             prefixes = [""] if fmt == 1 else [f"m{m}_" for m in range(count)]
             members = tuple(
                 tuple(
-                    _build(layer, [arrays[f"{prefix}layer{i}_{j}"].astype(np.float32) for j in range(layer["weights"])])
+                    build_layer(
+                        layer, [arrays[f"{prefix}layer{i}_{j}"].astype(np.float32) for j in range(layer["weights"])]
+                    )
                     for i, layer in enumerate(spec["layers"])
                 )
                 for prefix in prefixes

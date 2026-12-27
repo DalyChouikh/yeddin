@@ -107,15 +107,17 @@ The camera's picture is read in memory and thrown away. Nothing is recorded, not
 | Swipes counted that were really meant | 95.4% | The same |
 | Quick flicks in a row, up or down, found at once | 62 of 79 | Two screen recordings of one person |
 | Swipes counted while only pointing | About one every six minutes | 20 people of [IPN Hand](https://gibranbenitez.github.io/IPN_Hand/) the models never saw |
+| Pinches that clicked | 126 of 131, and 3 clicks without a touch | Two screen recordings of one person |
+| Clicks while only pointing | 8 in 21 minutes; in 3 of them the fingertips did meet | 10 people of IPN Hand |
 | Time to find the hand in a picture | 11 ms, at 30 pictures a second | A 4-core laptop without a graphics card |
 
-The recorded swipes come from only two people, and helped to choose the swipe rule and the model. The first flick after you change direction is the one most often missed. Other hands, cameras and rooms may do worse.
+The recorded swipes come from only two people, and helped to choose the swipe rule and the model. The pinches helped to set how sure Yeddin must be before it clicks. The first flick after you change direction is the one most often missed. Other hands, cameras and rooms may do worse.
 
 **What it can't do yet:** control apps that run as administrator (Windows forbids it), work without light, or tell a deliberate open hand from one that happens to rest in view. The cursor suits buttons and links better than pixel-precise drawing.
 
 ## How it works
 
-The webcam's picture goes to Google's [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker), which finds 21 points on the hand. Two small neural networks that I trained on recordings made for this project read those points: one names the hand's shape, one recognises swipes. The second also learned from the hands of 30 other people, from the same public dataset, IPN Hand. Ordinary geometry and filters turn them into a steady cursor and clicks that land where you aimed.
+The webcam's picture goes to Google's [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker), which finds 21 points on the hand. Two small neural networks read those points: one names the hand's shape, one recognises swipes. I trained them on recordings made for this project and on the hands of 30 other people, from the public dataset IPN Hand. A third one looks at the picture itself, only at the tips of your thumb and index finger, to see whether they touch. It learned that from a 3-D hand, where the gap is known exactly. Ordinary geometry and filters turn them into a steady cursor and clicks that land where you aimed.
 
 Every decision came from a measurement, including the ones that failed: read the [project log](docs/DIFFICULTIES.md), the [specification](docs/SPEC.md), how the [dataset](docs/DATASET.md) was made, or how to [run and change the code](docs/DEVELOPMENT.md).
 
@@ -127,4 +129,4 @@ To sell Yeddin, or to put it or its code into something people pay for, [ask me 
 
 ## Made by
 
-Mohamed Ali CHOUIKH. Built on [MediaPipe](https://github.com/google-ai-edge/mediapipe), [Qt for Python](https://doc.qt.io/qtforpython-6/), [OpenCV](https://opencv.org/), [NumPy](https://numpy.org/) and the [Inter](https://rsms.me/inter/) typeface. The hands in the pictures of the app are MediaPipe's sample photos.
+Mohamed Ali CHOUIKH. Built on [MediaPipe](https://github.com/google-ai-edge/mediapipe), [Qt for Python](https://doc.qt.io/qtforpython-6/), [OpenCV](https://opencv.org/), [NumPy](https://numpy.org/) and the [Inter](https://rsms.me/inter/) typeface. The hands in the pictures of the app are MediaPipe's sample photos. The 3-D hand is from [WebXR Input Profiles](https://github.com/immersive-web/webxr-input-profiles) (MIT licence).
