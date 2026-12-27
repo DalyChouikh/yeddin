@@ -1,0 +1,49 @@
+name: Experiment
+on:
+  push:
+    paths: ["experiment/**"]
+permissions:
+  contents: read
+jobs:
+  line:
+    name: Slow line ${{ matrix.mbit }} Mbit/s
+    strategy:
+      fail-fast: false
+      matrix:
+        include:  # about one second of a buffer, as routers and Wi-Fi have
+          - { mbit: 2, limit: 170 }
+          - { mbit: 10, limit: 830 }
+          - { mbit: 50, limit: 4100 }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - run: bash experiment/slow_line.sh ${{ matrix.mbit }} ${{ matrix.limit }}
+  windows:
+    name: The app on Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: "requirements*.txt" }
+      - run: pip install -r requirements-dev.txt psutil
+      - run: pip install --no-deps -e .
+      - run: python experiment/windows.py probe.jsonl
+      - if: always()
+        run: Get-Content probe.jsonl
+  browser:
+    name: Browsers on Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: "requirements*.txt" }
+      - run: pip install -r requirements-dev.txt
+      - run: pip install --no-deps -e .
+      - run: python experiment/browser.py "C:\Program Files\Google\Chrome\Application\chrome.exe"
+      - if: always()
+        run: python experiment/browser.py "C:\Program Files\Mozilla Firefox\firefox.exe"
