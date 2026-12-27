@@ -4,7 +4,8 @@ import platform
 
 import pytest
 
-from yeddin.infrastructure.whisper import WhisperTranscriber, WhisperUnavailableError, processor_lacks, threads
+from yeddin.infrastructure.processor import threads
+from yeddin.infrastructure.whisper import WhisperTranscriber, WhisperUnavailableError, processor_lacks
 
 
 def test_the_hand_keeps_a_core():

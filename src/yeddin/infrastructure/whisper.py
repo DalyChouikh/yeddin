@@ -5,14 +5,12 @@ Give it speech only: from noise it makes up a sentence (docs/DIFFICULTIES.md, 20
 
 from __future__ import annotations
 
-import importlib
-import os
-import platform
 from pathlib import Path
 
 import numpy as np
 
 from yeddin.domain.ports import RATE, Samples
+from yeddin.infrastructure.processor import lacks, threads
 
 _SHORTEST_S = 1.1  # whisper.cpp ignores what is shorter than a second
 _NEEDS = ("AVX2", "FMA3", "F16C")  # what its packages for Intel and AMD are built for; without them it would crash
@@ -22,19 +20,8 @@ class WhisperUnavailableError(RuntimeError):
     """This computer can't run it, or its file is damaged."""
 
 
-def threads(cores: int | None = None) -> int:
-    """Half of them, since a system usually counts every core twice, but three of four: one is enough for the hand
-    (docs/DIFFICULTIES.md, 2026-12-27)."""
-    cores = cores or os.cpu_count() or 2
-    return max(1, min(6, max(cores // 2, min(3, cores - 1))))
-
-
 def processor_lacks() -> list[str]:
-    """NumPy knows what this one can. Other makes, like Apple's, need none of it, and NumPy says that they lack it."""
-    if platform.machine().lower() not in ("x86_64", "amd64"):
-        return []
-    has: dict[str, bool] = importlib.import_module("numpy._core._multiarray_umath").__cpu_features__
-    return [name for name in _NEEDS if not has[name]]
+    return lacks(_NEEDS)
 
 
 class WhisperTranscriber:

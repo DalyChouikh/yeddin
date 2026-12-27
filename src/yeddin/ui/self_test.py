@@ -8,6 +8,7 @@ from __future__ import annotations
 import faulthandler
 import logging
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import override
 
@@ -23,6 +24,7 @@ from yeddin.application.session import SessionFrame
 from yeddin.core.settings import Settings
 from yeddin.domain.gestures import Pose
 from yeddin.domain.hand import TrackingResult
+from yeddin.domain.ports import RATE
 from yeddin.ui.app import Interface, prepare
 from yeddin.ui.backend import Phase
 from yeddin.ui.worker import FramePacket, to_qimage
@@ -105,13 +107,24 @@ def _check_secure_connections() -> None:
         log.warning("no secure connections: Qt has only %s", QSslSocket.availableBackends())
 
 
-def _check_voice_typing() -> None:
-    """Its libraries, and its detector on silence. Whisper's own file isn't part of the app."""
+def _check_voice_typing(step: Callable[[str], None]) -> None:
+    """Its libraries, and its detector on silence. The files of the speech models aren't part of the app, but if one is
+    there, it reads the silence too."""
     import miniaudio
     from pywhispercpp.model import Model
 
+    from yeddin.bootstrap import build_speech
+    from yeddin.infrastructure import parakeet
     from yeddin.infrastructure.bundled_models import load_speech_detector
 
+    log.info("ONNX Runtime: %s", parakeet.library() or "its own")
+    if (english := build_speech()["en"]).is_there():
+        transcriber = english.load()
+        text = transcriber.read(np.zeros(RATE, np.float32), "en")
+        transcriber.close()
+        step("silence read")
+        if text:
+            log.warning("the speech model reads silence as %r", text)
     detector = load_speech_detector()
     sure = max(detector.read(np.zeros(detector.piece, np.float32)) for _ in range(30))
     if sure > 0.3 or not Model.system_info() or not miniaudio.get_enabled_backends():
@@ -155,7 +168,7 @@ def run_self_test(folder: Path) -> int:
     _wait(1500)
     _check_fonts()
     _check_secure_connections()
-    _check_voice_typing()
+    _check_voice_typing(step)
     picture("start")
     interface.backend.optionsChanged.emit()
     window.setProperty("sheet", "settings")

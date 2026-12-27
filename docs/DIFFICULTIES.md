@@ -1424,3 +1424,36 @@ So it is "small". A sentence of 10 seconds takes it 3.5 s on three of four cores
 - **On X11,** a letter that the layout lacks is lent a spare key. Eight of them were enough for the keys of a keyboard, but a sentence in Arabic lends more, each one anew. Now all spare keys take turns.
 
 **What isn't known.** All of this is measured on clean recordings of others. How well it understands somebody in front of a laptop, with fillers and half sentences, still has to be tried.
+
+## 2026-12-27 · A sentence in one second instead of four (1.6.0)
+
+The first try in front of a laptop: understood well, but slow. Whisper works on 30 seconds of sound, however short the sentence is, so each one took 3.4 s, after a pause of a second.
+
+**Another model for English and French.** Parakeet TDT 0.6b v3 (NVIDIA, CC BY 4.0, also for commercial use) only works on what was said. The same 40 sentences per language, on three cores:
+
+| | English | French | 10 s of speech | Download | Memory while in use |
+|---|---|---|---|---|---|
+| Whisper small | 6.2% | 15.8% | 3.4 s | 264 MB | 470 MB |
+| Parakeet, 8 bits | **4.9%** | **6.6%** | **0.5 s** | 671 MB | 850 MB |
+
+With the special instructions of newer processors hidden from it, as on an ordinary laptop, 10 seconds take it 0.6 s, a short sentence 0.2 s. The model leaves the memory five minutes after its last use. It doesn't know Arabic, which stays with Whisper.
+
+**The rest of the wait.** The pause that ends a phrase is 0.7 s instead of 1 s, which costs read sentences no accuracy. The model reads as soon as 0.35 s of silence hint at an end, and what it read is used if nothing else is said. The microphone opens at once, while the model is still being loaded. Measured in the whole app, from the last sound to the text in another program's field: 0.7 to 1.3 s. The hand is followed at the same speed meanwhile (11 ms a picture alone, 11 to 17 ms while it reads).
+
+**What was tried and left.**
+- **Whisper with a shorter window** takes half the time, but gets 21 to 26% of the French words wrong, and 40% of the Arabic ones. A Whisper trained for short windows (FUTO's) was no better here.
+- **Nemotron 3.5** (NVIDIA) writes while one is still speaking, but gets 9% of the English and 14% of the French words wrong. In standard Arabic it is far better than Whisper: 9% against 23%.
+- **The graphics card.** Others measured whisper.cpp three to four times faster on built-in graphics. It would need an own build for each system, and helps only where the graphics driver plays along. The other model gives more on every computer.
+
+**Mistakes on the way, and what helped.**
+- **"стоп".** Parakeet knows 25 languages and works out by itself which one it hears. With one or two words it is sometimes wrong, and "stop" came out in Cyrillic, "L'île de" as "Лі думку". The last step of the model adds a number to the score of each syllable, so Yeddin lowers it for the 2813 of 8192 syllables that hold letters neither English nor French has. Sentences are written as before.
+- **Short phrases stayed empty,** up to a third of pieces cut out of sentences. The model decides too easily that nothing was said. With half a point less for that decision it is half as many, and none of 120 single words. With 3 points, "yes" becomes "yeah yeah".
+- **Single words are its weak side.** Of 50 one-word recordings (Speech Commands, cheap microphones), Parakeet gets 41 right and Whisper 46: "up" turns into "uh", "on" into "um". Saying them louder, slower, twice in a row or with less silence around them changed nothing beyond chance (91 to 99 of 120). In whole sentences it is the better one, and seven times as fast, so it stays.
+- **It writes every "um",** where Whisper left most of them out. So the lists had to learn more: doubled beginnings ("can we can we meet"), broken off words ("I th I think"), a capital letter for what is now the first word. Tried on 125,000 sentences from books per language, the first version changed words in 157 English and 90 French ones: it joined "I looked at it. It was" and halved "again and again". Now it is 22 and 43, nearly all of them true repeats, printing errors or stammering.
+- **The licence of the engine.** sherpa-onnx is under Apache 2.0, but up to 1.13 its packages contained eSpeak NG, which is under the GPL. 2.0 is without it; checked in the files for all three systems.
+- **Reports.** Microsoft's own ONNX Runtime for Windows reports its use through Windows. The one in sherpa-onnx is built without that, and the build now stops if a file that does it gets in.
+- **A damaged file ends the program,** without a word: the engine calls exit. So the files are checked before each loading. The same would happen if Windows' own, older ONNX Runtime was in the program first; then voice typing says that it doesn't start.
+- **A press of the key was lost** when it came in the moment after the last phrase: the thread had said that it was off, but was still there. A busy computer showed it in a test.
+- **671 MB don't always arrive in one go.** A broken download now goes on where it stopped.
+
+**What isn't known.** Single words from people with an accent, and French spoken freely, are not measured. The times are from this project's test computer.

@@ -16,7 +16,15 @@ from yeddin.application.voice_typing import Voice, VoiceTyping
 from yeddin.core.paths import models_dir
 from yeddin.core.session import on_wayland
 from yeddin.core.settings import Settings
-from yeddin.domain.ports import HandTracker, KeyOutput, PointerOutput, TextFields, TextOutput, WindowLayers
+from yeddin.domain.ports import (
+    HandTracker,
+    KeyOutput,
+    PointerOutput,
+    TextFields,
+    TextOutput,
+    Transcriber,
+    WindowLayers,
+)
 from yeddin.infrastructure.bundled_models import (
     MOTION_MODEL,
     POSE_MODEL,
@@ -24,7 +32,17 @@ from yeddin.infrastructure.bundled_models import (
     load_speech_detector,
     load_touch,
 )
-from yeddin.infrastructure.model_store import HAND_LANDMARKER, WHISPER, ModelAsset, ProgressCallback, ensure_model
+from yeddin.infrastructure.model_store import (
+    HAND_LANDMARKER,
+    PARAKEET,
+    WHISPER,
+    ModelAsset,
+    ModelStoreError,
+    ProgressCallback,
+    ensure_model,
+    ensure_models,
+    intact,
+)
 
 
 def build_tracker(settings: Settings, progress: ProgressCallback | None = None) -> HandTracker:
@@ -143,39 +161,58 @@ def build_layers(window: int) -> WindowLayers | None:
 
 
 @dataclass(frozen=True)
-class Speech:
-    """Voice typing before it is needed. ``build`` gets the model, which may take minutes the first time."""
-
-    possible: bool
-    model: ModelAsset = WHISPER
+class SpeechModel:
+    files: tuple[ModelAsset, ...]
+    build: Callable[[Path], Transcriber]  # from the folder of all models
 
     @property
     def megabytes(self) -> int:
-        return self.model.megabytes
+        return round(sum(asset.size for asset in self.files) / 1e6)
 
     def is_there(self) -> bool:
-        return (models_dir() / self.model.filename).is_file()
+        return all((models_dir() / asset.filename).is_file() for asset in self.files)
 
-    def build(
+    def download(self, progress: ProgressCallback) -> None:
+        """May take minutes."""
+        ensure_models(self.files, models_dir(), progress)
+
+    def load(self) -> Transcriber:
+        if not intact(self.files, models_dir()):
+            raise ModelStoreError("The speech model is damaged")
+        return self.build(models_dir())
+
+    def typing(
         self,
-        progress: ProgressCallback,
         *,
         changed: Callable[[Voice, str], None],
         wrote: Callable[[str], None],
         loudness: Callable[[float], None],
     ) -> VoiceTyping:
         from yeddin.infrastructure.microphone import SystemMicrophone
+
+        detector = load_speech_detector()
+        return VoiceTyping(SystemMicrophone(), detector, self.load, changed=changed, wrote=wrote, loudness=loudness)
+
+
+def build_speech() -> dict[str, SpeechModel]:
+    """For each language, what understands it best: measured in docs/DIFFICULTIES.md, 2026-12-27."""
+
+    def parakeet(models: Path) -> Transcriber:
+        from yeddin.infrastructure.parakeet import ParakeetTranscriber
+
+        return ParakeetTranscriber((models / PARAKEET[0].filename).parent)
+
+    def whisper(models: Path) -> Transcriber:
         from yeddin.infrastructure.whisper import WhisperTranscriber
 
-        transcriber = WhisperTranscriber(ensure_model(self.model, models_dir(), progress))
-        detector = load_speech_detector()
-        return VoiceTyping(SystemMicrophone(), detector, transcriber, changed=changed, wrote=wrote, loudness=loudness)
+        return WhisperTranscriber(models / WHISPER.filename)
 
-
-def build_speech() -> Speech:
     from yeddin.infrastructure.whisper import processor_lacks
 
-    return Speech(possible=not processor_lacks())
+    speech = dict.fromkeys(("en", "fr"), SpeechModel(PARAKEET, parakeet))
+    if not processor_lacks():
+        speech["ar"] = SpeechModel((WHISPER,), whisper)
+    return speech
 
 
 def build_controller(

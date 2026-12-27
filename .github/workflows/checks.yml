@@ -27,6 +27,7 @@ jobs:
     env:
       YEDDIN_DESKTOP_TESTS: 1  # these computers are nobody's: the tests may move their mouse
       YEDDIN_PICTURES: self-test
+      YEDDIN_SPEECH_MODELS: speech-models
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -50,6 +51,12 @@ jobs:
           sudo udevadm trigger --action=add --name-match=uinput --settle
           udevadm info /dev/uinput | grep uaccess  # our rule reached it; it lets in whoever sits at the screen
           sudo chmod a+rw /dev/uinput              # and here nobody does
+      - name: The speech model, 671 MB
+        uses: actions/cache@v5
+        with:
+          path: speech-models
+          key: ${{ hashFiles('src/yeddin/infrastructure/model_store.py') }}
+          enableCrossOsArchive: true
       - run: ruff format --check .
       - run: ruff check .
       - run: mypy

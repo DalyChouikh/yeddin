@@ -41,6 +41,14 @@ jobs:
           version=$(pip show opencv-contrib-python | sed -n 's/^Version: //p')
           pip uninstall -y opencv-contrib-python
           pip install --no-deps "opencv-contrib-python-headless==$version"
+      - name: The speech model, 671 MB
+        uses: actions/cache@v5
+        with:
+          path: speech-models
+          key: ${{ hashFiles('src/yeddin/infrastructure/model_store.py') }}
+          enableCrossOsArchive: true
+      - name: Put it where the packaged app looks for it, so that its self-test loads it
+        run: python installer/speech_model.py speech-models
       - run: ${{ runner.os == 'Linux' && 'xvfb-run -a -s "-screen 0 1600x900x24"' || '' }} python installer/build.py --package
       - name: Install it, close it, start it again, update it, remove it
         if: runner.os == 'Windows'

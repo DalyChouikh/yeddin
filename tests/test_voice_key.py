@@ -36,36 +36,45 @@ class PaperTyping:
         self.closed = True
 
 
-class PaperSpeech:
-    possible, megabytes = True, 264
+class PaperModel:
+    """A speech model that is downloaded as soon as ``may`` is set."""
 
-    def __init__(self):
-        self.there, self.problem, self.typing = False, None, None
+    def __init__(self, megabytes):
+        self.megabytes = megabytes
+        self.there, self.problem, self.made = False, None, None
         self.may = threading.Event()
-        self.built = 0
+        self.downloads = 0
 
     def is_there(self):
         return self.there
 
-    def build(self, progress, *, changed, wrote, loudness):
-        self.built += 1
+    def download(self, progress):
+        self.downloads += 1
         while not self.may.wait(0.01):
             progress(1, 2)
         if self.problem:
             raise self.problem
-        self.typing = PaperTyping(changed)
-        return self.typing
+        self.there = True
+
+    def typing(self, *, changed, wrote, loudness):
+        self.made = PaperTyping(changed)
+        return self.made
 
 
 @pytest.fixture
 def speech():
-    return PaperSpeech()
+    return PaperModel(671)
 
 
 @pytest.fixture
-def key(speech):
+def arabic():
+    return PaperModel(264)
+
+
+@pytest.fixture
+def key(speech, arabic):
     app = QCoreApplication.instance() or QCoreApplication([])
-    made = VoiceKey(lambda: speech)
+    made = VoiceKey(lambda: {"en": speech, "fr": speech, "ar": arabic})
     yield made
     speech.may.set()
     made.end()
@@ -83,9 +92,9 @@ def until(key, state):
 
 def test_nothing_is_downloaded_before_the_user_agrees(key, speech):
     key.press("fr")
-    assert (key.state, speech.built) == ("asking", 0)
+    assert (key.state, speech.downloads) == ("asking", 0)
     key.give_up()
-    assert (key.state, speech.built) == ("off", 0)
+    assert (key.state, speech.downloads) == ("off", 0)
     key.press("fr")
     key.download()
     until(key, "loading")
@@ -93,11 +102,11 @@ def test_nothing_is_downloaded_before_the_user_agrees(key, speech):
         QCoreApplication.processEvents()
     speech.may.set()
     until(key, "off")  # the microphone doesn't open by itself, however long it took
-    assert not speech.typing.languages
+    assert speech.made is None
     key.press("fr")
     until(key, "listening")
-    assert speech.typing.languages == ["fr"]
-    assert speech.built == 1
+    assert speech.made.languages == ["fr"]
+    assert speech.downloads == 1
 
 
 def test_pressed_again_it_stops(key, speech):
@@ -113,18 +122,45 @@ def test_pressed_again_it_stops(key, speech):
 def test_the_keyboard_goes_and_so_does_the_microphone(key, speech):
     speech.there = True
     key.press("en")
-    assert key.state == "opening"
-    key.drop()  # before it was ready
-    speech.may.set()
-    threading.Event().wait(0.1)
-    QCoreApplication.processEvents()
-    assert key.state == "off"
-    assert speech.typing is None or speech.typing.closed
-    key.press("en")
     until(key, "listening")
     key.drop()
     until(key, "off")
-    assert speech.typing.dropped
+    assert speech.made.dropped
+
+
+def test_every_language_has_its_own_model(key, speech, arabic):
+    speech.there = True
+    key.press("en")
+    until(key, "listening")
+    first = speech.made
+    key.press("en")
+    key.press("fr")
+    until(key, "listening")
+    assert speech.made is first
+    assert first.languages == ["en", "fr"]
+    key.press("fr")
+    until(key, "off")
+    key.press("ar")
+    assert (key.state, key.megabytes) == ("asking", 264)
+    assert not first.closed
+    key.give_up()
+    arabic.there = True
+    key.press("ar")
+    until(key, "listening")
+    assert arabic.made.languages == ["ar"]
+    assert first.closed  # never two of them in memory
+
+
+def test_a_download_that_was_given_up_ends(key, speech):
+    key.press("en")
+    key.download()
+    until(key, "loading")
+    key.give_up()
+    threading.Event().wait(0.2)
+    speech.may.set()
+    QCoreApplication.processEvents()
+    assert key.state == "off"
+    assert not speech.there
 
 
 def test_it_says_what_is_wrong(key, speech):
@@ -140,7 +176,7 @@ def test_it_says_what_is_wrong(key, speech):
     assert not key.problem
     key.press("en")
     until(key, "off")
-    speech.typing.works = False
+    speech.made.works = False
     key.press("en")
     until(key, "off")
     assert key.problem == "No microphone"

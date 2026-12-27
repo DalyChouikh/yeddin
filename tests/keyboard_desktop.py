@@ -116,15 +116,17 @@ def read():
 class Speech:
     """Everything of voice typing but the parts that need a voice: a microphone, and what tells and reads speech."""
 
-    possible, megabytes, piece = True, 264, 512
+    megabytes, piece = 671, 512
     there = False
 
     def is_there(self):
         return self.there
 
-    def build(self, progress, *, changed, wrote, loudness):
+    def download(self, progress):
         self.there = True
-        return VoiceTyping(self, self, self, changed=changed, wrote=wrote, loudness=loudness)
+
+    def typing(self, *, changed, wrote, loudness):
+        return VoiceTyping(self, self, lambda: self, changed=changed, wrote=wrote, loudness=loudness)
 
     def start(self, heard):
         heard(np.full(16_000, 0.1, np.float32))
@@ -142,7 +144,7 @@ class Speech:
 def speak():
     """The microphone key: no at first, then the download, then a sentence."""
     voice = keyboard.model._voice
-    voice._speech = Speech()
+    voice._speech = dict.fromkeys(voice.languages, Speech())
     press("voice")
     wait(0.4)
     picture("voice question")

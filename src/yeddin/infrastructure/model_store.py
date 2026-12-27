@@ -1,20 +1,28 @@
-"""Downloads pre-trained model files once and verifies them with a pinned SHA-256 before every use."""
+"""Downloads pre-trained model files once and verifies them with a pinned SHA-256 before every use.
+
+Speech models are large, and connections break: what has arrived stays, and the next attempt goes on from there.
+"""
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import logging
-import os
-import tempfile
+import threading
+import time
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
+from http.client import HTTPException
 from pathlib import Path
 
 log = logging.getLogger(__name__)
 
 ProgressCallback = Callable[[int, int], None]  # (bytes_done, bytes_total or 0 if unknown)
 _CHUNK = 1 << 16
+_AGAIN = 3  # times in a row that nothing arrives, once something has
+_WAIT_S = 2.0
+_one_at_a_time = threading.Lock()  # who gives up and asks again must not meet the first attempt in the same file
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,8 +30,8 @@ class ModelAsset:
     name: str
     url: str
     sha256: str
-    filename: str
-    megabytes: int = 8
+    filename: str  # may name a folder too
+    size: int = 0  # in bytes
 
 
 #: Google MediaPipe Hand Landmarker (float16, version 1) — palm detector + 21-keypoint landmark model.
@@ -32,6 +40,7 @@ HAND_LANDMARKER = ModelAsset(
     url="https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
     sha256="fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
     filename="hand_landmarker.task",
+    size=7_819_105,
 )
 
 #: Whisper small (OpenAI, MIT) with 8 bits a number, as whisper.cpp's authors give it out.
@@ -40,7 +49,23 @@ WHISPER = ModelAsset(
     url="https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q8_0.bin",
     sha256="49c8fb02b65e6049d5fa6c04f81f53b867b5ec9540406812c643f177317f779f",
     filename="whisper-small-q8_0.bin",
-    megabytes=264,
+    size=264_464_607,
+)
+
+
+def _parakeet(filename: str, sha256: str, size: int) -> ModelAsset:
+    source = "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0"
+    return ModelAsset(
+        f"Parakeet's {filename}", f"https://huggingface.co/{source}/{filename}", sha256, f"parakeet-v3/{filename}", size
+    )
+
+
+#: Parakeet TDT 0.6b v3 (NVIDIA, CC BY 4.0) with 8 bits a number, as sherpa-onnx's author gives it out.
+PARAKEET = (
+    _parakeet("tokens.txt", "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d", 93_939),
+    _parakeet("joiner.int8.onnx", "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98", 6_355_277),
+    _parakeet("decoder.int8.onnx", "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5", 11_845_274),
+    _parakeet("encoder.int8.onnx", "75746d7d8c3c386eb12e4a853f97bc821c577f2635aba078777ed3466c5dfd2f", 653_312_901),
 )
 
 
@@ -48,18 +73,50 @@ class ModelStoreError(RuntimeError):
     """A model could not be downloaded or failed its integrity check."""
 
 
+class DiskFullError(ModelStoreError):
+    """There is no room for the file. What had arrived is gone again."""
+
+
+class _WrongFileError(ModelStoreError):
+    """All of it has arrived, and it isn't what was published."""
+
+
 def ensure_model(
     asset: ModelAsset, directory: Path, progress: ProgressCallback | None = None, timeout_s: float = 30.0
 ) -> Path:
     """Return the local path of ``asset``, downloading it if missing or corrupted."""
     path = directory / asset.filename
-    if path.is_file():
-        if sha256_of(path) == asset.sha256:
-            return path
-        log.warning("%s failed its checksum; downloading it again", path)
-    directory.mkdir(parents=True, exist_ok=True)
-    _download_verified(asset, path, progress, timeout_s)
+    with _one_at_a_time:
+        if path.is_file():
+            if sha256_of(path) == asset.sha256:
+                return path
+            log.warning("%s failed its checksum; downloading it again", path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _download_verified(asset, path, progress, timeout_s)
     return path
+
+
+def ensure_models(assets: tuple[ModelAsset, ...], directory: Path, progress: ProgressCallback) -> None:
+    """All files of one model. ``progress`` counts them together."""
+    total, before = sum(asset.size for asset in assets), 0
+
+    def moved(done: int, _: int) -> None:
+        progress(before + done, total)
+
+    for asset in assets:
+        ensure_model(asset, directory, moved)
+        before += asset.size
+
+
+def intact(assets: tuple[ModelAsset, ...], directory: Path) -> bool:
+    """Whether every file is there as it was published. One that isn't is taken away, to be downloaded anew."""
+    whole = True
+    for path, asset in ((directory / asset.filename, asset) for asset in assets):
+        if path.is_file() and sha256_of(path) != asset.sha256:
+            log.warning("%s is damaged", path)
+            path.unlink()
+        whole = whole and path.is_file()
+    return whole
 
 
 def sha256_of(path: Path) -> str:
@@ -72,23 +129,54 @@ def sha256_of(path: Path) -> str:
 
 def _download_verified(asset: ModelAsset, dest: Path, progress: ProgressCallback | None, timeout_s: float) -> None:
     log.info("Downloading %s from %s", asset.name, asset.url)
-    fd, tmp_name = tempfile.mkstemp(dir=dest.parent, prefix=dest.name, suffix=".part")
-    tmp = Path(tmp_name)
-    digest = hashlib.sha256()
+    part = dest.with_name(dest.name + ".part")
+    in_vain, waits = 0, False
     try:
-        with os.fdopen(fd, "wb") as out, urllib.request.urlopen(asset.url, timeout=timeout_s) as response:  # noqa: S310 (URL comes from a pinned ModelAsset)
-            total = int(response.headers.get("Content-Length") or 0)
+        while True:
+            before = _size(part)
+            try:
+                _download_rest(asset, part, progress, timeout_s)
+                break
+            except (OSError, HTTPException) as exc:  # URLError and timeouts are OSErrors
+                if getattr(exc, "errno", None) == errno.ENOSPC:
+                    raise DiskFullError(f"No room for {asset.name}") from exc
+                arrived = _size(part) > before
+                waits = waits or arrived
+                in_vain = 0 if arrived else in_vain + 1
+                if not waits or in_vain >= _AGAIN:
+                    raise ModelStoreError(f"Could not download {asset.name}: {exc}") from exc
+                log.info("%s: %s; going on after %d bytes", asset.name, exc, _size(part))
+                time.sleep(_WAIT_S)
+        if sha256_of(part) != asset.sha256:
+            raise _WrongFileError(f"{asset.name}: downloaded file does not match the expected SHA-256")
+        part.replace(dest)
+    except ModelStoreError as exc:
+        if isinstance(exc, (_WrongFileError, DiskFullError)) or not _size(part):
+            part.unlink(missing_ok=True)
+        raise
+    except Exception:  # the user doesn't want it any more
+        part.unlink(missing_ok=True)
+        raise
+
+
+def _download_rest(asset: ModelAsset, part: Path, progress: ProgressCallback | None, timeout_s: float) -> None:
+    done = _size(part)
+    if asset.size and done >= asset.size:
+        return
+    request = urllib.request.Request(asset.url, headers={"Range": f"bytes={done}-"} if done else {})  # noqa: S310 (URL comes from a pinned ModelAsset)
+    with urllib.request.urlopen(request, timeout=timeout_s) as response:  # noqa: S310
+        if done and getattr(response, "status", None) != 206:  # it gives the whole file only
             done = 0
+        total = done + int(response.headers.get("Content-Length") or 0)
+        with part.open("ab" if done else "wb") as out:
             while chunk := response.read(_CHUNK):
                 out.write(chunk)
-                digest.update(chunk)
                 done += len(chunk)
                 if progress:
                     progress(done, total)
-        if digest.hexdigest() != asset.sha256:
-            raise ModelStoreError(f"{asset.name}: downloaded file does not match the expected SHA-256")
-        tmp.replace(dest)
-    except OSError as exc:  # URLError and socket timeouts are OSError subclasses
-        raise ModelStoreError(f"Could not download {asset.name}: {exc}") from exc
-    finally:
-        tmp.unlink(missing_ok=True)  # no-op after a successful rename
+    if done < total:
+        raise OSError(f"the connection broke after {done} of {total} bytes")
+
+
+def _size(path: Path) -> int:
+    return path.stat().st_size if path.is_file() else 0

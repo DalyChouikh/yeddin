@@ -15,7 +15,8 @@ What changed in each version, for the people who use Yeddin. The section of a ve
 **Or speak.** Pinch the keyboard's microphone, talk, and Yeddin writes it, in the keyboard's language.
 
 - **Without the "um"s:** hesitations and words said twice are left out.
-- **Your voice stays on your computer.** It becomes text there, and nothing is saved or sent. For that, Yeddin downloads a speech model once, 264 MB, after asking you.
+- **About a second after you stop,** the sentence is there.
+- **Your voice stays on your computer.** It becomes text there, and nothing is saved or sent. For that, Yeddin downloads a speech model once, after asking you: 671 MB for English and French, 264 MB for Arabic.
 - The microphone is open only while its key is lit. It closes when you pinch the key again, when the keyboard goes, or after 20 seconds without a word.
 
 **Yeddin now looks at your fingertips.** Until now it measured how far apart two points on your hand were, and that can't tell touching fingers from nearly touching ones. A small network now sees it in the camera's picture. In two recordings with 131 pinches, 124 click instead of 62, and 1 click comes without a touch instead of 11. The same goes for play and pause.

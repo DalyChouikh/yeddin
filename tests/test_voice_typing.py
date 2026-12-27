@@ -1,10 +1,12 @@
 """From the microphone to the text, with a microphone, a detector and a Whisper of paper."""
 
 import threading
+import time
 
 import numpy as np
 import pytest
 
+from yeddin.application.phrases import PAUSE_S
 from yeddin.application.voice_typing import Voice, VoiceTyping
 from yeddin.domain.ports import RATE, MicrophoneError
 
@@ -55,19 +57,34 @@ class Desk:
     def __init__(self, *texts):
         self.microphone, self.whisper = PaperMicrophone(), PaperWhisper(texts)
         self.states, self.written, self.off = [], [], threading.Event()
+        self.loads, self.damaged, self.lingers = 0, False, 0.0
         self.voice = VoiceTyping(
-            self.microphone, Loudness(), self.whisper, changed=self.changed, wrote=self.written.append, loudness=float
+            self.microphone, Loudness(), self.load, changed=self.changed, wrote=self.written.append, loudness=float
         )
+
+    def load(self):
+        self.loads += 1
+        if self.damaged:
+            raise RuntimeError("no such file")
+        return self.whisper
 
     def changed(self, state, problem):
         self.states.append((state, problem))
         if state is Voice.OFF:
             self.off.set()
+            time.sleep(self.lingers)
 
     def say(self, *parts):
         for seconds, level in parts:
             for _ in range(round(seconds * RATE / 960)):
                 self.microphone.heard(np.full(960, level, np.float32))
+
+    def until(self, so):
+        for _ in range(1000):
+            if so():
+                return
+            time.sleep(0.01)
+        raise AssertionError(f"{self.written} after {len(self.whisper.languages)} readings")
 
     def ends(self):
         assert self.off.wait(20)
@@ -159,3 +176,70 @@ def test_no_microphone_is_told_at_once():
     with pytest.raises(MicrophoneError):
         desk.voice.start("en")
     assert not desk.voice.busy
+
+
+def test_it_listens_while_the_model_is_loaded_and_loads_it_once():
+    desk = Desk("One.", "Two.", "Three.")
+    for _ in range(2):
+        desk.off.clear()
+        desk.voice.start("en")
+        desk.say((0.5, 0), (1, 0.5))
+        desk.voice.stop()
+        desk.ends()
+    assert desk.written == ["One.", "Two."]
+    assert desk.loads == 1
+    desk.voice.close()
+    desk.off.clear()
+    desk.voice.start("en")
+    desk.say((1, 0.5))
+    desk.voice.stop()
+    desk.ends()
+    assert desk.loads == 2
+
+
+def test_it_starts_again_as_soon_as_it_says_that_it_is_off():
+    desk = Desk("One.", "Two.")
+    desk.lingers = 0.2
+    for _ in range(2):
+        desk.off.clear()
+        desk.voice.start("en")
+        desk.say((0.5, 0), (1, 0.5))
+        desk.voice.stop()
+        desk.ends()
+    assert desk.written == ["One.", "Two."]
+
+
+def test_a_damaged_model_is_said():
+    desk = Desk()
+    desk.damaged = True
+    desk.voice.start("en")
+    desk.ends()
+    assert desk.states[-1] == (Voice.OFF, "Voice typing doesn't start")
+
+
+def test_what_was_read_during_the_pause_is_written_when_the_pause_is_over():
+    desk = Desk("One.", "Two.")
+    desk.voice.start("en")
+    desk.say((1, 0.5), (PAUSE_S + 0.1, 0))  # now it knows that reading is quick
+    desk.until(lambda: desk.written == ["One."])
+    desk.say((1, 0.5), (0.45, 0))
+    desk.until(lambda: len(desk.whisper.languages) == 2)
+    assert desk.written == ["One."]  # more could be said
+    desk.say((PAUSE_S, 0))
+    desk.until(lambda: desk.written == ["One.", " Two."])
+    desk.voice.stop()
+    desk.ends()
+    assert len(desk.whisper.languages) == 2  # read once
+
+
+def test_what_was_read_too_early_is_forgotten():
+    desk = Desk("One.", "Two", "Two and three.")
+    desk.voice.start("en")
+    desk.say((1, 0.5), (PAUSE_S + 0.1, 0))
+    desk.until(lambda: desk.written)
+    desk.say((1, 0.5), (0.45, 0))
+    desk.until(lambda: len(desk.whisper.languages) == 2)
+    desk.say((1, 0.5), (0.2, 0))
+    desk.voice.stop()
+    desk.ends()
+    assert desk.written == ["One.", " Two and three."]

@@ -15,7 +15,10 @@ from yeddin.domain.ports import RATE, Samples, SpeechDetector
 _SPEAKS, _SILENT = 0.5, 0.35  # how surely, to begin and to end: in between, nothing changes
 _BEGINS_S = 0.1  # shorter is a click or a knock
 _BEFORE_S, _AFTER_S = 0.35, 0.25  # kept around a phrase: quiet first and last sounds aren't noticed
-PAUSE_S = 1.0
+PAUSE_S = 0.7
+#: Who has spoken for so long without a pause gets the text at the next breath.
+_LONG_S, _BREATH_S = 12.0, 0.4
+_PERHAPS_S = 0.35  # silence after which a phrase may be over
 LONGEST_S = 28.0  # Whisper listens to 30 s at a time
 
 
@@ -23,11 +26,12 @@ class Phrases:
     def __init__(self, detector: SpeechDetector, pause_s: float = PAUSE_S) -> None:
         self._detector = detector
         self._piece_s = detector.piece / RATE
-        self._pause = self._count(pause_s)
+        self._pause, self._breath = self._count(pause_s), self._count(min(pause_s, _BREATH_S))
         self._rest = np.zeros(0, np.float32)
         self._before: deque[Samples] = deque(maxlen=self._count(_BEFORE_S + _BEGINS_S))
         self._phrase: list[Samples] = []
         self._loud = self._quiet = 0  # pieces in a row
+        self._offered = False  # what was said until this pause
         detector.reset()
 
     @property
@@ -44,6 +48,14 @@ class Phrases:
             if self._ends_with(piece):
                 ended.append(self._take())
         return ended
+
+    def perhaps(self) -> Samples | None:
+        """The phrase, once in a pause, if it seems to be over: ``hear`` gives the same samples when it surely is,
+        unless more is said."""
+        if not self._phrase or self._offered or self._quiet < self._count(_PERHAPS_S):
+            return None
+        self._offered = True
+        return self._trimmed()
 
     def end(self) -> Samples | None:
         """The phrase that was being said, if any: nobody waits for a pause any more."""
@@ -65,14 +77,23 @@ class Phrases:
         if sure < _SILENT:
             self._quiet += 1
         elif sure >= _SPEAKS:
-            self._quiet = 0
-        return self._quiet >= self._pause or len(self._phrase) >= self._count(LONGEST_S)
+            self._quiet, self._offered = 0, False
+        enough = self._breath if len(self._phrase) >= self._count(_LONG_S) else self._pause
+        return self._quiet >= enough or len(self._phrase) >= self._count(LONGEST_S)
+
+    def _trimmed(self) -> Samples:
+        return np.concatenate(self._phrase[: len(self._phrase) - self._spare])
+
+    @property
+    def _spare(self) -> int:
+        return max(0, self._quiet - self._count(_AFTER_S))
 
     def _take(self) -> Samples:
-        spare = max(0, self._quiet - self._count(_AFTER_S))
-        phrase = np.concatenate(self._phrase[: len(self._phrase) - spare])
-        self._phrase, self._loud, self._quiet = [], 0, 0
+        phrase = self._trimmed()
+        # What is left over is quiet, and may be the first sound of the next one.
         self._before.clear()
+        self._before.extend(self._phrase[len(self._phrase) - self._spare :])
+        self._phrase, self._loud, self._quiet, self._offered = [], 0, 0, False
         return phrase
 
     def _count(self, seconds: float) -> int:

@@ -116,9 +116,12 @@ _EDITS = {Kind.BACK: EditKey.BACKSPACE, Kind.ENTER: EditKey.ENTER, Kind.LEFT: Ed
 
 
 class Typing:
-    """Which page is shown, and what a key does. ``languages`` are those that its key goes through."""
+    """Which page is shown, and what a key does. ``languages`` are those that its key goes through, ``voice`` those that
+    can also be spoken."""
 
-    def __init__(self, output: TextOutput, languages: tuple[str, ...], language: str, *, voice: bool = False) -> None:
+    def __init__(
+        self, output: TextOutput, languages: tuple[str, ...], language: str, *, voice: frozenset[str] = frozenset()
+    ) -> None:
         self._output, self._voice = output, voice
         self.languages = languages
         self.language = language if language in languages else languages[0]
@@ -130,7 +133,7 @@ class Typing:
         return LAYOUTS[self.language]
 
     def rows(self) -> list[list[Key]]:
-        return rows_of(self.layout, signs=self.signs, voice=self._voice)
+        return rows_of(self.layout, signs=self.signs, voice=self.language in self._voice)
 
     def press(self, kind: Kind, text: str = "") -> None:
         """A key was pressed; ``text`` is what it writes in small letters."""

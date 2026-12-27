@@ -1,8 +1,19 @@
+import errno
 import hashlib
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from yeddin.infrastructure.model_store import ModelAsset, ModelStoreError, ensure_model, sha256_of
+from yeddin.infrastructure import model_store
+from yeddin.infrastructure.model_store import (
+    ModelAsset,
+    ModelStoreError,
+    ensure_model,
+    ensure_models,
+    intact,
+    sha256_of,
+)
 
 PAYLOAD = b"fake model bytes" * 1000
 
@@ -51,3 +62,90 @@ def test_unreachable_source_raises(tmp_path):
     asset = ModelAsset("test", (tmp_path / "missing").as_uri(), "0" * 64, "model.task")
     with pytest.raises(ModelStoreError, match="Could not download"):
         ensure_model(asset, tmp_path / "models")
+
+
+class Shaky(BaseHTTPRequestHandler):
+    """Gives a third of the file at a time, then the connection breaks."""
+
+    asked: list = []  # noqa: RUF012 - one server at a time
+    ranges = True
+
+    def do_GET(self):
+        begin = int(self.headers.get("Range", "bytes=0-")[6:-1]) if self.ranges else 0
+        self.asked.append(begin)
+        self.send_response(206 if begin else 200)
+        self.send_header("Content-Length", str(len(PAYLOAD) - begin))
+        self.end_headers()
+        self.wfile.write(PAYLOAD[begin : begin + len(PAYLOAD) // 3 + 1])
+
+    def log_message(self, *args): ...
+
+
+@pytest.fixture
+def shaky(monkeypatch):
+    monkeypatch.setattr(model_store, "_WAIT_S", 0.01)
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    monkeypatch.setattr(Shaky, "asked", [])
+    server = HTTPServer(("127.0.0.1", 0), Shaky)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield ModelAsset(
+        "test", f"http://127.0.0.1:{server.server_port}/", hashlib.sha256(PAYLOAD).hexdigest(), "a/b.bin", len(PAYLOAD)
+    )
+    server.shutdown()
+    server.server_close()
+
+
+def test_a_broken_download_goes_on_where_it_stopped(tmp_path, shaky):
+    calls = []
+    path = ensure_model(shaky, tmp_path, progress=lambda done, total: calls.append((done, total)))
+    assert path.read_bytes() == PAYLOAD
+    assert Shaky.asked == [0, 5334, 10668]
+    assert calls[-1] == (len(PAYLOAD), len(PAYLOAD))
+    assert [file.name for file in path.parent.iterdir()] == ["b.bin"]
+
+
+def test_the_next_attempt_goes_on_too(tmp_path, shaky):
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "b.bin.part").write_bytes(PAYLOAD[:9000])
+    assert ensure_model(shaky, tmp_path).read_bytes() == PAYLOAD
+    assert Shaky.asked[0] == 9000
+
+
+def test_a_server_that_only_gives_whole_files_is_no_endless_loop(tmp_path, shaky, monkeypatch):
+    monkeypatch.setattr(Shaky, "ranges", False)
+    with pytest.raises(ModelStoreError, match="Could not download"):
+        ensure_model(shaky, tmp_path)
+
+
+def test_a_full_disk_is_said_and_not_left_full(tmp_path, shaky):
+    def progress(done, total):
+        if done > 9000:
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+    with pytest.raises(model_store.DiskFullError):
+        ensure_model(shaky, tmp_path, progress)
+    assert not list((tmp_path / "a").iterdir())
+
+
+def test_what_nobody_wants_any_more_leaves_nothing(tmp_path, shaky):
+    class NoMoreError(Exception): ...
+
+    def progress(done, total):
+        raise NoMoreError
+
+    with pytest.raises(NoMoreError):
+        ensure_model(shaky, tmp_path, progress)
+    assert not list((tmp_path / "a").iterdir())
+
+
+def test_several_files_count_together(tmp_path, source):
+    digest = hashlib.sha256(PAYLOAD).hexdigest()
+    assets = tuple(ModelAsset("test", source.as_uri(), digest, f"m/{n}.bin", len(PAYLOAD)) for n in range(3))
+    calls = []
+    ensure_models(assets, tmp_path, lambda done, total: calls.append((done, total)))
+    assert calls[-1] == (3 * len(PAYLOAD), 3 * len(PAYLOAD))
+    assert [done for done, _ in calls] == sorted(done for done, _ in calls)
+    assert intact(assets, tmp_path)
+    (tmp_path / "m" / "1.bin").write_bytes(b"damaged")
+    assert not intact(assets, tmp_path)
+    assert not (tmp_path / "m" / "1.bin").exists()  # to be downloaded again

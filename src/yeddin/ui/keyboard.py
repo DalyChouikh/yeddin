@@ -17,7 +17,7 @@ import queue
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from PySide6.QtCore import Property, QLocale, QObject, QPoint, QRect, Qt, QTimer, Signal, Slot
@@ -26,7 +26,7 @@ from PySide6.QtQuick import QQuickWindow
 
 from yeddin.application.gesture_control import ControlState
 from yeddin.application.keyboard import Kind, Typing, answer_to, languages_for
-from yeddin.bootstrap import Speech, build_fields, build_layers, build_speech, build_text
+from yeddin.bootstrap import SpeechModel, build_fields, build_layers, build_speech, build_text
 from yeddin.domain.ports import TextField, TextFields, TextOutput, WindowLayers
 from yeddin.ui.backend import Backend
 from yeddin.ui.overlay import float_window
@@ -148,7 +148,7 @@ class KeyboardModel(QObject):
         build: Callable[[], TextOutput],
         language: str,
         parent: QObject | None = None,
-        speech: Callable[[], Speech] = build_speech,
+        speech: Callable[[], Mapping[str, SpeechModel]] = build_speech,
     ) -> None:
         super().__init__(parent)
         self._voice = VoiceKey(speech, self)
@@ -156,7 +156,7 @@ class KeyboardModel(QObject):
         wanted = list(QLocale.system().uiLanguages())
         offered = languages_for(wanted)
         self._build = build
-        self._typing = Typing(self, offered, language, voice=self._voice.possible)
+        self._typing = Typing(self, offered, language, voice=self._voice.languages)
         self._output: TextOutput | None = None
 
     def type(self, text: str) -> None:

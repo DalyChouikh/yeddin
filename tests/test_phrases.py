@@ -43,6 +43,24 @@ def test_a_pause_ends_a_phrase():
     assert phrases.end() is None
 
 
+def test_a_phrase_that_may_be_over_is_the_one_that_ends():
+    phrases, found, early = Phrases(Loudness()), [], []
+    samples = sound((0.5, 0), (1, 0.5), (0.5, 0), (1, 0.6), (PAUSE_S + 0.1, 0))
+    for at in range(0, len(samples), 960):
+        found += phrases.hear(samples[at : at + 960])
+        if (perhaps := phrases.perhaps()) is not None:
+            early.append(perhaps)
+    assert len(early) == 2  # once in each pause
+    assert len(early[0]) < len(early[1])
+    assert np.array_equal(early[1], found[0])
+
+
+def test_who_speaks_on_is_cut_at_the_next_breath():
+    breath = (0.45, 0)
+    found, _ = cut(sound((0.5, 0), (5, 0.5), breath, (5, 0.5), breath, (4, 0.5), breath, (3, 0.5), (1, 0)))
+    assert [len(phrase) / RATE for phrase in found] == pytest.approx([15.5, 3.45], abs=0.1)
+
+
 def test_a_knock_is_no_phrase():
     found, phrases = cut(sound((1, 0), (0.05, 0.9), (2, 0)))
     assert not found
