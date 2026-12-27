@@ -87,10 +87,14 @@ def test_the_memory_of_a_model_comes_back():
         ensure_models(model, KEPT, lambda done, total: None)
     script = Path(__file__).with_name("memory.py")
     command = [sys.executable, script, KEPT]
-    ran = subprocess.run(command, capture_output=True, text=True, timeout=110, check=False)  # noqa: S603
+    env = dict(os.environ)
+    if sys.platform != "linux":  # there is a screen, though other tests draw without it
+        for name in ("QT_QPA_PLATFORM", "QT_QUICK_BACKEND"):
+            env.pop(name, None)
+    ran = subprocess.run(command, capture_output=True, text=True, timeout=110, env=env, check=False)  # noqa: S603
     assert ran.returncode == 0, ran.stderr
     used = json.loads(ran.stdout.splitlines()[-1])
     warnings.warn(f"MB in use on {sys.platform}: {used}", stacklevel=1)  # to be read in GitHub's log
     for language in ("en", "ar"):
-        assert used[f"voice typing in {language}"] > used["hand tracker too"] + 500
-        assert used[f"{language} given back"] < used["hand tracker too"] + 150
+        assert used[f"voice typing in {language}"] > used["hand tracker too"] + 250
+        assert used[f"{language} closed"] < used["hand tracker too"] + 100

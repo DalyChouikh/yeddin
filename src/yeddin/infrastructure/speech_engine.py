@@ -51,12 +51,8 @@ def keep_to_letters(folder: Path, letters: frozenset[str], name: str) -> Path:
 
 
 def give_back_memory() -> None:
-    """What a model has freed goes back to the system. Otherwise the program keeps it for later, on Linux up to 800 MB:
-    see docs/DIFFICULTIES.md, 2026-12-27."""
-    with contextlib.suppress(OSError, AttributeError):  # a C library without it
-        if sys.platform == "linux":
+    """What a model has freed goes back to the system. On Linux the program would keep 600 MB of it for later; Windows
+    and macOS do it by themselves. Measured in docs/DIFFICULTIES.md, 2026-12-27."""
+    if sys.platform == "linux":
+        with contextlib.suppress(OSError, AttributeError):  # another C library
             ctypes.CDLL("libc.so.6").malloc_trim(ctypes.c_size_t(0))
-        elif sys.platform == "darwin":
-            ctypes.CDLL("/usr/lib/libSystem.B.dylib").malloc_zone_pressure_relief(None, ctypes.c_size_t(0))
-        else:
-            ctypes.CDLL("ucrtbase")._heapmin()
