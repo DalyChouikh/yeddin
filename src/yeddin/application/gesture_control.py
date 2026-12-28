@@ -267,6 +267,7 @@ class GestureController:
         self._speed = Speed(_SPEED_WINDOW_S, _SPEED_MIN_FRAMES)
         self._pace = Speed(PACE_S, PACE_FRAMES, firm=True)  # a hand that flies doesn't click
         self._last_seen = 0.0
+        self._last_frame_ms: int | None = None
         self._volume_at: tuple[SystemKey, float] | None = None  # the key the thumbs hold and when it next steps
         self._scroll = DragScroll(pointer, settings.scroll_gain, natural=settings.natural_scroll)
         self._action = ""
@@ -294,6 +295,9 @@ class GestureController:
 
     def update(self, tracking: TrackingResult) -> ControlStatus:
         now = tracking.timestamp_ms / 1000.0
+        if self._last_frame_ms is not None and tracking.timestamp_ms - self._last_frame_ms > _LOST_S * 1000:
+            self._camera_stalled(now)
+        self._last_frame_ms = tracking.timestamp_ms
         self._follow_requests()
         if self._state is ControlState.DISABLED:
             return ControlStatus(ControlState.DISABLED)
@@ -608,11 +612,21 @@ class GestureController:
             self._cursor.button, action, self._cursor.clicks, self._zoom.active, self._cursor.region_moved,
         )  # fmt: skip
 
-    def _enter(self, state: ControlState) -> None:
-        if state is self._state:
+    def _camera_stalled(self, now: float) -> None:
+        """No frames arrived to run the usual lost-hand checks. Never finish an action across that gap."""
+        self._hold.clear()
+        self._other_hand.reset()
+        if self._state is ControlState.MOUSE and now - self._last_seen > self._s.sleep_after_s:
+            self._enter(ControlState.SLEEPING)
             return
+        self._cursor.lose_hand()
+        self._cursor.pause()  # pick up where the cursor was, even if the hand has moved
+        self._stop_gestures()
+        if self._state is ControlState.SWIPE and self._swipes is not None:
+            self._swipes.reset()
+
+    def _stop_gestures(self) -> None:
         self._zoom.end(self._last_seen)
-        self._cursor.reset()
         self._pinch.reset()
         self._touch = self._tap = None
         self._touched_at = self._swiped_at = self._flew_at = -math.inf
@@ -620,6 +634,12 @@ class GestureController:
         self._volume_at = None
         self._speed.clear()
         self._pace.clear()
+
+    def _enter(self, state: ControlState) -> None:
+        if state is self._state:
+            return
+        self._stop_gestures()
+        self._cursor.reset()
         if state is ControlState.SWIPE and self._swipes is not None:
             self._swipes.reset()
         self._state = state

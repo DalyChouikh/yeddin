@@ -188,3 +188,14 @@ def test_programs_on_a_mac_see_two_fingers_on_the_trackpad(desktop):
         assert math.prod(1 + v for v in values) == pytest.approx(times, rel=0.02), desktop
     for when in ("wheel before it", "wheel after it"):
         assert {kind for kind, _ in desktop[when]} == {"wheel"}, desktop[when]
+
+
+def test_a_camera_stall_ends_zoom_without_sending_the_jump():
+    hands = Hands()
+    assert hands.show(0.3, mouse=True, other=True).zooming
+    hands.t_ms += 800
+    hands.apart = 0.8
+    assert not hands.show(0.2, mouse=True, other=True).zooming
+    assert hands.did("zoom ends") == [()]
+    assert not hands.did("zoom")
+    assert not hands.did("press")

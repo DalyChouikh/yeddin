@@ -563,3 +563,60 @@ def test_settings_reject_bad_gesture_values():
         ControlSettings(volume_repeat_s=0)
     with pytest.raises(ValueError, match="swipe_notches"):
         ControlSettings(swipe_notches=0)
+
+
+def test_a_camera_stall_does_not_finish_a_wake_or_volume_hold():
+    rig = Rig(wake_hold_s=0.8)
+    rig.hold(Pose.OPEN_PALM, 0.1)
+    rig.t_ms += 950  # no frames at all, unlike gone(), where pictures arrive without a hand
+    assert rig.hold(Pose.OPEN_PALM, 0.1).state is ControlState.SLEEPING
+    assert rig.hold(Pose.OPEN_PALM, 0.8).state is ControlState.MOUSE
+
+    rig.hold(Pose.POINT, 0.3)
+    rig.hold(Pose.THUMBS_UP, 0.2)
+    rig.t_ms += 600
+    rig.hold(Pose.THUMBS_UP, 0.2)
+    assert rig.keys.taps == []
+    rig.hold(Pose.THUMBS_UP, 0.2)
+    assert rig.keys.taps == [SystemKey.VOLUME_UP]
+
+
+def test_a_stall_cancels_a_pending_tap_and_forgets_swipe_history():
+    rig = Rig()
+    rig.to_swipe()
+    rig.hold(Pose.PINCH_INDEX, 0.2, pinch="index")
+    rig.hold(Pose.POINT, 0.15)
+    before = rig.swipes.resets
+    rig.t_ms += 1500
+    assert rig.hold(Pose.POINT, 0.3).state is ControlState.SWIPE
+    assert rig.keys.taps == []
+    assert rig.swipes.resets == before + 1
+    rig.hold(Pose.PINCH_INDEX, 0.2, pinch="index")
+    rig.hold(Pose.POINT, 0.4)
+    assert rig.keys.taps == [SystemKey.PLAY_PAUSE]
+
+
+def test_a_stall_releases_a_drag_before_the_cursor_moves_again():
+    rig = Rig()
+    rig.to_mouse()
+    rig.hold(Pose.POINT, 0.3, touch=0.01)
+    rig.hold(Pose.PINCH_INDEX, 0.25, pinch="index", touch=0.99)
+    assert [e[0] for e in rig.pointer.clicks()] == ["press"]
+    before = rig.pointer.cursor()
+    rig.t_ms += 600
+    rig.x += 0.2
+    rig.hold(Pose.PINCH_INDEX, 0.2, pinch="index", touch=0.99)
+    assert [e[0] for e in rig.pointer.clicks()] == ["press", "release"]
+    assert rig.pointer.cursor() == before
+    rig.t_ms += 1500
+    assert rig.hold(Pose.POINT, 0.2).state is ControlState.SLEEPING
+
+
+def test_a_brief_frame_gap_preserves_a_drag():
+    rig = Rig()
+    rig.to_mouse()
+    rig.hold(Pose.POINT, 0.3, touch=0.01)
+    rig.hold(Pose.PINCH_INDEX, 0.2, pinch="index", touch=0.99)
+    rig.t_ms += 100
+    rig.hold(Pose.PINCH_INDEX, 0.2, pinch="index", touch=0.99)
+    assert [e[0] for e in rig.pointer.clicks()] == ["press"]
