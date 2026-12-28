@@ -603,9 +603,11 @@ def test_a_stall_releases_a_drag_before_the_cursor_moves_again():
     rig.hold(Pose.PINCH_INDEX, 0.25, pinch="index", touch=0.99)
     assert [e[0] for e in rig.pointer.clicks()] == ["press"]
     before = rig.pointer.cursor()
+    event_count = len(rig.pointer.events)
     rig.t_ms += 600
     rig.x += 0.2
     rig.hold(Pose.PINCH_INDEX, 0.2, pinch="index", touch=0.99)
+    assert rig.pointer.events[event_count][0] == "release"
     assert [e[0] for e in rig.pointer.clicks()] == ["press", "release"]
     assert rig.pointer.cursor() == before
     rig.t_ms += 1500

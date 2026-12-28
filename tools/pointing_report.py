@@ -17,10 +17,11 @@ from pathlib import Path
 
 import numpy as np
 import strangers
+from train_poses import _BY_MIDDLE, apart
 
 from yeddin.application.gesture_recognition import SWIPE_POSES
 from yeddin.domain.features import POSE_SIZE, pose_vector
-from yeddin.domain.hand import FloatArray
+from yeddin.domain.hand import FloatArray, Landmark
 from yeddin.infrastructure.bundled_models import POSE_MODEL, load_bundled
 from yeddin.infrastructure.gesture_model import GestureModel
 
@@ -53,6 +54,8 @@ class Counts:
     named_point: int = 0
     named_middle_pinch: int = 0
     named_any_swipe_pose: int = 0
+    clear_of_middle: int = 0
+    clear_named_point: int = 0
     trial_tracked: int = 0
     trial_named_point: int = 0
     trial_extra_points: int = 0
@@ -60,7 +63,7 @@ class Counts:
     trial_changed_outside_pointing: int = 0
     trial_changed_on_two_fingers: int = 0
 
-    def add(self, video: strangers.Video, names: np.ndarray, matches: np.ndarray | None) -> None:
+    def add(self, video: strangers.Video, x: FloatArray, names: np.ndarray, matches: np.ndarray | None) -> None:
         doing = video.doing[video.seen]
         pointing = doing == strangers.POINTING
         middle = names == "pinch_middle"
@@ -70,6 +73,10 @@ class Counts:
         self.named_point += raw
         self.named_middle_pinch += int((pointing & middle).sum())
         self.named_any_swipe_pose += int(np.isin(names[pointing], SWIPE_POSES).sum())
+        # train_poses selects pointing hands where thumb and middle tip appear apart in the image.
+        clear = pointing & (apart(x, Landmark.THUMB_TIP, Landmark.MIDDLE_TIP) > _BY_MIDDLE)
+        self.clear_of_middle += int(clear.sum())
+        self.clear_named_point += int((clear & (names == "point")).sum())
         if matches is not None:
             changed = middle & matches
             self.trial_tracked += int(pointing.sum())
@@ -93,7 +100,7 @@ def measure(folder: Path, clips: list[str], model: GestureModel) -> Counts:
             np.float32,
         ).reshape(-1, POSE_SIZE)
         labels = np.array(model.classes)[model.predict(x).argmax(axis=1)] if len(x) else np.array([], dtype=str)
-        totals.add(video, labels, example.matches(x) if example is not None else None)
+        totals.add(video, x, labels, example.matches(x) if example is not None else None)
         if example is None:
             example = Example.learn(x[video.doing[video.seen] == strangers.POINTING])
     return totals
@@ -113,6 +120,7 @@ def report(folder: Path) -> dict[str, object]:
     rows = [asdict(measure(folder, by_person[person], model)) for person in people]
     return {
         "model_sha256": POSE_MODEL.sha256,
+        "minimum_thumb_middle_gap_exclusive": _BY_MIDDLE,
         "practice_tracked_frames": _PRACTICE,
         "totals": {key: sum(row[key] for row in rows) for key in rows[0]},
         "people": rows,

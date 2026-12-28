@@ -215,6 +215,8 @@ def test_strict_comparison_refuses_a_partial_manifest(tmp_path, monkeypatch):
 
 
 def test_strict_comparison_refuses_to_pass_a_tie(tmp_path, monkeypatch, capsys):
+    # Archives can run the replay too. Git extraction has its own test above.
+    monkeypatch.setattr(compare_versions, "code_of", lambda version, into: compare_versions.ROOT / "src")
     manifest = tmp_path / "list.toml"
     manifest.write_text('[[test]]\nfile="a.npz"\nuse=["pose", "motion"]\n')
     _record(tmp_path / "a.npz")

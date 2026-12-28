@@ -15,10 +15,13 @@ def test_only_held_out_clips_score_the_trial_and_missing_hands_count_against_cov
     video = Video("a_1", Handedness.RIGHT, points, np.array([POINTING] * 4 + [2, 0]))
     names = np.array(["point", "pinch_middle", "pinch_index", "pinch_middle", "pinch_middle"])
     counts = Counts()
-    counts.add(video, names, None)
-    assert counts == Counts(4, 3, 1, 1, 3)
-    counts.add(video, names, np.array([True, True, True, True, False]))
-    assert counts == Counts(8, 6, 2, 2, 6, 3, 1, 1, 2, 1, 1)
+    x = np.zeros((5, 63), np.float32)
+    x[[0, 2, 3], 4 * 3] = 0.4  # thumb away from the middle fingertip
+    x[1, 4 * 3 + 2] = 0.5  # depth alone does not count
+    counts.add(video, x, names, None)
+    assert counts == Counts(4, 3, 1, 1, 3, 2, 1)
+    counts.add(video, x, names, np.array([True, True, True, True, False]))
+    assert counts == Counts(8, 6, 2, 2, 6, 4, 2, 3, 1, 1, 2, 1, 1)
 
 
 def test_practice_uses_only_the_first_sixty_tracked_examples():
