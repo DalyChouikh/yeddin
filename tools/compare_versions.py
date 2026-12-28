@@ -2,6 +2,10 @@
 
     python tools/compare_versions.py                    # 1.3.1 against this code
     python tools/compare_versions.py --before v1.2.1
+    python tools/compare_versions.py --before main --require-improvement
+
+The last form requires every test file and checks scores per recording, including raw pose counts per class.
+A tie, a trade-off or a change in the quick-pinch proxy fails. It cannot test image-based clicks.
 
 tools/evaluate_models.py replays the models and the swipe rule. This one replays everything that decides what a hand
 does (yeddin.application.gesture_control in swipe mode, for videos), with the models each version ships, so the pinch
@@ -34,11 +38,11 @@ from pathlib import Path
 
 import numpy as np
 from build_dataset import MANIFEST, is_skipped
-from evaluate_models import _LATE_MS, TestRecording, evaluate_motion, load_tests
+from evaluate_models import _LATE_MS, TestRecording, evaluate_motion, evaluate_poses, load_tests
 
 import yeddin
 from yeddin.application.gesture_control import ControlState
-from yeddin.application.gesture_recognition import Recognition
+from yeddin.application.gesture_recognition import PoseRecognizer, Recognition
 from yeddin.application.scrolling import NOTCH
 from yeddin.bootstrap import build_controller
 from yeddin.core.paths import data_dir
@@ -66,6 +70,7 @@ _DRAGS = ("no_swipe/pinch_drag", "drag", "pinch_hold")
 _SIDEWAYS = ("swipe_left", "swipe_right")
 
 Action = tuple[int, str]  # when (ms), and "swipe_..." or PLAY
+PoseCounts = dict[str, tuple[int, int]]  # class -> correct, tracked
 
 
 # --------------------------------------------------------------------------------------------------- playing
@@ -121,18 +126,32 @@ def play(path: Path) -> list[Action]:
     return desk.actions
 
 
-def play_all(files: Sequence[Path], out: Path, workers: int) -> None:
+def pose_counts(path: Path, skip: frozenset[str]) -> PoseCounts:
+    """Use the version under test for both its features and its shipped pose model."""
+    from yeddin.infrastructure.bundled_models import POSE_MODEL, load_bundled
+
+    rec = Recording.load(path)
+    model = PoseRecognizer(load_bundled(POSE_MODEL), mirrored=rec.mirrored)
+    result = evaluate_poses(rec, model, skip)
+    return {name: (right, n) for name, (right, n) in result["per_class_frames"].items()}
+
+
+def play_all(files: Sequence[Path], out: Path, workers: int, poses: dict[str, list[str]]) -> None:
     """Runs in a process of its own, with the version to test first on its path."""
     with ProcessPoolExecutor(workers) as pool:
         actions = dict(zip([f.as_posix() for f in files], pool.map(play, files), strict=True))
-    out.write_text(json.dumps({"code": str(Path(yeddin.__file__).resolve()), "actions": actions}), encoding="utf-8")
+    counts = {f: pose_counts(Path(f), frozenset(skip)) for f, skip in poses.items()}
+    result = {"code": str(Path(yeddin.__file__).resolve()), "actions": actions, "poses": counts}
+    out.write_text(json.dumps(result), encoding="utf-8")
 
 
-def play_version(source: Path, files: Sequence[Path], work: Path, workers: int) -> dict[str, list[Action]]:
+def play_version(
+    source: Path, files: Sequence[Path], work: Path, workers: int, poses: dict[str, list[str]]
+) -> tuple[dict[str, list[Action]], dict[str, PoseCounts]]:
     out = work / "actions.json"
     env = {**os.environ, "PYTHONPATH": str(source), "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1"}
     listed = work / "files.json"
-    listed.write_text(json.dumps([str(f) for f in files]), encoding="utf-8")
+    listed.write_text(json.dumps({"files": [str(f) for f in files], "poses": poses}), encoding="utf-8")
     command = [
         sys.executable,
         str(Path(__file__).resolve()),
@@ -146,7 +165,9 @@ def play_version(source: Path, files: Sequence[Path], work: Path, workers: int) 
     result = json.loads(out.read_text(encoding="utf-8"))
     if not Path(result["code"]).is_relative_to(source.resolve()):
         raise RuntimeError(f"played {result['code']}, not the code in {source}")
-    return {f: [(int(t), str(a)) for t, a in actions] for f, actions in result["actions"].items()}
+    actions = {f: [(int(t), str(a)) for t, a in rows] for f, rows in result["actions"].items()}
+    counts = {f: {label: (ok, n) for label, (ok, n) in row.items()} for f, row in result["poses"].items()}
+    return actions, counts
 
 
 def code_of(version: str, into: Path) -> Path:
@@ -251,20 +272,71 @@ def verdict(before: Score, now: Score) -> str:
     return "worse" if max(changes) <= 0 else "better in some, worse in others"
 
 
+@dataclasses.dataclass
+class Replay:
+    scores: dict[str, Score]
+    poses: dict[str, PoseCounts]
+
+    @property
+    def total(self) -> Score:
+        return sum(self.scores.values(), start=Score())
+
+
+def objections(before: Replay, now: Replay) -> list[str]:
+    """A gain in one recording, class or measure cannot pay for a loss in another."""
+    if before.scores.keys() != now.scores.keys() or before.poses.keys() != now.poses.keys():
+        return ["different recordings"]
+    problems = []
+    improved = False
+    for file, old in before.scores.items():
+        new = now.scores[file]
+        if old.asked != new.asked:
+            problems.append(f"{file}: different numbers of cues")
+        for label, key, more in ROWS:
+            a, b = getattr(old, key), getattr(new, key)
+            if a == b:
+                continue
+            # No labelled touch times here. Extra play/pause events could be duplicates.
+            if key == "pinches" or (b > a) != more:
+                problems.append(f"{file}: {label} {a} -> {b}")
+            else:
+                improved = True
+    for file, counts in before.poses.items():
+        current = now.poses[file]
+        if not counts or counts.keys() != current.keys():
+            problems.append(f"{file}: missing or different pose classes")
+            continue
+        for label, (right, n) in counts.items():
+            hit, total = current[label]
+            if not n or total != n or hit < right:
+                problems.append(f"{file}: {label} {right}/{n} -> {hit}/{total}")
+            improved |= hit > right
+    if not improved:
+        problems.append("no measured improvement")
+    return problems
+
+
 # ------------------------------------------------------------------------------------------------------ main
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--before", default=BEFORE, help="a tag, branch or commit of this repository")
+    parser.add_argument("--before", help="a tag, branch or commit of this repository")
+    parser.add_argument(
+        "--require-improvement", action="store_true", help="fail on ties, regressions and missing files"
+    )
     parser.add_argument("--manifest", type=Path, default=MANIFEST)
     parser.add_argument("--data", type=Path, default=data_dir(), help="folder the manifest paths are relative to")
     parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     parser.add_argument("--play", nargs=2, type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.play:
-        play_all([Path(f) for f in json.loads(args.play[0].read_text(encoding="utf-8"))], args.play[1], args.workers)
+        inputs = json.loads(args.play[0].read_text(encoding="utf-8"))
+        play_all([Path(f) for f in inputs["files"]], args.play[1], args.workers, inputs["poses"])
         return 0
 
+    if args.require_improvement and not args.before:
+        parser.error("--require-improvement needs an explicit --before revision")
+    args.before = args.before or BEFORE
     listed = load_tests(args.manifest)
     tests = [t for t in listed if (args.data / t.file).exists()]
     if not tests:
@@ -272,28 +344,47 @@ def main() -> int:
         return 1
     if len(tests) < len(listed):
         print(f"{len(listed) - len(tests)} of the {len(listed)} test recordings aren't in {args.data}")
+        if args.require_improvement:
+            return 1
     files = [args.data / t.file for t in tests]
-    totals, touched = [], 0
+    poses = {
+        file.as_posix(): sorted(test.skip)
+        for test, file in zip(tests, files, strict=True)
+        if args.require_improvement and "pose" in test.use
+    }
+    results, touched = [], 0
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         work = Path(folder)
         for name, source in ((args.before, code_of(args.before, work / "before")), ("this code", ROOT / "src")):
             print(f"Playing {len(files)} recordings through {name}...", flush=True)
             began = time.perf_counter()
-            played = play_version(source, files, work, args.workers)
+            played, counts = play_version(source, files, work, args.workers, poses)
             print(f"  {time.perf_counter() - began:.0f} s")
-            total = Score()
-            for test, file in zip(tests, files, strict=True):
-                total += score(Recording.load(file), test, played[file.as_posix()])
-            totals.append(total)
+            scores = {
+                test.file: score(Recording.load(file), test, played[file.as_posix()])
+                for test, file in zip(tests, files, strict=True)
+            }
+            results.append(
+                Replay(
+                    scores,
+                    {t.file: counts[f.as_posix()] for t, f in zip(tests, files, strict=True) if f.as_posix() in poses},
+                )
+            )
     for test, file in zip(tests, files, strict=True):
         if "natural" in test.use:
             touched += quick_pinches_made(Recording.load(file))
-    before, now = totals
+    before, now = (r.total for r in results)
     print(f"\n{'':42s}{args.before:>12s}{'this code':>12s}")
     for what, key, _ in ROWS:
         of = {"found": f"  of {now.asked}", "pinches": f"  of {touched}"}.get(key, "")
         print(f"{what:42s}{getattr(before, key):12d}{getattr(now, key):12d}{of}")
-    print(f"\nThis code is {verdict(before, now)}.")
+    print(f"\nOn these action totals this code is {verdict(before, now)}.")
+    if args.require_improvement:
+        problems = objections(*results)
+        if problems:
+            print("Comparison failed.", *problems, sep="\n")
+            return 1
+        print("Improved on the measured scores. Camera-based clicks still need a separate test.")
     return 0
 
 

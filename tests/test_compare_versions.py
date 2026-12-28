@@ -5,9 +5,22 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import compare_versions
 import numpy as np
 import pytest
-from compare_versions import OPPOSITE, PLAY, Desk, Score, code_of, play, quick_pinches_made, score, verdict
+from compare_versions import (
+    OPPOSITE,
+    PLAY,
+    Desk,
+    Replay,
+    Score,
+    code_of,
+    objections,
+    play,
+    quick_pinches_made,
+    score,
+    verdict,
+)
 from evaluate_models import TestRecording
 from pack_recordings import main as pack_main
 from pack_recordings import pack, unpack
@@ -164,3 +177,61 @@ def test_earlier_packs_recover_only_recorded_pointing_swipes(tmp_path, part, exp
     path = tmp_path / f"rec-P2-{part}-20261207-160425.npz"
     unpack(old.getvalue(), path)
     assert Recording.load(path).meta.get("swipe_hand") == expected
+
+
+def test_one_person_must_not_pay_for_anothers_gain():
+    base = Replay({"a": Score(asked=5, found=2), "b": Score(asked=5, found=5)}, {})
+    change = Replay({"a": Score(asked=5, found=5), "b": Score(asked=5, found=4)}, {})
+    assert verdict(base.total, change.total) == "better"
+    assert objections(base, change) == ["b: swipes found 5 -> 4"]
+    assert objections(base, base) == ["no measured improvement"]
+    change.scores["b"].found = 5
+    assert not objections(base, change)
+    change.scores["b"].pinches = 1
+    assert objections(base, change), "an extra play/pause is not evidence of a deliberate pinch"
+
+
+def test_pose_gains_must_not_hide_a_weaker_pose_or_different_coverage():
+    base = Replay({"a": Score()}, {"a": {"point": (7, 10), "fist": (8, 10)}})
+    now = Replay({"a": Score()}, {"a": {"point": (10, 10), "fist": (7, 10)}})
+    assert objections(base, now) == ["a: fist 8/10 -> 7/10"]
+    now.poses["a"]["fist"] = (8, 8)
+    assert objections(base, now)
+    now.poses["a"]["fist"] = (8, 10)
+    assert not objections(base, now)
+    del now.poses["a"]["fist"]
+    assert objections(base, now)
+
+
+def test_strict_comparison_refuses_a_partial_manifest(tmp_path, monkeypatch):
+    manifest = tmp_path / "list.toml"
+    manifest.write_text('[[test]]\nfile="a.npz"\nuse=["pose"]\n[[test]]\nfile="b.npz"\nuse=["motion"]\n')
+    (tmp_path / "a.npz").touch()
+    monkeypatch.setattr(
+        "sys.argv",
+        ["compare", "--require-improvement", "--before", "HEAD", "--manifest", str(manifest), "--data", str(tmp_path)],
+    )
+    assert compare_versions.main() == 1
+
+
+def test_strict_comparison_refuses_to_pass_a_tie(tmp_path, monkeypatch, capsys):
+    manifest = tmp_path / "list.toml"
+    manifest.write_text('[[test]]\nfile="a.npz"\nuse=["pose", "motion"]\n')
+    _record(tmp_path / "a.npz")
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "compare",
+            "--require-improvement",
+            "--before",
+            "HEAD",
+            "--manifest",
+            str(manifest),
+            "--data",
+            str(tmp_path),
+            "--workers",
+            "1",
+        ],
+    )
+    assert compare_versions.main() == 1
+    assert "no measured improvement" in capsys.readouterr().out
