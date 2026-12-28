@@ -2,6 +2,7 @@
 
 import os
 import queue
+import socket
 import subprocess
 import sys
 import threading
@@ -99,3 +100,32 @@ def test_a_camera_that_hangs_cannot_keep_it(start):
     app = start("quit", "camera", "stuck")
     app.until("closing the window")
     assert app.ends() == 0
+
+
+@pytest.fixture
+def goes_quiet():
+    """The address of a download that stands still half way, as when the internet is gone: nothing comes any more, and
+    nothing says so."""
+    lines = []
+    with socket.create_server(("127.0.0.1", 0)) as server:
+
+        def answer():
+            line, _ = server.accept()
+            lines.append(line)
+            line.recv(10_000)
+            line.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2000000\r\n\r\n" + bytes(1_000_000))
+
+        threading.Thread(target=answer, daemon=True).start()
+        yield f"http://127.0.0.1:{server.getsockname()[1]}/model.onnx"
+    for line in lines:
+        line.close()
+
+
+@pytest.mark.parametrize("what", [[], ["camera"]], ids=" ".join)
+def test_a_download_that_stands_still_cannot_keep_it(start, goes_quiet, tmp_path, what):
+    app = start("quit", f"download={goes_quiet}", *what)
+    app.until("closing the window")
+    assert app.ends() == 0
+    app.until("run_gui ended with 0", 1)
+    (part,) = tmp_path.rglob("model.onnx.part")
+    assert part.stat().st_size > 900_000, "what had arrived is lost"

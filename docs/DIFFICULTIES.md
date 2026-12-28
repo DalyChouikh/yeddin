@@ -1641,3 +1641,19 @@ With 1,500 rows it was 0.3 s. When the page changed all the time, Chrome then sh
 **What it doesn't tell is how large the field is,** and so whether the click went into it or on a button beside it. That comes from the shape of the mouse, which is another one over text, and from whether the text cursor has moved. GitHub's computers have no mouse to be seen, so only the second is tested there.
 
 **A full disk** was the other thing found. The download went on until the disk was full, and only then took its file away. Now 1 GB has to stay free, or it doesn't begin.
+
+**The log, a day later.** The computer hadn't frozen, the friend then said: it had lost the internet, which had happened to it before without Yeddin. The log (1.7.0) agrees:
+
+| Time | |
+|---|---|
+| 21:03:47 | The large file begins |
+| about 21:04:12 | Nothing arrives any more, after 404 MB, so about 130 Mbit/s until then |
+| 21:04:34 | The camera is turned off |
+| 21:04:42 | Yeddin has waited 30 s and tries again |
+| 21:04:44 | Windows can't look up names. The log ends |
+
+So the pages that stood still in Chrome and Edge were a real fault, but not this one. Whether a fast download is what makes this computer lose its connection, the log can't say.
+
+**Did Yeddin hang when it was quit?** The log would look the same: whatever hangs is ended after 10 s, and it ends 9.6 s after the camera. So this was tried on Linux, with 1.7.0 and with today's code: quitting while a download stands still, 24 times each, and once each while a name is looked up. It ended by itself every time. `test_a_download_that_stands_still_cannot_keep_it` now tries the first on all three systems.
+
+**What the download does then** was right, played again with the same errors: after three more tries it says that there is no connection, keeps what has arrived, and the next download goes on from there.

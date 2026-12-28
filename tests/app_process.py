@@ -1,8 +1,8 @@
 """Yeddin as its own process, for test_closing.py: python app_process.py WHAT, with a camera that shows nothing.
 
 WHAT is a list of words: "camera" turns it on, "stuck" makes its driver hang, "tray" pretends there is a place for the
-icon (without a screen there is none), "quit" chooses Quit for the close button. Then the window is closed as its X
-does it, and what happens is printed line by line.
+icon (without a screen there is none), "quit" chooses Quit for the close button, "download=ADDRESS" begins to download a
+speech model from there. Then the window is closed as its X does it, and what happens is printed line by line.
 """
 
 import sys
@@ -13,12 +13,14 @@ import numpy as np
 from PySide6.QtCore import QCoreApplication, QEvent, QTimer
 
 import yeddin.infrastructure.camera as camera_module
+from yeddin.bootstrap import SpeechModel
 from yeddin.core.paths import settings_file
 from yeddin.core.settings import InterfaceSettings, Settings, UpdateSettings
+from yeddin.infrastructure import model_store
 from yeddin.infrastructure.no_output import NullKeys, NullPointer
 from yeddin.ui import app as app_module
 
-WHAT = set(sys.argv[1:])
+WHAT = {word.partition("=")[0]: word.partition("=")[2] for word in sys.argv[1:]}
 
 
 def say(text):
@@ -46,7 +48,13 @@ class Camera:
 
 class Interface(app_module.Interface):
     def __init__(self, *args, **kwargs):
+        if "download" in WHAT:
+            file = model_store.ModelAsset("a model", WHAT["download"], "0" * 64, "speech/model.onnx", 2_000_000)
+            kwargs["speech"] = {"en": SpeechModel((file,), lambda _: None)}
+            model_store._STAYS_FREE = 0
         super().__init__(*args, **kwargs)
+        if "download" in WHAT:
+            self.packs.of("en").download()
         self.backend.has_tray = lambda: "tray" in WHAT
         self.window.visibleChanged.connect(lambda shown: say("window shown" if shown else "window hidden"))
         self.started = time.monotonic()
@@ -57,8 +65,12 @@ class Interface(app_module.Interface):
         self.wait.start()
 
     def when_ready(self):
-        ready = {"camera": self.backend.live, "stuck": time.monotonic() - self.started > 2}
-        if all(ready.get(word, True) for word in WHAT - ({"camera"} if "stuck" in WHAT else set())):
+        ready = {
+            "camera": self.backend.live or "stuck" in WHAT,
+            "stuck": time.monotonic() - self.started > 2,
+            "download": self.packs.progress > 0.4,
+        }
+        if all(ready.get(word, True) for word in WHAT):
             self.wait.stop()
             say("closing the window")
             self.window.close()
