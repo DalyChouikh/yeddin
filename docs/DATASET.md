@@ -163,6 +163,23 @@ Models are retrained and improved until all three pass. The first models scored 
 
 The app keeps its hand-written rules until a model does clearly better on these recordings.
 
+## Comparing a candidate with a release
+
+Run this in a checkout of the candidate, with the same Python environment for both versions. Use an empty private folder outside the repository when unpacking. The archive keeps session times and participant codes in filenames. Keep the original recordings, since the copy rounds the image landmarks and omits world coordinates and pictures.
+
+```powershell
+python tools/pack_recordings.py --unpack D:/private/yeddin-test-recordings.zip D:/private/replay
+python tools/compare_versions.py --before origin/main --data D:/private/replay --require-improvement
+```
+
+For repeatable comparisons, replace `origin/main` with the commit you tested. The comparison uses that revision's app and weights with the current manifest and scoring rules. Inspect changes to the scoring code and manifest separately. A local Git checkout must contain the revision.
+
+The strict check needs every test file. It fails if any recording loses cued swipes, gains unintended actions in any scored category, or loses correct frames in any pose class. It checks the frame counts too. A change in the quick-pinch count needs manual review because there are no labelled touch times. At least one measured result must improve. The check prints the differences that prevented a pass and exits with status 1 on a tie or a loss.
+
+Hold frames before a pointing swipe accept three pose names. Keep this measure separate from accuracy on the nine individual poses. New packs retain `swipe_hand`. For earlier packs the unpacker recognizes the recorder's original pointing-swipe filenames. Unpack again if these holds are missing.
+
+This is one check before a release. Counts can hide changes within a class or recording. Compare action traces and response times too. This replay stays in swipe mode and cannot establish mouse clicks, tracking quality, wakes, zooms, performance on a camera or behavior on a new person. Check those separately on people and sessions kept out of tuning.
+
 ## People who never swipe or click
 
 `tools/strangers.py` plays the pointing hands of [IPN Hand](https://gibranbenitez.github.io/IPN_Hand/) through the swipe rule, and through the whole app in mouse mode. Nobody swipes or clicks there, so every swipe and click it sees is a mistake. Put the annotations, the hand points and `metadata.csv` from the dataset's page in one folder.
@@ -185,6 +202,21 @@ Whether the fingertips touch, the app sees in the picture. So its clicks are onl
 A model that meets strangers only as "none" learns to ignore strangers. So the second file has to go with the first (docs/DIFFICULTIES.md, 2026-12-25). For the poses, the recorded hands are used once more with the finger lengths of those people, for the same reason.
 
 IPN Hand: G. Benitez-Garcia, J. Olivares-Mercado, G. Sanchez-Perez, K. Yanai, "IPN Hand: A Video Dataset and Benchmark for Real-Time Continuous Hand Gesture Recognition", ICPR 2020. Its hand points: G. Benitez-Garcia, J. Olivares-Mercado, G. Sanchez-Perez, H. Takahashi, "IPN HandS: Efficient Annotation Tool and Dataset for Skeleton-Based Hand Gesture Recognition", Applied Sciences 15(11), 6321, 2025. Both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+### Measuring pointing by person
+
+```powershell
+python tools/pointing_report.py D:/IPN > pointing.json
+```
+
+Use the [IPN HandS](https://github.com/GibranBenitez/IPN-hand/blob/master/README_HandS.md) **MPHands** and **annotations** ZIPs and the same `metadata.csv` as above. Verify checksums and record the versions used. The original IPN Hand annotations follow a different timeline. Supply all 200 clips so Yeddin's seeded 30/20 person split stays fixed.
+
+Each row in `people` covers one test participant in sorted identifier order. Compare the distribution across people as well as the pooled `totals`.
+
+- `tracked / pointing` measures how often the supplied landmarks include a hand during one-finger pointing. It does not check which hand was tracked.
+- `named_point / tracked` measures how often the raw pose network names that activity `point`. `clear_named_point / clear_of_middle` restricts that question to the thumb-to-middle distance used for selecting training examples. Both use the same network.
+- `named_any_swipe_pose / tracked` includes both pinch poses. It says nothing about whether a swipe actually fires.
+- The offline trial learns a typical point from the first 60 tracked pointing frames of each person's first clip by filename. In the other clips it changes a raw middle pinch to point if it is within the 90th percentile of practice distances from the median hand. Divide the extra points by `trial_tracked` and inspect `trial_changed_outside_pointing` too. IPN activity labels cannot establish that a pinch was safe to change. The app never uses this trial.
 
 ## Fingers that touch
 
