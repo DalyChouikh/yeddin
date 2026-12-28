@@ -1,6 +1,7 @@
 """Downloads pre-trained model files once and verifies them with a pinned SHA-256 before every use.
 
-Speech models are large, and connections break: what has arrived stays, and the next attempt goes on from there.
+Speech models are large, and connections break: what has arrived stays, and the next attempt goes on from there. Once
+something has arrived, it waits for the internet to come back, however long that takes.
 """
 
 from __future__ import annotations
@@ -16,13 +17,16 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from http.client import HTTPException
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 
 log = logging.getLogger(__name__)
 
-ProgressCallback = Callable[[int, int], None]  # (bytes_done, bytes_total or 0 if unknown)
+#: (bytes_done, bytes_total or 0 if unknown). It is also asked while nothing arrives, and may raise to end the download.
+ProgressCallback = Callable[[int, int], None]
 _CHUNK = 1 << 16
-_AGAIN = 3  # times in a row that nothing arrives, once something has
-_WAIT_S = 2.0
+_AGAIN = 3  # times in a row that a server answers and gives nothing, once something has arrived
+_WAIT_S, _LONGEST_WAIT_S = 2.0, 15.0  # between two attempts: twice as long each time
+_ASK_S = 0.2  # how soon a download that waits ends when nobody wants it any more
 _STAYS_FREE = 1_000_000_000  # bytes: a computer whose disk fills up stops working as it should
 #: One for each file: who gives up and asks again must not meet the first attempt. Other files don't wait for it, since
 #: a download takes minutes, and the camera needs only the hand model.
@@ -107,9 +111,18 @@ class _WrongFileError(ModelStoreError):
 
 
 def ensure_model(
-    asset: ModelAsset, directory: Path, progress: ProgressCallback | None = None, timeout_s: float = 30.0
+    asset: ModelAsset,
+    directory: Path,
+    progress: ProgressCallback | None = None,
+    timeout_s: float = 30.0,
+    *,
+    under_way: bool = False,
 ) -> Path:
-    """Return the local path of ``asset``, downloading it if missing or corrupted."""
+    """Return the local path of ``asset``, downloading it if missing or corrupted.
+
+    Without internet it fails at once, so that whoever asked hears of it. If the internet goes while it is
+    ``under_way``, it waits.
+    """
     path = directory / asset.filename
     with _in_use.setdefault(str(path), threading.Lock()):
         if path.is_file():
@@ -117,20 +130,22 @@ def ensure_model(
                 return path
             log.warning("%s failed its checksum; downloading it again", path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        _download_verified(asset, path, progress, timeout_s)
+        _download_verified(asset, path, progress, timeout_s, under_way)
     return path
 
 
 def ensure_models(assets: tuple[ModelAsset, ...], directory: Path, progress: ProgressCallback) -> None:
     """All files of one model, if there is room for them. ``progress`` counts them together."""
     _look_for_room(assets, directory)
-    total, before = sum(asset.size for asset in assets), 0
+    total, before, under_way = sum(asset.size for asset in assets), 0, False
 
     def moved(done: int, _: int) -> None:
+        nonlocal under_way
+        under_way = True
         progress(before + done, total)
 
     for asset in assets:
-        ensure_model(asset, directory, moved)
+        ensure_model(asset, directory, moved, under_way=under_way)
         before += asset.size
 
 
@@ -172,10 +187,12 @@ def sha256_of(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _download_verified(asset: ModelAsset, dest: Path, progress: ProgressCallback | None, timeout_s: float) -> None:
+def _download_verified(
+    asset: ModelAsset, dest: Path, progress: ProgressCallback | None, timeout_s: float, under_way: bool
+) -> None:
     log.info("Downloading %s from %s", asset.name, asset.url)
     part = _part(dest)
-    in_vain, waits = 0, False
+    tries, in_vain, said = 0, 0, ""  # since something has arrived
     try:
         while True:
             before = _size(part)
@@ -185,16 +202,21 @@ def _download_verified(asset: ModelAsset, dest: Path, progress: ProgressCallback
             except (OSError, HTTPException) as exc:  # URLError and timeouts are OSErrors
                 if getattr(exc, "errno", None) == errno.ENOSPC:
                     raise DiskFullError(f"No room for {asset.name}") from exc
-                arrived = _size(part) > before
-                waits = waits or arrived
-                in_vain = 0 if arrived else in_vain + 1
-                if not waits or in_vain >= _AGAIN:
+                if _size(part) > before:
+                    under_way, tries, in_vain, said = True, 0, 0, ""
+                elif not _no_connection(exc):
+                    in_vain += 1
+                if not under_way or in_vain >= _AGAIN:
                     raise ModelStoreError(f"Could not download {asset.name}: {exc}") from exc
-                log.info("%s: %s; going on after %d bytes", asset.name, exc, _size(part))
-                time.sleep(_WAIT_S)
+                if said != str(exc):  # not every time: it may be a whole night
+                    said = str(exc)
+                    log.info("%s: %s; %d bytes are there, trying again", asset.name, exc, _size(part))
+                _wait(min(_WAIT_S * 2**tries, _LONGEST_WAIT_S), lambda: progress and progress(_size(part), asset.size))
+                tries = min(tries + 1, 10)
         if sha256_of(part) != asset.sha256:
             raise _WrongFileError(f"{asset.name}: downloaded file does not match the expected SHA-256")
         part.replace(dest)
+        log.info("%s is there", asset.name)
     except ModelStoreError as exc:
         if isinstance(exc, (_WrongFileError, DiskFullError)) or not _size(part):
             part.unlink(missing_ok=True)
@@ -206,6 +228,18 @@ def _download_verified(asset: ModelAsset, dest: Path, progress: ProgressCallback
         raise
 
 
+def _no_connection(exc: Exception) -> bool:
+    """Whether the internet is the reason, which comes back, and not what a server answers or a disk refuses."""
+    return isinstance(exc, (URLError, TimeoutError, ConnectionError)) and not isinstance(exc, HTTPError)
+
+
+def _wait(seconds: float, ask: Callable[[], object]) -> None:
+    end = time.monotonic() + seconds
+    while (left := end - time.monotonic()) > 0:
+        ask()
+        time.sleep(min(left, _ASK_S))
+
+
 def _download_rest(asset: ModelAsset, part: Path, progress: ProgressCallback | None, timeout_s: float) -> None:
     done = _size(part)
     if asset.size and done >= asset.size:
@@ -214,6 +248,8 @@ def _download_rest(asset: ModelAsset, part: Path, progress: ProgressCallback | N
     with urllib.request.urlopen(request, timeout=timeout_s) as response:  # noqa: S310
         if done and getattr(response, "status", None) != 206:  # it gives the whole file only
             done = 0
+        if done:
+            log.info("%s: going on after %d bytes", asset.name, done)
         total = done + int(response.headers.get("Content-Length") or 0)
         with part.open("ab" if done else "wb") as out:
             while chunk := response.read(_CHUNK):

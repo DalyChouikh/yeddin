@@ -35,6 +35,7 @@ from yeddin.domain.gestures import Pose
 from yeddin.domain.hand import Handedness, TrackingResult
 from yeddin.domain.ports import ControlNotAllowedError, FrameSourceError, MouseButton, SystemKey
 from yeddin.ui import backend as backend_module
+from yeddin.ui import packs
 from yeddin.ui import worker as worker_module
 from yeddin.ui.app import Interface, in_sight, prepare
 from yeddin.ui.backend import REACH_MAX, REACH_MIN, Backend, Phase, feedback_url, reach_of, with_reach
@@ -609,6 +610,7 @@ class PaperSpeech:
 
 def test_a_download_shows_in_the_settings_on_their_button_and_in_the_menu(app, caplog, monkeypatch):
     western, arabic = PaperSpeech(600), PaperSpeech(200)
+    monkeypatch.setattr(packs, "QUIET_MS", 1000)
     interface = Interface(ENGLISH, lambda _: None, speech={"en": western, "fr": western, "ar": arabic})
     window, tray, notes = interface.window, interface.tray, []
     monkeypatch.setattr(tray.icon, "showMessage", lambda title, text, *_: notes.append((title, text)))
@@ -641,6 +643,16 @@ def test_a_download_shows_in_the_settings_on_their_button_and_in_the_menu(app, c
     assert ring.property("value") == 0.5
     button("Voice: Arabic", "Download")
     until(lambda: tray.download.text().endswith(" 37 %"))  # of both together
+    bright = ring.property("color")
+    until(lambda: tray.download.text() == "Voice typing waits for a connection, 37 %")  # nothing comes, of neither
+    assert tray.icon.toolTip() == "Yeddin: voice typing waits for a connection, 37 %"
+    assert row("Voice: English, French").property("note") == "Waiting"
+    assert row("Voice: English, French").property("tip") == "No connection. It goes on by itself when it is back."
+    assert ring.property("color") != bright
+    western.arrived = 0.501  # too little for the number, but it goes on
+    until(lambda: tray.download.text() == "Downloading voice typing, 37 %")
+    assert (row("Voice: English, French").property("note"), ring.property("color")) == ("50 %", bright)
+    assert row("Voice: Arabic").property("note") == "Waiting"
     western.may.set()
     arabic.may.set()
     until(lambda: len(notes) == 2)

@@ -17,7 +17,10 @@ Item {
     HoverHandler { id: hover }
     Label { id: label; anchors { left: parent.left; verticalCenter: parent.verticalCenter } text: row.name }
     Label {
+        objectName: "note"
         anchors { left: label.right; leftMargin: 8; verticalCenter: parent.verticalCenter }
+        width: Math.min(implicitWidth, row.width - label.width - slot.width - 16)
+        elide: Text.ElideRight
         text: row.note
         color: Theme.soft
         font.features: ({ "tnum": 1 })

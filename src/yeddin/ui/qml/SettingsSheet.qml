@@ -143,8 +143,10 @@ Sheet {
                     readonly property bool loading: modelData.state === "loading"
                     readonly property bool there: modelData.state === "there"
                     name: Words.say("Voice: %1", Words.say(modelData.name))
-                    note: loading ? Words.say("%1 %", Math.floor(100 * modelData.progress)) : ""
-                    tip: loading ? Words.say("It goes on while this window is closed.")
+                    note: modelData.waiting ? Words.say("Waiting")  // the ring says how far it is
+                        : loading ? Words.say("%1 %", Math.floor(100 * modelData.progress)) : ""
+                    tip: modelData.waiting ? Words.say("No connection. It goes on by itself when it is back.")
+                        : loading ? Words.say("It goes on while this window is closed.")
                         : there ? Words.say("Pinch the microphone on the keyboard, and speak. It takes %1 MB on the disk.", modelData.megabytes)
                         : modelData.problem ? Words.say(modelData.problem)
                         : Words.say("For typing by voice. A download of %1 MB, once. Your voice never leaves this computer.", modelData.megabytes)
@@ -159,7 +161,7 @@ Sheet {
                             icon: "stop"
                             name: Words.say("Stop the download")
                             onClicked: voice.modelData.stop()
-                            Ring { anchors.fill: parent; thickness: 2.5; color: Theme.mouse; value: Math.max(0.02, voice.modelData.progress) }
+                            Ring { anchors.fill: parent; thickness: 2.5; color: voice.modelData.waiting ? Theme.soft : Theme.mouse; value: Math.max(0.02, voice.modelData.progress) }
                         }
                         Pill {
                             id: pill

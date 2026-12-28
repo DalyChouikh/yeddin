@@ -113,6 +113,7 @@ Window {
                 color: keyboard.voice.problem ? Theme.bad : Theme.soft
                 text: keyboard.voice.problem ? Words.say(keyboard.voice.problem)
                     : keyboard.voice.state === "writing" ? Words.say("Writing…")
+                    : keyboard.pack && keyboard.pack.waiting ? Words.say("Voice typing waits for a connection, %1 %", Math.floor(100 * keyboard.pack.progress))
                     : keyboard.pack && keyboard.pack.state === "loading" ? Words.say("Downloading voice typing, %1 %", Math.floor(100 * keyboard.pack.progress))
                     : keyboard.voice.deaf ? Words.say("Voice typing isn't downloaded for this language") : ""
             }

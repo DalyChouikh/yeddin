@@ -1,6 +1,9 @@
 import errno
 import hashlib
+import socket
 import threading
+import time
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from types import SimpleNamespace
 
@@ -23,6 +26,12 @@ PAYLOAD = b"fake model bytes" * 1000
 
 def _asset(source, digest):
     return ModelAsset(name="test", url=source.as_uri(), sha256=digest, filename="model.task")
+
+
+@pytest.fixture(autouse=True)
+def room(monkeypatch):
+    """However full the disk is that the tests run on."""
+    monkeypatch.setattr(model_store.shutil, "disk_usage", lambda _: SimpleNamespace(free=10**12))
 
 
 @pytest.fixture
@@ -118,6 +127,101 @@ def test_a_server_that_only_gives_whole_files_is_no_endless_loop(tmp_path, shaky
     monkeypatch.setattr(Shaky, "ranges", False)
     with pytest.raises(ModelStoreError, match="Could not download"):
         ensure_model(shaky, tmp_path)
+
+
+@pytest.fixture
+def cable(monkeypatch):
+    """Pull it out, and names can't be looked up any more, as on a computer that has lost its internet."""
+
+    class Cable:
+        lookups, out = 0, False
+        back_after: int | None = None  # lookups in vain
+
+    cable, lookup = Cable(), socket.getaddrinfo
+
+    def look_up(*args, **kwargs):
+        if cable.out:
+            cable.lookups += 1
+            if cable.lookups == cable.back_after:
+                cable.out = False
+            raise socket.gaierror(11001, "getaddrinfo failed")
+        return lookup(*args, **kwargs)
+
+    monkeypatch.setattr(socket, "getaddrinfo", look_up)
+    monkeypatch.setattr(model_store, "_LONGEST_WAIT_S", 0.02)
+    return cable
+
+
+def test_it_waits_until_the_internet_is_back(tmp_path, shaky, cable, caplog):
+    """A friend's computer lost it after 404 MB. Nobody has to press the button again."""
+    caplog.set_level("INFO")
+    cable.back_after = 40
+
+    def progress(done, total):
+        cable.out = cable.out or not cable.lookups
+
+    assert ensure_model(shaky, tmp_path, progress).read_bytes() == PAYLOAD
+    assert (cable.lookups, Shaky.asked) == (40, [0, 5334, 10668])
+    assert sum("getaddrinfo" in line for line in caplog.messages) == 1, "a night without internet fills no log"
+
+
+def test_also_between_two_files(tmp_path, shaky, cable):
+    second = replace(shaky, filename="a/c.bin")
+    cable.back_after = 10
+
+    def progress(done, total):
+        cable.out = cable.out or (done == len(PAYLOAD) and not cable.lookups)
+
+    ensure_models((shaky, second), tmp_path, progress)
+    assert (tmp_path / "a" / "c.bin").read_bytes() == PAYLOAD
+    assert cable.lookups == 10
+
+
+def test_who_asks_without_internet_hears_it_at_once(tmp_path, shaky, cable):
+    cable.out = True
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "b.bin.part").write_bytes(PAYLOAD[:9000])
+    with pytest.raises(ModelStoreError, match="getaddrinfo"):
+        ensure_models((shaky,), tmp_path, lambda done, total: None)
+    assert (cable.lookups, (tmp_path / "a" / "b.bin.part").stat().st_size) == (1, 9000)
+
+
+@pytest.mark.parametrize("quits", [True, False], ids=["quit", "stopped"])
+def test_while_it_waits_it_can_be_ended(tmp_path, shaky, cable, monkeypatch, quits):
+    class NoMoreError(Exception): ...
+
+    monkeypatch.setattr(model_store, "_LONGEST_WAIT_S", 60)
+    monkeypatch.setattr(model_store, "_WAIT_S", 60)
+    monkeypatch.setattr(model_store, "_ASK_S", 0.01)
+    asked = []
+
+    def progress(done, total):
+        cable.out = True
+        asked.append((done, total))
+        if len(asked) == 5:
+            raise PausedError if quits else NoMoreError
+
+    begun = time.monotonic()
+    with pytest.raises(PausedError if quits else NoMoreError):
+        ensure_model(shaky, tmp_path, progress)
+    assert time.monotonic() - begun < 10
+    assert asked == [(5334, len(PAYLOAD))] * 5
+    assert [part.stat().st_size for part in (tmp_path / "a").iterdir()] == ([5334] if quits else [])
+
+
+def test_a_server_that_refuses_is_not_asked_for_ever(tmp_path, shaky, monkeypatch):
+    give = Shaky.do_GET
+
+    def refuse(self):
+        if not self.asked:
+            return give(self)
+        self.asked.append("refused")
+        return self.send_error(403)
+
+    monkeypatch.setattr(Shaky, "do_GET", refuse)
+    with pytest.raises(ModelStoreError, match="403"):
+        ensure_model(shaky, tmp_path)
+    assert Shaky.asked == [0, *["refused"] * 3]
 
 
 def test_a_full_disk_is_said_and_not_left_full(tmp_path, shaky):

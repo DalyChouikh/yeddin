@@ -209,6 +209,23 @@ def test_a_download_that_was_stopped_ends(packs, speech, arabic):
     assert ended == [("Arabic", "")]
 
 
+def test_a_download_that_waits_can_be_stopped_and_begun_again(packs, speech):
+    pack = packs.packs[0]
+    pack._quiet.setInterval(30)
+    pack.download()
+    until(lambda: pack.waiting)
+    assert (pack.state, packs.waiting, pack.progress) == ("loading", True, 0.5)
+    pack.stop()
+    assert (pack.state, pack.waiting, packs.waiting) == ("missing", False, False)
+    pack._quiet.setInterval(60_000)
+    pack.download()
+    until(lambda: pack.progress == 0.5)
+    assert not pack.waiting
+    speech.may.set()
+    until(lambda: pack.state == "there")
+    assert (pack.waiting, pack._quiet.isActive()) == (False, False)
+
+
 def test_it_can_be_removed_also_while_it_is_used(key, packs, speech):
     speech.there = True
     key.press()

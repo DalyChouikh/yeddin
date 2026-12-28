@@ -1657,3 +1657,7 @@ So the pages that stood still in Chrome and Edge were a real fault, but not this
 **Did Yeddin hang when it was quit?** The log would look the same: whatever hangs is ended after 10 s, and it ends 9.6 s after the camera. So this was tried on Linux, with 1.7.0 and with today's code: quitting while a download stands still, 24 times each, and once each while a name is looked up. It ended by itself every time. `test_a_download_that_stands_still_cannot_keep_it` now tries the first on all three systems.
 
 **What the download does then** was right, played again with the same errors: after three more tries it says that there is no connection, keeps what has arrived, and the next download goes on from there.
+
+**Now it waits.** But the user had to press the button again, and until then the number just stood still, for more than half a minute. Now a download that is under way goes on by itself when the internet is back, however long that takes, trying every 15 s at the latest. After 5 s without a byte the settings, the keyboard and the icon's menu say that it waits. Whoever begins a download without internet still hears so at once, and a server that refuses the file is asked three times, not for ever. Stop and quit work while it waits.
+
+**Found in the pictures:** "62 %, no connection" beside the languages ran into the stop button, in French out of the panel. The note is one word now, and the test of all languages looks at a download too, so a note that is too long fails it.

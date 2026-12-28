@@ -222,6 +222,7 @@ def run_gui(settings: Settings, settings_path: Path, version: str = __version__)
         app.applicationStateChanged.connect(interface.on_dock_click)
     code = app.exec()
 
+    log.info("Yeddin ends")
     # From here on nothing may keep the process, and with it the camera, alive. If something hangs, even while Python
     # itself ends, this writes down where and ends the process.
     stuck = (logs_dir() / "stuck.txt").open("w", encoding="utf-8")
