@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -129,3 +130,37 @@ def test_the_code_of_another_version_comes_from_git(tmp_path: Path) -> None:
     except (OSError, RuntimeError) as exc:
         pytest.skip(str(exc))
     assert (source / "yeddin" / "application" / "swipes.py").is_file()
+
+
+@pytest.mark.parametrize("pose", ["point", "open"])
+def test_packing_keeps_the_swipe_pose_even_when_renamed(tmp_path, pose):
+    rec = _record(tmp_path / "r.npz")
+    rec.meta["swipe_hand"] = pose
+    path = tmp_path / "rec-P2-motions-point-20261207-160425.npz"
+    unpack(pack(rec), path)
+    assert Recording.load(path).meta["swipe_hand"] == pose
+
+
+@pytest.mark.parametrize(
+    ("part", "expected"),
+    [
+        ("motions-point", "point"),
+        ("motions-point-slow", "point"),
+        ("all-point", "point"),
+        ("poses-point", None),
+        ("motions", None),
+    ],
+)
+def test_earlier_packs_recover_only_recorded_pointing_swipes(tmp_path, part, expected):
+    import io
+
+    rec = _record(tmp_path / "r.npz")
+    with np.load(io.BytesIO(pack(rec))) as z:
+        arrays = dict(z)
+    meta = json.loads(str(arrays["meta"]))
+    del meta["swipe_hand"]
+    old = io.BytesIO()
+    np.savez(old, **{**arrays, "meta": json.dumps(meta)})
+    path = tmp_path / f"rec-P2-{part}-20261207-160425.npz"
+    unpack(old.getvalue(), path)
+    assert Recording.load(path).meta.get("swipe_hand") == expected

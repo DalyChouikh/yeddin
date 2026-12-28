@@ -6,7 +6,8 @@
 
 For every [[test]] (or [[recording]]) of dataset/recordings.toml it holds the 21 points of the hand in each picture
 (to 1/20000 of the picture), the times, which hand it was, and the steps. No picture was ever recorded. The world
-coordinates, the date, the participant, the camera and the settings stay out, except the four values a replay needs.
+coordinates, the date, the participant, the camera and the settings stay out of the metadata, except the values
+a replay needs. The archive keeps the manifest filenames, which include participant codes and timestamps.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import re
 import sys
 import zipfile
 from pathlib import Path
@@ -49,6 +51,7 @@ def pack(rec: Recording) -> bytes:
                     "frame_size": list(rec.meta["frame_size"]),
                     "mirror": rec.mirrored,
                     "dominant_hand": str(rec.dominant_hand),
+                    "swipe_hand": rec.meta.get("swipe_hand"),
                     "segments": [[s.name, s.label, str(s.kind), s.seconds] for s in rec.segments],
                 }
             )
@@ -75,7 +78,14 @@ def unpack(packed: bytes, path: Path) -> None:
         hand = () if points is None else (Hand(points, points, side, 1.0, width / height),)
         writer.add(TrackingResult(t, hand, 0.0), max(segment, NO_SEGMENT))
     settings = {"camera": {"mirror": meta["mirror"]}, "control": {"dominant_hand": meta["dominant_hand"]}}
-    writer.save(path, {"frame_size": meta["frame_size"], "settings": settings})
+    # Earlier packs dropped this field. Only recover it from the recorder's exact pointing-swipe naming convention.
+    swipe_hand = meta.get("swipe_hand")
+    if "swipe_hand" not in meta and re.fullmatch(
+        r"rec-[A-Za-z0-9_-]{1,16}-(?:motions|all)-point(?:-slow)?-\d{8}-\d{6}\.npz", path.name
+    ):
+        swipe_hand = "point"
+    replay = {"swipe_hand": swipe_hand} if swipe_hand in ("point", "open") else {}
+    writer.save(path, {"frame_size": meta["frame_size"], "settings": settings, **replay})
     if DISCARDED in a["segment"]:  # the writer has no way to add a frame of a dropped attempt
         with np.load(path) as z:
             arrays = {k: z[k] for k in z.files}
