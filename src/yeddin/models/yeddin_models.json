@@ -348,9 +348,14 @@
       "swipes": 419,
       "found": 412,
       "opposite": 3,
-      "other": 18,
+      "other": 19,
       "play_pause": 0,
-      "a_minute_on_20_strangers": 0.16
+      "a_minute_on_20_strangers": 0.13,
+      "new_people": {
+        "people": 3,
+        "quick_flicks": 171,
+        "understood": 39
+      }
     },
     "touch": {
       "recordings": 2,
@@ -365,19 +370,34 @@
     }
   },
   "motion_model": {
-    "trained": "2026-12-26",
+    "trained": "2026-12-29",
     "tool": "tools/train_swipes.py",
     "networks": 8,
-    "epochs": 12,
-    "own": "the recordings above whose use has motion, each swipe also with a swing before it",
-    "strangers": {
-      "dataset": "IPN Hand, CC BY 4.0, https://gibranbenitez.github.io/IPN_Hand/",
-      "people": 30,
-      "none": 70097,
-      "lent_swipes": 13874,
-      "lent_none": 19774,
-      "drawn": 14000
-    }
+    "first": {
+      "trained": "2026-12-26",
+      "epochs": 12,
+      "strangers": {
+        "dataset": "IPN Hand, CC BY 4.0, https://gibranbenitez.github.io/IPN_Hand/",
+        "people": 30,
+        "none": 70097,
+        "lent_swipes": 13874,
+        "lent_none": 19774,
+        "drawn": 14000
+      }
+    },
+    "further": {
+      "epochs": 4,
+      "kept": 0.2,
+      "strangers": {
+        "dataset": "IPN Hand, CC BY 4.0, https://gibranbenitez.github.io/IPN_Hand/",
+        "people": 30,
+        "none": 79271,
+        "lent_swipes": 13874,
+        "lent_none": 19774,
+        "flicks_of_the_finger": 34000
+      }
+    },
+    "own": "the recordings above whose use has motion, each swipe also with a swing before it"
   },
   "pose_model": {
     "trained": "2026-12-26",

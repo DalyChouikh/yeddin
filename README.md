@@ -56,7 +56,7 @@ Yeddin starts asleep. Holding up an open hand wakes it.
 
 To practise again, press **Practice** in the list of gestures. Yeddin speaks English, French and Arabic, and takes your computer's language by itself; the first line of the settings changes it.
 
-The app isn't signed with a paid certificate, so Windows may say *Windows protected your PC*. Choose **More info**, then **Run anyway**. To check first that the file was built by this repository, run `gh attestation verify Yeddin-1.9.1-setup.exe --repo DalyChouikh/yeddin`.
+The app isn't signed with a paid certificate, so Windows may say *Windows protected your PC*. Choose **More info**, then **Run anyway**. To check first that the file was built by this repository, run `gh attestation verify Yeddin-1.9.2-setup.exe --repo DalyChouikh/yeddin`.
 
 **Ctrl+Alt+G** switches control off and on from any app. **Closing the window** leaves Yeddin running beside the clock: click its icon to open it, right-click it to quit. If you'd rather have the X quit, choose that in the settings, under Close button.
 
@@ -104,22 +104,23 @@ The camera's picture is read in memory and thrown away. Nothing is recorded, not
 | | Result | Measured on |
 |---|---|---|
 | Hand shapes named correctly | 96.3%; the weakest, a relaxed hand, 90.9% | Recordings the models never trained on |
-| Swipes found, made one at a time | 98.1% of 419 | The same |
-| Swipes counted that were really meant | 95.4% | The same |
+| Swipes found, made one at a time | 98.3% of 419 | The same |
+| Swipes counted that were really meant | 94.9% | The same |
 | Quick flicks in a row, up or down, found at once | 62 of 79 | Two screen recordings of one person |
-| Swipes counted while only pointing | About one every six minutes | 20 people of [IPN Hand](https://gibranbenitez.github.io/IPN_Hand/) the models never saw |
+| Quick flicks of people nobody had shown how | 39 of 171 | Three people, at home |
+| Swipes counted while only pointing | About one every seven minutes | 20 people of [IPN Hand](https://gibranbenitez.github.io/IPN_Hand/) the models never saw |
 | Pinches that clicked | 124 of 131, and 1 click without a touch | Two screen recordings of one person |
 | Clicks while only pointing | 11 in 21 minutes; in 3 of them the fingertips did meet | 10 people of IPN Hand |
 | Spoken words written wrong | 5% in English, 7% in French, 8% in standard Arabic | 40 sentences each, read aloud, from [FLEURS](https://huggingface.co/datasets/google/fleurs) |
 | Time to find the hand in a picture | 11 ms, at 30 pictures a second | A 4-core laptop without a graphics card |
 
-The recorded swipes come from only two people, and helped to choose the swipe rule and the model. The pinches helped to set how sure Yeddin must be before it clicks. The first flick after you change direction is the one most often missed. Other hands, cameras and rooms may do worse.
+The recorded swipes come from only two people, and helped to choose the swipe rule and the model. The pinches helped to set how sure Yeddin must be before it clicks. The first flick after you change direction is the one most often missed. Other hands, cameras and rooms may do worse, and flicks of the finger alone still do: a flick of the wrist works best.
 
 **What it can't do yet:** control apps that run as administrator (Windows forbids it), work without light, or tell a deliberate open hand from one that happens to rest in view. The cursor suits buttons and links better than pixel-precise drawing.
 
 ## How it works
 
-The webcam's picture goes to Google's [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker), which finds 21 points on the hand. Two small neural networks read those points: one names the hand's shape, one recognises swipes. I trained them on recordings made for this project and on the hands of 30 other people, from the public dataset IPN Hand. A third one looks at the picture itself, only at the tips of your thumb and index finger, to see whether they touch. It learned that from a 3-D hand, where the gap is known exactly. Ordinary geometry and filters turn them into a steady cursor and clicks that land where you aimed.
+The webcam's picture goes to Google's [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker), which finds 21 points on the hand. Two small neural networks read those points: one names the hand's shape, one recognises swipes. I trained them on recordings made for this project, on the hands of 30 other people, from the public dataset IPN Hand, and on flicks drawn with those hands. A third one looks at the picture itself, only at the tips of your thumb and index finger, to see whether they touch. It learned that from a 3-D hand, where the gap is known exactly. Ordinary geometry and filters turn them into a steady cursor and clicks that land where you aimed.
 
 Every decision came from a measurement, including the ones that failed: read the [project log](docs/DIFFICULTIES.md), the [specification](docs/SPEC.md), how the [dataset](docs/DATASET.md) was made, or how to [run and change the code](docs/DEVELOPMENT.md).
 

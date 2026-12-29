@@ -1661,3 +1661,38 @@ So the pages that stood still in Chrome and Edge were a real fault, but not this
 **Now it waits.** But the user had to press the button again, and until then the number just stood still, for more than half a minute. Now a download that is under way goes on by itself when the internet is back, however long that takes, trying every 15 s at the latest. After 5 s without a byte the settings, the keyboard and the icon's menu say that it waits. Whoever begins a download without internet still hears so at once, and a server that refuses the file is asked three times, not for ever. Stop and quit work while it waits.
 
 **Found in the pictures:** "62 %, no connection" beside the languages ran into the stop button, in French out of the panel. The note is one word now, and the test of all languages looks at a download too, so a note that is too long fails it.
+
+## 2026-12-29 · Three people who flick with the finger (1.9.2)
+
+Three people recorded themselves at home, on their own computers, with a small program that keeps only the points of the hand. Two of them had never used Yeddin. Waking it up worked for all three, three times out of three. Of their 171 quick flicks, Yeddin 1.9.1 understood 20. Their recordings were used for testing only: nothing of them is in the model.
+
+**Why.** Everyone who had recorded swipes for the model moves the wrist or the arm. These three weren't told how, and flick with the finger alone while the palm hardly moves. The model took that for nothing. Two more things came on top:
+
+- Whoever flicks in a row without ever resting has no place that the hand comes back to, and that place was all that told left from right. So the slow swing back counted as a swipe.
+- One of the three doesn't flick at all, but swings the whole arm to and fro, and the way back is the faster one. In half of the pictures of that step no hand is found. No model can read that; only showing how to flick helps.
+
+**What changed.**
+
+- The model has been trained further, with 34,000 drawn flicks of the finger alone, on the hands of the 30 strangers it already knew (`tools/finger_flicks.py`). What looks close to them counts as much as the flicks do: the finger coming back, swinging out, going slowly.
+- To the left and to the right, a stroke with less than 0.6 times the speed of the one the other way just before it isn't a swipe. Up and down had such a rule already.
+- Up and down, the same movement again counts without the model, and each one kept that going for the next. In one stranger's video a single doubtful swipe became eight in a minute. Now it ends 30 seconds after the last one that the model saw.
+- When the tracker lost the hand for one picture during a flick, the flick could count twice.
+
+| | 1.9.1 | Now |
+|---|---|---|
+| Quick flicks understood, three new people | 20 of 171 | 39 of 171 |
+| The same, the author's three recordings | 70 of 110 | 87 of 110 |
+| Read as the opposite, all six | 15 | 14 |
+| Counted without a flick in those steps, all six | 7 | 10 |
+| While they only point, all six | 1 | 0 |
+| Swipes made one at a time (419): found | 411 | 412 |
+| Read as the opposite | 1 | 3 |
+| Others that nobody asked for | 17 | 19 |
+| Quick flicks in the two screen recordings, 79 | 62 | 62 |
+| Swipes nobody made, 20 strangers, 44.6 minutes | 9 | 6 |
+
+**What it costs.** In the recordings made one swipe at a time there are a few more swipes that nobody asked for. In the two that are opposite, the hand went down slowly and came back up faster. A rule for that helped twice and hurt twice, so it isn't there.
+
+**It isn't solved.** Three in four quick flicks of the three people are still missed. Downwards, none of 47 was understood: these flicks are often only half a palm long, and the model gives most of them a chance under 0.1, so a lower bar wouldn't help. The author's recordings helped to find what to draw, and the three people's to choose among eleven trainings, so other new people may do a little worse than this table.
+
+**Tried and dropped:** training from scratch with the drawings (17 swipes nobody made in 11 minutes of strangers; 1.9.1 has 2, this one 1), a stricter bar for the model, drawings without the waving arm (then real flicks down were lost), and counting strangers' other movements once instead of five times (13 instead of 1). The new networks alone understood more (59 of 171), but saw 14 swipes nobody made in the 44.6 minutes. So each weight goes only 80% of the way to them.

@@ -2,6 +2,15 @@
 
 What changed in each version, for the people who use Yeddin. The section of a version becomes its release page.
 
+## 1.9.2
+
+**Flicks of the finger count more often.** Yeddin knew swipes of the wrist and the arm, and missed most flicks of the finger alone. From people it had never seen, it now understands twice as many. It still misses many, above all downwards: a flick of the wrist works best.
+
+- **Coming back doesn't count:** a hand that swings back slowly after "next" no longer goes to the previous one.
+- **One mistake stays one.** A swipe that nobody made could be followed by more, for up to a minute.
+- **Downloads go on by themselves** when the internet comes back, and say so while they wait.
+- **A tooltip** no longer stays when you close the settings.
+
 ## 1.9.1
 
 **The practice shows how long to hold.** To put Yeddin to sleep, hold an open hand for 3 seconds. A ring around the hand fills up to the end, also while the mode changes on the way, and if you lower your hand too early, it says so.
