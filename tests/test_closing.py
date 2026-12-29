@@ -2,6 +2,7 @@
 
 import os
 import queue
+import shutil
 import subprocess
 import sys
 import threading
@@ -13,16 +14,38 @@ import pytest
 SCRIPT = Path(__file__).with_name("app_process.py")
 #: Far more than it takes (0.2 to 1 s), and less than the last way out, which must not be what ends it.
 SOON = 8
+#: An installed Yeddin brings these along. Started from its source it gets them the first time, and a process that is
+#: closed in the middle of that takes up to 10 s on Windows.
+GET_READY = """
+from yeddin.core.paths import models_dir
+from yeddin.infrastructure.model_store import HAND_LANDMARKER, ensure_model
+from yeddin.infrastructure.quiet_mediapipe import use_quiet_copy
+
+ensure_model(HAND_LANDMARKER, models_dir())
+use_quiet_copy()
+"""
+
+
+def surroundings(home):
+    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software"}
+    env |= {"LOCALAPPDATA": str(home), "XDG_DATA_HOME": str(home), "HOME": str(home)}
+    return env | {"PYTHONPATH": str(SCRIPT.parents[1] / "src")}
+
+
+def installed(home):
+    subprocess.run([sys.executable, "-c", GET_READY], env=surroundings(home), check=False)  # noqa: S603
+    return home
+
+
+def another(home, ready):
+    return shutil.copytree(ready, home, copy_function=os.link)
 
 
 class App:
     def __init__(self, home, *what):
-        env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software"}
-        env |= {"LOCALAPPDATA": str(home), "XDG_DATA_HOME": str(home), "HOME": str(home)}
-        env["PYTHONPATH"] = str(SCRIPT.parents[1] / "src")
         self.process = subprocess.Popen(  # noqa: S603
             [sys.executable, str(SCRIPT), *what],
-            env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+            env=surroundings(home), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
         )  # fmt: skip
         self.home, self.said, self._lines = Path(home), [], queue.Queue()
         threading.Thread(target=self._listen, daemon=True).start()
@@ -62,12 +85,17 @@ class App:
         return "\n".join([f"{after}; it said {self.said}", *notes])
 
 
+@pytest.fixture(scope="module")
+def ready(tmp_path_factory):
+    return installed(tmp_path_factory.mktemp("installed"))
+
+
 @pytest.fixture
-def start(tmp_path):
-    apps = []
+def start(tmp_path, ready):
+    home, apps = another(tmp_path / "home", ready), []
 
     def start(*what):
-        apps.append(App(tmp_path, *what))
+        apps.append(App(home, *what))
         return apps[-1]
 
     yield start

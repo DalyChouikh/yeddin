@@ -35,10 +35,14 @@ jobs:
           import os, sys, tempfile, time
           from concurrent.futures import ThreadPoolExecutor
           sys.path.insert(0, "tests")
-          from test_closing import App
+          from pathlib import Path
+          from test_closing import App, another, installed
+
+          ready = installed(Path(tempfile.mkdtemp()))
+          print("ready:", sorted(file.name for file in ready.rglob("*") if file.is_file())[:9])
 
           def once(number):
-              app = App(tempfile.mkdtemp(), "quit", "camera", os.environ["WHAT"])
+              app = App(another(Path(tempfile.mkdtemp()) / "home", ready), "quit", "camera", os.environ["WHAT"])
               try:
                   app.until("closing the window", 90)
                   start = time.monotonic()
@@ -52,7 +56,7 @@ jobs:
 
           at_once = int(os.environ["AT_ONCE"])
           with ThreadPoolExecutor(at_once) as pool:
-              found = list(pool.map(once, range(20 * at_once)))
+              found = list(pool.map(once, range(25 * at_once)))
           took = sorted(seconds for seconds, _, _ in found)
           print("seconds:", " ".join(f"{t:.1f}" for t in took))
           print("codes:", sorted({str(code) for _, code, _ in found}))
