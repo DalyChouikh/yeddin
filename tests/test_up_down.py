@@ -119,6 +119,19 @@ def test_the_same_flick_again_counts_without_the_model():
     assert hand.labels == ["down"] * 6
 
 
+def test_a_row_does_not_go_on_by_itself():
+    """Only what the model saw keeps it going: one mistake went on for more than a minute."""
+    model = ShortSighted(0.7)
+    hand = Hand(detector=StrokeSwipeDetector(model, mirrored=True))
+    for flick in range(40):
+        model.blind = flick >= 4
+        with_run_up(hand, DOWN)
+        hand.rest(0.4)
+    seen = hand.found[3].seen_ms
+    assert 20 < len(hand.found) < 36
+    assert hand.found[-1].seen_ms - seen < 31_000
+
+
 def test_without_the_model_nothing_starts_a_row():
     model = ShortSighted(0.7)
     model.blind = True

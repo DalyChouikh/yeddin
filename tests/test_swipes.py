@@ -193,6 +193,18 @@ def test_a_way_back_that_goes_too_far_needs_a_model_that_is_sure(confidence, lab
     assert hand.labels == labels
 
 
+@pytest.mark.parametrize(("seconds", "labels"), [(0.8, ["right"] * 3), (0.15, ["right", "left"] * 3)])
+def test_a_slow_swing_back_is_not_a_swipe_however_far_it_goes(seconds, labels):
+    """Flicks to the right in a row, by a hand that swings out for each and never rests. As fast as the flick, the way
+    there is a flick too."""
+    hand = Hand()
+    for _ in range(3):
+        hand.move(1.4, 0, 0.15)
+        hand.move(-2.4, 0, seconds)
+        hand.move(1.0, 0, 1.2)  # slowly, so that it adds nothing
+    assert hand.labels == labels
+
+
 def test_swipes_in_a_row():
     hand = Hand(confidence=0.97)
     for _ in range(5):
