@@ -13,12 +13,20 @@ from yeddin_recorder.keeping import Notebook
 from yeddin_recorder.simulated import STEP_MS, Person
 
 
-def _file(path: Path, *, knew: str = "No", palm_at_s: tuple[float, ...] = (), minutes: float = 1.0) -> Path:
+def _file(
+    path: Path,
+    *,
+    knew: str = "No",
+    palm_at_s: tuple[float, ...] = (),
+    minutes: float = 1.0,
+    absent: tuple[str, ...] = (),
+) -> Path:
     """Somebody who does what is asked, and then holds up an open hand for a moment at these times."""
     person, book, notes = Person(), Notebook(SEGMENTS, Handedness.RIGHT), {}
     guide = Guide(SITTING, Handedness.RIGHT)
     person.asked = guide.view
     while not guide.over:
+        person.hidden = guide.view().name in absent
         frame = person.step()
         book.add(frame, guide.update(frame.tracking.timestamp_ms, frame.tracking.hands))
     notes |= guide.notes
@@ -55,6 +63,13 @@ def test_somebody_who_does_everything_as_asked(tmp_path: Path) -> None:
     told = "\n".join(summary([person]))
     assert "woke it the first time:       1 of 1 people" in told
     assert "ordinary time:                woke 2 times" in told
+
+
+def test_a_step_that_nobody_did_does_not_count_against_yeddin(tmp_path: Path) -> None:
+    person = read(_file(tmp_path / "a.zip", minutes=0.05, absent=("open_palm/2",)))
+    assert list(person["wakes"]) == ["open_palm/1", "open_palm/3"]
+    assert person["left_out"] == ["open_palm/2"]
+    assert "left out: 1 times to wake it that nobody did" in "\n".join(summary([person]))
 
 
 def test_a_flick_gets_one_answer_at_most() -> None:

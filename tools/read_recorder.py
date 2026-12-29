@@ -6,6 +6,7 @@
 Every file is played through the whole app, as it would have reacted. Nothing reaches the mouse or the keyboard.
 
 - woke: of the times somebody held up an open hand to wake it, each played from sleep;
+  A step that nobody did is left out, and said so: no open hand to be seen, and nobody pressed "my hand is up";
 - flicks: a flick is a movement of a certain size in the direction asked for (yeddin_recorder.guide.Flicks), whatever
   Yeddin makes of it. Each takes at most one answer: understood, or read as something else. Before each direction Yeddin
   forgets the hand, so the first flick is a first one;
@@ -136,10 +137,14 @@ def read(path: Path) -> dict[str, Any]:
         "hand": said["answers"]["hand"],
         "notes": said["tasks"],
         "wakes": {}, "wakes_look": {}, "flicks": {}, "pointing": {}, "ordinary": None, "ordinary_look": None,
+        "left_out": [],
     }  # fmt: skip
     for name in sorted(names):
         task, *_ = name.split("/")
-        if task == "open_palm":
+        note = said["tasks"].get(name, {})
+        if task == "open_palm" and not (note.get("finished") or note.get("said_hand_is_up")):
+            person["left_out"].append(name)
+        elif task == "open_palm":
             for key, hands in (("wakes", file.hands), ("wakes_look", file.more)):
                 woke, _, begin, _ = file.play(name, ControlState.SLEEPING, hands, stays=False)
                 person[key][name] = (woke[0] - begin) / 1000 if woke else None
@@ -255,6 +260,8 @@ def summary(people: Sequence[dict[str, Any]]) -> list[str]:
                 f"    of each person's flicks {np.mean(shares):.0%} (from {min(shares):.0%} to {max(shares):.0%});"
                 f" {wrong[0]} read as the opposite, {wrong[1]} as something else"
             )
+    if left_out := sum(len(p["left_out"]) for p in people):
+        lines.append(f"  left out: {left_out} times to wake it that nobody did")
     for key, words in (("ordinary", "ordinary time"), ("ordinary_look", "  with a second look")):
         times = [p[key] for p in people if p[key] is not None]
         minutes = sum(o["minutes"] for o in times)
