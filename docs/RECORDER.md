@@ -9,8 +9,9 @@ picture and the system. No picture and no sound. The recorder has no code that s
 presses a key.
 
 **How the file gets to its reader:** the user sends it, or puts it on the page that the last screen opens in the browser.
-Its address is `UPLOAD` in `src/yeddin_recorder/__init__.py`; without one, the screen only asks to send the file. The
-address is public, like this repository, so the page must not show anybody what others have sent.
+Its address is `UPLOAD` in `src/yeddin_recorder/__init__.py`, now a Google Form: who uploads there signs in with Google,
+which tells the form's owner their name, and nobody else sees the file. Without an address, the screen only asks to send
+the file. The address is public, like this repository, so the page must not show anybody what others have sent.
 
 **What it asks for:** an open hand three times, pointing at a moving dot, and flicks up, down, left and right, in another
 order for each person. Then, only if they like, ten minutes of whatever they usually do at the computer, and two minutes

@@ -23,7 +23,7 @@ from yeddin.domain.hand import Hand, Handedness, TrackingResult
 from yeddin.infrastructure.recordings import DISCARDED, NO_SEGMENT
 from yeddin.ui.app import prepare
 from yeddin.ui.language import words
-from yeddin_recorder import MAKER, guide, window
+from yeddin_recorder import MAKER, UPLOAD, guide, window
 from yeddin_recorder.guide import LOWER, LYING, ORDINARY, RAISE, SEGMENTS, SITTING, Flicks, Guide, shuffled
 from yeddin_recorder.keeping import Notebook, Received
 from yeddin_recorder.self_test import until, watched
@@ -438,6 +438,10 @@ def test_the_fingertip_is_known_to_the_dot(use) -> None:
     recorder.hands = (left, right)
     assert recorder.fingertip.x() == pytest.approx(float(right.landmarks[8, 0]))
     assert recorder.fingertip.y() == pytest.approx(float(right.landmarks[8, 1]))
+
+
+def test_the_address_is_the_one_for_those_who_fill_in_the_form() -> None:
+    assert re.fullmatch(r"https://docs\.google\.com/forms/d/e/[\w-]+/viewform", UPLOAD)
 
 
 def test_the_upload_only_opens_a_page(use, monkeypatch) -> None:
