@@ -104,8 +104,9 @@ The camera's picture is read in memory and thrown away. Nothing is recorded, not
 | | Result | Measured on |
 |---|---|---|
 | Hand shapes named correctly | 96.3%; the weakest, a relaxed hand, 90.9% | Recordings the models never trained on |
-| Swipes found, made one at a time | 98.1% of 419 | The same |
-| Swipes counted that were really meant | 95.4% | The same |
+| Swipes found, made one at a time | 184 of 192 (95.8%) | The same |
+| Swipes found, made several in a row | 227 of 227 | The same |
+| Swipes counted that were really meant | 411 of 429 (95.8%) | The same |
 | Quick flicks in a row, up or down, found at once | 62 of 79 | Two screen recordings of one person |
 | Swipes counted while only pointing | About one every six minutes | 20 people of [IPN Hand](https://gibranbenitez.github.io/IPN_Hand/) the models never saw |
 | Pinches that clicked | 124 of 131, and 1 click without a touch | Two screen recordings of one person |
