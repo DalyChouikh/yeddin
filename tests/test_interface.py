@@ -560,8 +560,7 @@ def test_a_rows_tooltip_shows_when_the_mouse_rests_on_it(interface):
     wait(700)
     assert (tooltip.property("open"), tooltip.property("text")) == (True, row.property("tip"))
     window.setProperty("sheet", "")
-    wait(50)
-    assert not tooltip.property("open")
+    assert not tooltip.property("open"), "with the panel, not some time after it"
 
 
 def items(under):

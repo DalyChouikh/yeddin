@@ -218,9 +218,9 @@ Sheet {
                     Label {
                         visible: sheet.o.newer !== ""
                         size: 12; weight: Font.DemiBold; font.features: ({ "tnum": 1 })
-                        color: open.hovered ? Theme.ink : Theme.mouse
+                        color: download.hovered ? Theme.ink : Theme.mouse
                         text: Words.say("Get %1", sheet.o.newer)
-                        Press { id: open; anchors { topMargin: -8; bottomMargin: -8 } give: 1; name: Words.say("Get Yeddin %1, in the browser", sheet.o.newer); role: Accessible.Link; onClicked: sheet.app.openDownloads() }
+                        Press { id: download; anchors { topMargin: -8; bottomMargin: -8 } give: 1; name: Words.say("Get Yeddin %1, in the browser", sheet.o.newer); role: Accessible.Link; onClicked: sheet.app.openDownloads() }
                     }
                 }
             }
