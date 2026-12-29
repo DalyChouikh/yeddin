@@ -71,20 +71,20 @@ def without_reports() -> None:
     quiet_copy(folder)
 
 
-def check_no_reports() -> None:
+def check_no_reports(folder: Path) -> None:
     """Nothing in what people get may know where to."""
-    for file in app().rglob("*"):
+    for file in folder.rglob("*"):
         content = file.read_bytes() if file.is_file() else b""
         if b"play.googleapis.com" in content or _TELEMETRY_GROUP in content:
             raise SystemExit(f"{file} would report to Google or Microsoft")
 
 
-def version_file() -> None:
+def version_file(name: str = APP_NAME, version: str = __version__) -> None:
     """What Windows shows in the properties of the .exe."""
-    numbers = ", ".join([*__version__.split("-")[0].split("."), "0"])
+    numbers = ", ".join([*version.split("-", maxsplit=1)[0].split("."), "0"])
     strings = {
-        "FileDescription": APP_NAME, "ProductName": APP_NAME, "FileVersion": __version__,
-        "ProductVersion": __version__, "OriginalFilename": f"{APP_NAME}.exe",
+        "FileDescription": name, "ProductName": name, "FileVersion": version,
+        "ProductVersion": version, "OriginalFilename": f"{name}.exe",
         "CompanyName": "Mohamed Ali CHOUIKH", "LegalCopyright": "Mohamed Ali CHOUIKH. Free to use.",
     }  # fmt: skip
     table = ", ".join(f"StringStruct({k!r}, {v!r})" for k, v in strings.items())
@@ -296,7 +296,7 @@ def main() -> int:
     )
     size = sum(p.stat().st_size for p in app().rglob("*") if p.is_file() and not p.is_symlink())
     print(f"{app()}: {size / 1e6:.0f} MB")
-    check_no_reports()
+    check_no_reports(app())
     self_test()
     print("The packaged app starts, tracks and draws.")
     for made in package() if args.package else ():

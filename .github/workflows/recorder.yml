@@ -1,0 +1,51 @@
+name: Recorder
+
+on:
+  push:
+    paths:
+      - src/**
+      - installer/*recorder*
+      - requirements*.txt
+      - .github/workflows/recorder.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: recorder-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: One file for Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-build.txt
+      - run: pip install --no-deps -e .
+      - name: Inno Setup
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { choco install innosetup --no-progress -y }
+      - run: python installer/recorder.py
+        env:
+          PYTHONPATH: src  # the recorder is not part of the installed package
+      - run: installer/try_recorder.ps1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: recorder-pictures
+          path: |
+            build/recorder/*.png
+            build/recorder/*.txt
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Yeddin-recorder
+          path: dist/Yeddin-recorder.exe
+          compression-level: 0
