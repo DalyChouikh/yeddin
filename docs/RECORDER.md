@@ -27,6 +27,20 @@ the flicks it understood, and what it did when nothing was asked of it. To compa
 
 Keep the files off GitHub: they belong to the people who made them.
 
+## What is decided with them
+
+Written down before the first file came. New people and those who had used Yeddin before are counted apart, and the
+maker's own file is in neither, because the models were trained on that hand.
+
+| Idea | Comes in if, for the new people | Stays out if |
+|---|---|---|
+| Wake only with an upright hand | it wakes less often by itself in the ten minutes | one person's hand wakes it less often than before, sitting or lying |
+| Understand the first swipe of a new hand | more people have their first flicks understood | one person has fewer flicks understood, or more happens that nobody asked for |
+| A second look while asleep | more open hands wake it | it wakes more often by itself in the ten minutes |
+
+No difference means it stays out. Eight to ten people show what goes wrong, not how often: even if it works for all ten,
+it could still fail for up to 31 % of everybody. Whoever's flicks teach the models later can't judge them any more.
+
 ## Building
 
 ```bash

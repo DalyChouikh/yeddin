@@ -44,8 +44,8 @@ from yeddin_recorder.guide import WAYS, Flicks
 from yeddin_recorder.keeping import Received
 
 HERE = "this code"
-_LEAD_MS, _LATE_MS = 1000, 700  # what is played before and after a step; an answer comes this long after its flick
-_EARLY_MS = 250  # or this long before the flick has reached the size that counts
+_LATE_MS, _EARLY_MS = 700, 250  # an answer comes this long after its flick, or before it has the size that counts
+_LEAD_MS, _TAIL_MS = 1000, _EARLY_MS + _LATE_MS  # what is played before and after a step
 _AWAKE = (ControlState.MOUSE, ControlState.SWIPE)
 
 
@@ -97,7 +97,7 @@ class _File:
         app.go_to(state)
         woke, last = [], state
         lead = 0 if state is ControlState.SLEEPING else _LEAD_MS  # a hand still up from before would wake it
-        for k in np.flatnonzero((self.t_ms >= begin - lead) & (self.t_ms <= end + _LATE_MS)):
+        for k in np.flatnonzero((self.t_ms >= begin - lead) & (self.t_ms <= end + _TAIL_MS)):
             desk.t_ms, hand = int(self.t_ms[k]), hands[k]
             now = app.update(TrackingResult(desk.t_ms, () if hand is None else (hand,), 0.0)).state
             if now in _AWAKE and last is ControlState.SLEEPING:
@@ -147,7 +147,7 @@ def read(path: Path) -> dict[str, Any]:
             way = task.removeprefix("flick_")
             _, actions, begin, end = file.play(name, ControlState.SWIPE, file.hands, stays=True)
             counter, made = Flicks(way), []
-            for k in np.flatnonzero(file.recording.mask(name)):
+            for k in np.flatnonzero((file.t_ms >= begin) & (file.t_ms <= end + _EARLY_MS)):  # one may be under way
                 hand, before = file.hands[k], counter.count
                 if hand is not None:
                     counter.update(int(file.t_ms[k]), hand)
