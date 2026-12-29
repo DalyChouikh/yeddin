@@ -1,0 +1,43 @@
+name: Tooltip
+
+# For now only: the tooltip's test on Windows again and again, to see why it failed once.
+on:
+  push:
+    branches: [claude/unfamiliar-hands]
+    paths: [.github/workflows/tooltip.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  tooltip:
+    name: Tooltip, ${{ matrix.at_once }} at once, ${{ matrix.part }}
+    runs-on: windows-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        at_once: [2, 4, 8]
+        part: [a, b]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: pip install --no-deps -e .
+      - shell: python
+        env:
+          AT_ONCE: ${{ matrix.at_once }}
+          PYTHONPATH: tests;installer;tools
+        run: |
+          import os, subprocess, sys
+
+          n = int(os.environ["AT_ONCE"])
+          runs = [
+              subprocess.Popen([sys.executable, "tests/repeat_tooltip.py", "45"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+              for _ in range(n)
+          ]
+          for run in runs:
+              print("\n".join(x for x in run.communicate()[0].splitlines() if not x.startswith(("qt.", "This plugin"))), flush=True)
