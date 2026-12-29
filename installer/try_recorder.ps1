@@ -43,6 +43,9 @@ Write-Output "after $([int]((Get-Date) - $began).TotalSeconds) s"
 Start-Sleep 4
 Photo "desktop"
 Check "and nothing of the setup is in front of it" (-not (Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.ProcessName -like "Yeddin-recorder*" }))
+$second = Start-Process $file -PassThru
+Check "a second double click ends by itself" ($second.WaitForExit(20000))
+Check "and the first stays open" (@(Recorder).Count -eq 1 -and -not $first.HasExited)
 [void](Recorder).CloseMainWindow()
 Check "closing it ends everything" ($first.WaitForExit(20000))
 Check "and it leaves nothing behind" (-not (Traces))

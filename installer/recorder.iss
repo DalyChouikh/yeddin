@@ -55,6 +55,15 @@ Filename: "{tmp}\recorder\Yeddin recorder.exe"; Parameters: "{code:Options}"; Fl
 [Code]
 const
   CN_COMMAND = $BC00 + $0111;
+  ONLY_ONE = 'YeddinRecorder';
+
+// It takes some seconds to open. Whoever clicks again meanwhile must not get two, with one camera between them.
+function InitializeSetup: Boolean;
+begin
+  Result := not CheckForMutexes(ONLY_ONE);
+  if Result then
+    CreateMutex(ONLY_ONE);
+end;
 
 // Without any other page, "Ready to Install" comes although it is disabled. Its button presses itself.
 procedure CurPageChanged(CurPageID: Integer);
