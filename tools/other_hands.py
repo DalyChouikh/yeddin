@@ -184,6 +184,7 @@ def main() -> int:
     parser.add_argument("--out", type=Path, default=Path("other_hands.npz"))
     parser.add_argument("--data", type=Path, default=data_dir(), help="where the test recordings are")
     parser.add_argument("--model", type=Path, help="the swipe model to test (the one in the app)")
+    parser.add_argument("--drawn", type=int, default=DRAWN, help="flicks from tools/drawn_flicks.py to add")
     parser.add_argument("--jobs", type=int, default=4)
     args = parser.parse_args()
     people = strangers.split(strangers.videos(args.folder))
@@ -199,7 +200,7 @@ def main() -> int:
             which = chosen(x, y, ending(groups, BEFORE, WOUND, WINDING), np.random.default_rng(1))
             jobs = list(enumerate(np.array_split(which, 16)))
             made = list(pool.map(partial(_examples, x, y, hands), jobs))
-            flicks = list(pool.map(partial(drawn, hands, DRAWN // 16), range(16)))
+            flicks = list(pool.map(partial(drawn, hands, args.drawn // 16), range(16))) if args.drawn else []
             np.savez_compressed(
                 args.out,
                 motion_x=np.concatenate([*made, *(f[0] for f in flicks)]),
@@ -207,7 +208,7 @@ def main() -> int:
                 motion_group=np.concatenate([groups[which], *(f[2] for f in flicks)]),
             )
             print(f"{int((y[which] > 0).sum())} examples of swipes, {int((y[which] == 0).sum())} of {NONE!r}", end="")
-            print(f" and {DRAWN} drawn ones, by")
+            print(f" and {args.drawn} drawn ones, by")
             lenders = {strangers.person(n) for n, some in zip(names, found, strict=True) if some}
             print(f"{len(hands)} hands of {len(lenders)} people: {args.out}")
             return 0

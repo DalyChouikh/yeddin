@@ -9,6 +9,11 @@ movements for swipes several times a minute. LENT is what `tools/other_hands.py 
 done by the hands of those people. Without it, the model ignores every hand it doesn't know (docs/DIFFICULTIES.md,
 2026-12-25).
 
+    python tools/train_swipes.py DATASET --strangers NONE.npz --lent LENT.npz --finger FINGER.npz --further MODEL.npz
+
+trains the networks of MODEL further, with flicks of the finger alone (`tools/finger_flicks.py`), and keeps a part of
+what they were (``KEPT``). The model in the app was made like this from the one of version 1.9.1.
+
 The networks and the random changes are those of notebooks/train_gestures.ipynb, where the first models were trained.
 Two things differ: the changed copies are made as they are needed instead of all being held in memory, and the learning
 rate falls during the training, so that 12 rounds do instead of 60.
@@ -37,11 +42,16 @@ from drawn_flicks import flicked
 from yeddin.domain.features import FEATURES_VERSION, MOTION_SECONDS, MOTION_STEPS, POSE_SIZE
 
 Array = npt.NDArray[Any]
-COPIES, EPOCHS, BATCH, SEED = 2, 12, 256, 100
+COPIES, EPOCHS, RATE, BATCH, SEED = 2, 12, 2e-3, 256, 100
 LENT = 2.0  # with lent swipes, all swipes together count this many times as much as without; half of it is theirs
 #: A hand that swings back before a swipe looks most like a swipe the other way, and is 7% of "none". Counted once, the
 #: networks still took one in six of the swings before an up swipe for a down swipe.
 SWINGS = 4.0
+#: Trained further: rounds, learning rate, changed copies, and the share of the old weights that is kept.
+MORE_EPOCHS, MORE_RATE, MORE_COPIES, KEPT = 4, 3e-4, 0, 0.2
+#: Then the flicks of the finger count this many times as much as the recorded swipes, and what strangers do as much as
+#: in the first training. With 1 instead of 5 for these, it saw 13 swipes in 11 minutes of strangers instead of 1.
+FINGER, STRANGERS = 2.0, 5.0
 TURNS, SIZE, NOISE = (20, 20, 15), 0.1, 0.02  # degrees around x, y and z; share; palm lengths
 
 
@@ -50,6 +60,8 @@ class Sources:
     dataset: Path
     strangers: Path | None = None
     lent: Path | None = None
+    finger: Path | None = None
+    further: Path | None = None
 
 
 def load(sources: Sources) -> tuple[Array, Array, Array, dict[str, Any]]:
@@ -67,14 +79,24 @@ def load(sources: Sources) -> tuple[Array, Array, Array, dict[str, Any]]:
             xs.append(z["motion_x"].astype(np.float16))
         ys.append(np.full(len(xs[-1]), none))
         swinging.append(np.zeros(len(xs[-1]), bool))
-        share.append(1.0)
+        share.append(STRANGERS if sources.further else 1.0)
     if sources.lent:
         with np.load(sources.lent) as z:
             xs.append(z["motion_x"].astype(np.float16))
             ys.append(z["motion_y"].astype(int))
             swinging.append(ending(z["motion_group"], WINDING))
         share = [LENT / 2, *share[1:], LENT / 2 * swipes / max(1, int((ys[-1] != none).sum()))]
-    counts = [np.where(y == none, 1.0, s) * by_class[y] for y, s in zip(ys, share, strict=True)]
+    counts = [
+        np.where(y == none, s if (y == none).all() else 1.0, s) * by_class[y] for y, s in zip(ys, share, strict=True)
+    ]
+    if sources.finger:
+        with np.load(sources.finger) as z:
+            xs.append(z["motion_x"].astype(np.float16))
+            ys.append(z["motion_y"].astype(int))
+        swinging.append(np.zeros(len(xs[-1]), bool))
+        # what is close to a flick counts as much as a flick: with less, the way back was taken for one more often
+        each = FINGER * swipes / max(1, int((ys[-1] != none).sum())) * np.delete(by_class, none).mean()
+        counts.append(np.full(len(xs[-1]), each))
     counted = np.concatenate(counts) * np.where(np.concatenate(swinging), SWINGS, 1.0)
     return np.concatenate(xs), np.concatenate(ys), counted.astype(np.float32), meta
 
@@ -137,26 +159,45 @@ def network(classes: int) -> Any:
     )
 
 
-def train(sources: Sources, folder: Path, seed: int) -> Path:
+def store(sources: Sources, folder: Path) -> list[str]:
+    """The examples, once in ``folder`` for all networks: in each process they took two gigabytes. Returns the
+    names of the classes."""
+    x, y, counts, meta = load(sources)
+    for name, array in (("x", x), ("y", y), ("counts", counts)):
+        np.save(folder / f"{name}.npy", array)
+    return list(meta["motion_classes"])
+
+
+def weights_in(model: Path, seed: int) -> list[list[Array]]:
+    """What one of the networks in ``model`` has learned, layer by layer."""
+    with np.load(model) as z:
+        spec = json.loads(str(z["spec"]))
+        return [
+            [z[f"m{seed % spec['members']}_layer{i}_{j}"] for j in range(layer["weights"])]
+            for i, layer in enumerate(spec["layers"])
+        ]
+
+
+def train(folder: Path, names: list[str], further: Path | None, seed: int) -> Path:
     """One network, saved in ``folder``."""
     import keras
 
     started = time.time()
-    x, y, counts, meta = load(sources)
-    names = meta["motion_classes"]
+    x, y, counts = (np.load(folder / f"{name}.npy", mmap_mode="r") for name in ("x", "y", "counts"))
+    copies, epochs, highest = (MORE_COPIES, MORE_EPOCHS, MORE_RATE) if further else (COPIES, EPOCHS, RATE)
     mirror = mirrored(names)
     rng = np.random.default_rng(SEED + seed)
     keras.utils.set_random_seed(SEED + seed)
 
     class Batches(keras.utils.PyDataset):  # type: ignore[misc]
-        """In each round, every example once as it is and COPIES times changed."""
+        """In each round, every example once as it is and ``copies`` times changed."""
 
         def __init__(self) -> None:
             super().__init__()
             self.on_epoch_end()
 
         def on_epoch_end(self) -> None:
-            self.order = rng.permutation(len(y) * (COPIES + 1))
+            self.order = rng.permutation(len(y) * (copies + 1))
 
         def __len__(self) -> int:
             return len(self.order) // BATCH
@@ -170,9 +211,14 @@ def train(sources: Sources, folder: Path, seed: int) -> Path:
             return some, labels, counts[at]
 
     batches, model = Batches(), network(len(names))
-    rate = keras.optimizers.schedules.CosineDecay(2e-3, len(batches) * EPOCHS)
+    before = weights_in(further, seed) if further else [layer.get_weights() for layer in model.layers]
+    for layer, old in zip(model.layers, before, strict=True):
+        layer.set_weights(old)
+    rate = keras.optimizers.schedules.CosineDecay(highest, len(batches) * epochs)
     model.compile(optimizer=keras.optimizers.Adam(rate), loss="sparse_categorical_crossentropy")
-    fitted = model.fit(batches, epochs=EPOCHS, shuffle=False, verbose=0)
+    fitted = model.fit(batches, epochs=epochs, shuffle=False, verbose=0)
+    for layer, old in zip(model.layers, before if further else [], strict=bool(further)):
+        layer.set_weights([KEPT * a + (1 - KEPT) * b for a, b in zip(old, layer.get_weights(), strict=True)])
     path = folder / f"{seed}.keras"
     model.save(path)
     print(f"network {seed}: loss {fitted.history['loss'][-1]:.4f}, {time.time() - started:.0f} s", flush=True)
@@ -245,18 +291,20 @@ def main() -> int:
     parser.add_argument("dataset", type=Path)
     parser.add_argument("--strangers", type=Path)
     parser.add_argument("--lent", type=Path)
+    parser.add_argument("--finger", type=Path)
+    parser.add_argument("--further", type=Path, metavar="MODEL", help="train these networks instead of new ones")
     parser.add_argument("--out", type=Path, default=Path("yeddin_motion.npz"))
     parser.add_argument("--networks", type=int, default=10, help="their answers are averaged")
     parser.add_argument("--jobs", type=int, default=4, help="networks trained at the same time, about 1.5 GB each")
     args = parser.parse_args()
     keras_on_jax(args.jobs)
     with tempfile.TemporaryDirectory() as folder:
-        sources = Sources(args.dataset, args.strangers, args.lent)
-        one = partial(train, sources, Path(folder))
+        sources = Sources(args.dataset, args.strangers, args.lent, args.finger, args.further)
+        classes = store(sources, Path(folder))
+        one = partial(train, Path(folder), classes, args.further)
         with ProcessPoolExecutor(args.jobs, multiprocessing.get_context("spawn")) as pool:
             paths = list(pool.map(one, range(args.networks)))
-        with np.load(sources.dataset) as z:
-            classes = json.loads(str(z["meta"]))["motion_classes"]
+        again = {"strangers": STRANGERS, "finger": FINGER, "kept": KEPT}
         about = {
             "kind": "motion",
             "classes": classes,
@@ -265,12 +313,13 @@ def main() -> int:
             "motion_steps": MOTION_STEPS,
             "dataset": sources.dataset.name,
             "training": {
-                "epochs": EPOCHS,
+                "epochs": MORE_EPOCHS if args.further else EPOCHS,
                 "batch": BATCH,
-                "changed_copies": COPIES,
+                "changed_copies": MORE_COPIES if args.further else COPIES,
                 "lent": LENT,
                 "swings": SWINGS,
                 "seed": SEED,
+                **({"further": args.further.name, **again} if args.further else {}),
             },
         }
         write(paths, check_inputs(sources.strangers), about, args.out)

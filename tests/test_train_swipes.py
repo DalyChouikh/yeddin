@@ -9,9 +9,11 @@ import pytest
 import train_swipes
 from build_dataset import SWIPE_DIRECTIONS
 
+import yeddin
 from handmaker import POINT, make_hand
 from yeddin.domain.features import MOTION_STEPS, POSE_SIZE
 from yeddin.domain.hand import Landmark
+from yeddin.infrastructure.bundled_models import MOTION_MODEL
 
 CLASSES = ["none", "swipe_left", "swipe_right", "swipe_up", "swipe_down"]
 MIRROR = np.array([0, 2, 1, 3, 4])
@@ -53,6 +55,31 @@ def test_what_strangers_do_is_none_and_lent_swipes_count_as_much_as_recorded_one
     assert len({float(c) for c in counts[y == 0]}) == 1
     alone = train_swipes.load(train_swipes.Sources(own))[2]
     assert counts[y == 2].sum() == pytest.approx(train_swipes.LENT * alone[[0, 2]].sum())
+
+
+def test_further_with_flicks_of_the_finger(tmp_path: Path) -> None:
+    """The drawn flicks count FINGER times as much as the recorded ones, and what is close to a flick as much as a
+    flick; what strangers do counts STRANGERS times as much as in the first training."""
+    own, strangers, finger = tmp_path / "own.npz", tmp_path / "strangers.npz", tmp_path / "finger.npz"
+    y, meta = np.array([1, 2, 3, 4, 0, 0]), json.dumps({"motion_classes": CLASSES})
+    np.savez(own, motion_x=_moving(1, 6), motion_y=y, motion_group=["a/s/x"] * 6, meta=meta)
+    np.savez(strangers, motion_x=_moving(1, 2))
+    np.savez(finger, motion_x=_moving(1, 10), motion_y=np.array([1, 2, 3, 4, 1, 2, 3, 4, 0, 0]))
+    first = train_swipes.load(train_swipes.Sources(own, strangers))[2]
+    found = train_swipes.load(train_swipes.Sources(own, strangers, None, finger, tmp_path / "model.npz"))
+    counts = found[2]
+    assert (len(found[0]), len(found[1])) == (18, 18)
+    assert counts[6:8].tolist() == pytest.approx((train_swipes.STRANGERS * first[6:8]).tolist())
+    assert counts[8:16].sum() == pytest.approx(train_swipes.FINGER * first[:4].sum())
+    assert len({float(c) for c in counts[8:]}) == 1
+
+
+def test_the_networks_to_train_further_are_read_layer_by_layer() -> None:
+    model = Path(yeddin.__file__).parent / "models" / MOTION_MODEL.filename
+    layers = train_swipes.weights_in(model, 1)
+    assert [len(layer) for layer in layers] == [2, 2, 0, 2, 0, 0, 2, 2]
+    assert layers[0][0].shape[1] == POSE_SIZE
+    assert not np.array_equal(layers[0][0], train_swipes.weights_in(model, 0)[0][0])
 
 
 def test_a_hand_that_swings_back_counts_more(tmp_path: Path) -> None:

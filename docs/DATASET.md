@@ -172,15 +172,25 @@ python tools/strangers.py D:/IPN                          # the 20 people kept f
 python tools/strangers.py D:/IPN --windows D:/none.npz    # examples of "none" from the other 30
 python tools/other_hands.py D:/IPN                        # recorded swipes, done by the hands of those 20
 python tools/other_hands.py D:/IPN --train D:/yeddin.npz --out D:/lent.npz    # the same for training, by the other 30
-python tools/train_swipes.py D:/yeddin.npz --strangers D:/none.npz --lent D:/lent.npz --out D:/yeddin_motion.npz
+python tools/train_swipes.py D:/yeddin.npz --strangers D:/none.npz --lent D:/lent.npz --networks 8 --out D:/first.npz
 python tools/train_poses.py D:/yeddin.npz --strangers D:/IPN --out D:/yeddin_pose.npz
+```
+
+The swipe model was then trained further, with flicks of the finger alone:
+
+```powershell
+python tools/finger_flicks.py D:/IPN --out D:/finger.npz
+python tools/other_hands.py D:/IPN --train D:/yeddin.npz --drawn 0 --out D:/lent0.npz
+python tools/train_swipes.py D:/yeddin.npz --strangers D:/none.npz --lent D:/lent0.npz --finger D:/finger.npz --further D:/first.npz --networks 8 --out D:/yeddin_motion.npz
 ```
 
 Whether the fingertips touch, the app sees in the picture. So its clicks are only true with the dataset's videos too: `python tools/strangers.py D:/IPN --pictures D:/IPN/videos`. A third of the videos (75 of 200) have a few frames fewer than hand points, which then don't fit the picture. Those are left out.
 
-`none.npz` holds some moments of each person and every one that fools the model in the app, or another one (`--model`). The model in the app now was trained with those that fooled the model of 1.3.1, and those that fooled a first try with drawn flicks.
+`none.npz` holds some moments of each person and every one that fools the model in the app, or another one (`--model`). The first step used those that fooled the model of 1.3.1 and a first try with drawn flicks; the second step also those that fooled four tries with flicks of the finger, 79,271 in all.
 
 `lent.npz` also holds 14,000 windows drawn from a formula (`tools/drawn_flicks.py`), done by the same strangers' hands: flicks of the arm, of the wrist or of both, as long as the recorded ones, and what looks close to them but isn't a swipe (swinging back, coming back, going slowly).
+
+`finger.npz` holds 34,000 drawn windows in which the finger does most of the movement and the palm hardly any, seen from the front and from the side, and again what looks close to them. People who aren't told how to swipe flick like this, and nobody had recorded it (docs/DIFFICULTIES.md, 2026-12-29). After the second step, each weight is moved only 80% of the way from the old network to the new one: that keeps the old one's calm and most of what is new.
 
 A model that meets strangers only as "none" learns to ignore strangers. So the second file has to go with the first (docs/DIFFICULTIES.md, 2026-12-25). For the poses, the recorded hands are used once more with the finger lengths of those people, for the same reason.
 
