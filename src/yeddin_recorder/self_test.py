@@ -19,7 +19,7 @@ from PySide6.QtWidgets import QApplication
 from yeddin.bootstrap import build_tracker
 from yeddin.core.settings import Settings
 from yeddin.ui.app import prepare
-from yeddin_recorder.guide import LYING, ORDINARY, SITTING, View
+from yeddin_recorder.guide import LOWER, LYING, ORDINARY, SITTING, View
 from yeddin_recorder.keeping import Received
 from yeddin_recorder.simulated import Person
 from yeddin_recorder.window import Interface, Page, Recorder
@@ -84,8 +84,11 @@ class _Session:
     def __init__(self, folder: Path, language: str) -> None:
         self._folder, self._language = folder, language
         self.person = Person()
-        self.recorder = Recorder(language, Devices(self.person), places=lambda: [folder])
+        self.recorder = Recorder(
+            language, Devices(self.person), places=lambda: [folder], upload_to="https://example.org"
+        )
         self.person.asked = watched(self.recorder)
+        self.person.answer = lambda: self.recorder.answer(again=False)
         self.interface = Interface(self.recorder)
         self.interface.window.resize(*SIZE)
 
@@ -120,13 +123,15 @@ class _Session:
         person.hidden = False
         self.stop_at("5-open-hand", lambda v: v.name == "open_palm/1" and v.value > 0.6)
         self.stop_at("6-good", lambda v: v.cheering)
-        self.stop_at("7-lower", lambda v: v.name == "open_palm/2")
+        recorder.answer(again=True)
+        self.stop_at("7-lower", lambda v: v.words == LOWER)
         self.stop_at("8-dot", lambda v: v.name == "point/follow" and v.value > 0.3)
         self.stop_at("9-flick", lambda v: v.name == "flick_up" and v.value > 0.5)
         person.go_on()
         until(lambda: recorder.at is Page.MORE, "the end of the first part")
         wait(700)
         self.picture("10-more")
+        self.person.answer = lambda: None  # out of reach
         assert recorder.kept is not None  # noqa: S101 - the page says so
         return recorder.kept
 
@@ -136,9 +141,12 @@ class _Session:
         until(lambda: recorder.image is not None, "the camera's picture")
         wait(700)
         self.picture("11-lying")
-        recorder.begin()
-        until(lambda: recorder.at is Page.MORE, "the end of the second part")
         person = self.person
+        person.stops_when = lambda v: v.cheering
+        recorder.begin()
+        self.stop_at("11-lying-good", lambda v: v.cheering)
+        person.go_on()
+        until(lambda: recorder.at is Page.MORE, "the end of the second part")
         person.stops_when = lambda v: v.left_s < 420
         recorder.leaveRunning()
         self.stop_at("12-ordinary", lambda v: v.left_s < 420)

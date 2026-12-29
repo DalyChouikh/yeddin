@@ -20,7 +20,7 @@ from PySide6.QtWidgets import QApplication
 from handmaker import make_hand
 from yeddin.application.engine import FrameResult
 from yeddin.domain.hand import Hand, Handedness, TrackingResult
-from yeddin.infrastructure.recordings import NO_SEGMENT
+from yeddin.infrastructure.recordings import DISCARDED, NO_SEGMENT
 from yeddin.ui.app import prepare
 from yeddin.ui.language import words
 from yeddin_recorder import MAKER, guide, window
@@ -43,6 +43,7 @@ class Played:
         self.guide = Guide(tasks, RIGHT)
         self.person = person or Person()
         self.person.asked = self.guide.view
+        self.person.answer = lambda: self.guide.answer(again=False)
         self.segments = []
 
     def step(self):
@@ -140,6 +141,62 @@ def test_who_holds_up_a_hand_that_is_not_seen_can_say_so_and_goes_on() -> None:
     assert note["seen"] == 0
 
 
+def test_after_each_step_it_asks_whether_to_do_it_again_and_waits() -> None:
+    dropped, tasks = [], (SITTING[0], SITTING[3], SITTING[4])
+    played = Played(tasks)
+    played.guide = Guide(tasks, RIGHT, dropped.append)
+    played.person.asked, played.person.answer = played.guide.view, lambda: None
+    asked = played.until(lambda v: v.asking)
+    assert (asked.name, asked.words, asked.cheering, asked.goes_on_s) == ("open_palm/1", guide.GOOD, True, 0)
+    at = len(played.segments)
+    for _ in range(3000):  # a minute and a half
+        played.step()
+    assert played.guide.view().asking
+    assert set(played.segments[at:]) == {NO_SEGMENT}
+
+    played.guide.answer(again=True)
+    assert played.step().words == LOWER  # it is about the moment when the hand comes up
+    assert dropped == [0]
+    played.until(lambda v: v.asking)
+    assert played.guide.notes["open_palm/1"]["attempts"] == 2
+
+    played.guide.answer(again=False)
+    played.guide.answer(again=False)  # a second click isn't the answer to the next question
+    assert played.step().name == "point/follow"
+    played.until(lambda v: v.asking)
+    assert played.step().asking
+    played.guide.answer(again=False)
+    played.until(lambda v: v.asking)
+    assert not played.guide.over
+    played.guide.answer(again=False)
+    played.step()
+    assert played.guide.over
+    assert dropped == [0]
+    assert [note["attempts"] for note in played.guide.notes.values()] == [2, 1, 1]
+
+
+def test_a_step_that_ran_out_of_time_can_be_done_again_too() -> None:
+    person = Person()
+    person.hidden = True
+    played = Played(SITTING[:1], person)
+    person.answer = lambda: None
+    asked = played.until(lambda v: v.asking)
+    assert (asked.words, asked.cheering) == (guide.TIME_IS_UP, False)
+    person.hidden = False
+    played.guide.answer(again=True)
+    assert played.until(lambda v: v.asking).words == guide.GOOD
+    note = played.guide.notes["open_palm/1"]
+    assert (note["finished"], note["attempts"]) == (True, 2)
+
+
+def test_whoever_lies_out_of_reach_goes_on_without_an_answer() -> None:
+    played = Played(LYING)
+    played.person.answer = lambda: None
+    assert played.until(lambda v: v.asking).goes_on_s == 6
+    assert played.until(lambda v: not v.asking, 7).name == "open_palm/lying/2"
+    assert all(note["finished"] for note in played.to_the_end().guide.notes.values())
+
+
 def test_it_never_waits_for_ever() -> None:
     person = Person()
     person.hidden = True
@@ -176,6 +233,17 @@ def test_it_counts_flicks_by_their_size_and_not_the_way_back(way: str) -> None:
     assert 9 <= its.count <= 11  # one every 1.3 s
     assert 9 <= done <= 12
     assert other.count <= its.count  # the way back is as far, but it is not what was asked for
+
+
+def test_a_hand_that_comes_up_into_the_picture_does_not_flick() -> None:
+    comes_up = [0.95 - 0.08 * n for n in range(8)]
+    counts = Flicks("up")
+    for n, y in enumerate([*comes_up, *[comes_up[-1]] * 12]):
+        counts.update(n * STEP_MS, make_hand(image_xy=(0.5, y)))
+    assert counts.count == 0
+    for n in range(20, 26):
+        counts.update(n * STEP_MS, make_hand(image_xy=(0.5, comes_up[-1] - 0.08 * (n - 19))))
+    assert counts.count == 1
 
 
 def test_a_slow_hand_does_not_flick() -> None:
@@ -273,10 +341,11 @@ def app():
 class Used:
     """The program in use: its window, and the person before the camera."""
 
-    def __init__(self, folder: Path, language: str = "en", log_text=lambda: "") -> None:
+    def __init__(self, folder: Path, language: str = "en", log_text=lambda: "", **more) -> None:
         self.folder, self.person, self.closed = folder, Person(), False
-        self.recorder = Recorder(language, Devices(self.person), places=lambda: [folder], log_text=log_text)
+        self.recorder = Recorder(language, Devices(self.person), places=lambda: [folder], log_text=log_text, **more)
         self.person.asked = watched(self.recorder)
+        self.person.answer = lambda: self.recorder.answer(again=False)
         self.interface = Interface(self.recorder)
 
     def to_the_camera(self) -> None:
@@ -341,6 +410,46 @@ def test_a_session_leaves_one_file_with_everything_that_was_asked(use, caplog) -
     assert not [record.message for record in caplog.records if record.levelname != "INFO"]
 
 
+def test_a_step_done_again_takes_the_place_of_the_first_attempt(use) -> None:
+    used, asked = use(), []
+
+    def answer() -> None:
+        view = used.recorder.worker.part.guide.view()
+        asked.append(view.name)
+        used.recorder.answer(asked == ["open_palm/1"] or (asked.count("flick_up") == 1 and view.name == "flick_up"))
+
+    used.person.answer = answer
+    used.to_the_camera()
+    used.recorder.begin()
+    used.page(Page.MORE)
+    [name] = used.files()
+    recording = Received.load(used.folder / name).recording
+    notes = recording.meta["recorder"]["tasks"]
+    assert {step for step, note in notes.items() if note["attempts"] == 2} == {"open_palm/1", "flick_up"}
+    assert 13 < recording.mask("flick_up").sum() * STEP_MS / 1000 < 16  # one attempt
+    assert (recording.segment == DISCARDED).sum() * STEP_MS / 1000 > 16  # the others are there, and count for nothing
+
+
+def test_the_fingertip_is_known_to_the_dot(use) -> None:
+    recorder = use().recorder
+    recorder.setHand("Right")
+    assert recorder.fingertip.x() < 0
+    left, right = make_hand(image_xy=(0.2, 0.5), handedness=LEFT), make_hand(image_xy=(0.7, 0.5))
+    recorder.hands = (left, right)
+    assert recorder.fingertip.x() == pytest.approx(float(right.landmarks[8, 0]))
+    assert recorder.fingertip.y() == pytest.approx(float(right.landmarks[8, 1]))
+
+
+def test_the_upload_only_opens_a_page(use, monkeypatch) -> None:
+    opened = []
+    monkeypatch.setattr(window.QDesktopServices, "openUrl", lambda url: opened.append(url.toString()))
+    assert not use(upload_to="").recorder.canUpload
+    recorder = use(upload_to="https://example.org/form").recorder
+    assert recorder.canUpload
+    recorder.upload()
+    assert opened == ["https://example.org/form"]
+
+
 def test_who_closes_the_window_before_the_end_leaves_nothing(use) -> None:
     used = use()
     used.to_the_camera()
@@ -375,6 +484,17 @@ def test_a_camera_that_goes_away_costs_only_the_part_it_was_in(use) -> None:
     recording = Received.load(used.folder / name).recording
     follow = recording.mask("point/follow")
     assert 14 < follow.sum() * STEP_MS / 1000 < 20  # the second attempt alone
+
+
+def test_the_next_part_waits_for_its_own_camera(use) -> None:
+    used = use()
+    used.to_the_camera()
+    used.recorder.otherCamera()
+    used.recorder.begin()  # at once: the first camera is still closing
+    assert used.recorder.at is Page.CAMERA
+    until(lambda: used.person.opened == 2 and used.recorder.image is not None, "the other camera", 10)
+    used.recorder.begin()
+    assert used.recorder.at is Page.GUIDE
 
 
 def test_another_camera_opens_after_the_first_has_closed(use) -> None:
@@ -430,6 +550,10 @@ def _said() -> set[str]:
         RAISE,
         guide.LIGHT,
         guide.AGAIN,
+        guide.GOOD,
+        guide.NOT_GOOD,
+        guide.TIME_IS_UP,
+        guide.STILL_WANTED,
         guide.OPEN,
         LOWER,
         *guide.OTHER.values(),

@@ -24,7 +24,7 @@ def _file(
     """Somebody who does what is asked, and then holds up an open hand for a moment at these times."""
     person, book, notes = Person(), Notebook(SEGMENTS, Handedness.RIGHT), {}
     guide = Guide(SITTING, Handedness.RIGHT)
-    person.asked = guide.view
+    person.asked, person.answer = guide.view, lambda: guide.answer(again=False)
     while not guide.over:
         person.hidden = guide.view().name in absent
         frame = person.step()
@@ -80,6 +80,14 @@ def test_a_flick_gets_one_answer_at_most() -> None:
     assert got["first"] is True
     assert got["nobody"] == ["swipe_up", "swipe_up"]  # the second answer to the first flick, and one out of nothing
     assert _answers([], [], "up", 1)["first"] is None
+
+
+def test_an_answer_may_come_late_but_not_with_the_next_flick() -> None:
+    late = _answers([1000, 3000], [(1960, "swipe_down"), (3100, "swipe_down")], "down", 5000)
+    assert (late["understood"], late["nobody"]) == (2, [])
+    quick = _answers([1000, 1900], [(1800, "swipe_down")], "down", 5000)
+    assert (quick["understood"], quick["first"]) == (1, False)
+    assert _answers([], [(1800, "swipe_down")], "down", 5000)["nobody"] == ["swipe_down"]
 
 
 def test_few_people_say_little() -> None:

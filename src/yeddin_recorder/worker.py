@@ -107,6 +107,10 @@ class CameraWorker(QObject):
         if self.part is not None:
             self.part.guide.hand_is_up()
 
+    def answer(self, *, again: bool) -> None:
+        if self.part is not None:
+            self.part.guide.answer(again=again)
+
     def end_here(self) -> None:
         if self.part is not None:
             self.part.guide.end_here()

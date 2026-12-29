@@ -55,7 +55,7 @@ ignore = ["PLR2004", "PLR0913", "PLC0415"]  # PLC0415: heavy imports are deferre
 allowed-confusables = ["×", "–"]  # deliberate typography in UI strings
 
 [tool.ruff.lint.per-file-ignores]
-"src/yeddin_recorder/window.py" = ["N802", "N815"]
+"src/yeddin_recorder/{window,moving_hand}.py" = ["N802", "N815"]
 "src/yeddin/ui/*" = ["N802", "N815"]  # Qt and QML names: camelCase
 "tests/*" = ["S101", "PLR2004", "N", "PT011"]
 "tools/trailer/*" = ["PLR0912", "PLR0915"]  # a score is long

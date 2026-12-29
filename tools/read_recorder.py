@@ -45,7 +45,9 @@ from yeddin_recorder.guide import WAYS, Flicks
 from yeddin_recorder.keeping import Received
 
 HERE = "this code"
-_LATE_MS, _EARLY_MS = 700, 250  # an answer comes this long after its flick, or before it has the size that counts
+#: An answer comes this long after its flick (Yeddin may wait 0.9 s to see which way was the flick), or this long before
+#: the flick has the size that counts.
+_LATE_MS, _EARLY_MS = 1100, 250
 _LEAD_MS, _TAIL_MS = 1000, _EARLY_MS + _LATE_MS  # what is played before and after a step
 _AWAKE = (ControlState.MOUSE, ControlState.SWIPE)
 
@@ -108,10 +110,10 @@ class _File:
 
 
 def _answers(made: Sequence[int], actions: Sequence[Action], way: str, end: int) -> dict[str, Any]:
-    """Which flick got which answer, one to one."""
+    """Which flick got which answer, one to one. What comes with the next flick is an answer to that one."""
     left, got = list(actions), []
-    for t in made:
-        answer = next((a for a in left if t - _EARLY_MS <= a[0] <= t + _LATE_MS), None)
+    for t, after in zip(made, [*made, math.inf][1:], strict=True):
+        answer = next((a for a in left if t - _EARLY_MS <= a[0] <= min(t + _LATE_MS, after - _EARLY_MS)), None)
         if answer is not None:
             left.remove(answer)
         got.append(answer[1] if answer else "")

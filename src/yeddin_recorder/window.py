@@ -15,19 +15,20 @@ from functools import partial
 from pathlib import Path
 from typing import Any, cast
 
-from PySide6.QtCore import Property, QObject, QStandardPaths, QThread, QUrl, Signal, Slot
+from PySide6.QtCore import Property, QObject, QPointF, QStandardPaths, QThread, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices, QGuiApplication, QImage
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuick import QQuickWindow
 
 import yeddin.ui.items  # noqa: F401 - registers the items painted in Python with QML
+import yeddin_recorder.moving_hand  # noqa: F401 - this one too
 from yeddin.core.settings import Settings
-from yeddin.domain.hand import Hand, Handedness
+from yeddin.domain.hand import Hand, Handedness, Landmark
 from yeddin.ui.access import DENIED, with_camera_access
 from yeddin.ui.app import _log_qml, in_sight
 from yeddin.ui.language import LANGUAGES, Translator, say
 from yeddin.ui.title_bar import TitleBar
-from yeddin_recorder import MAKER, NAME, __version__
+from yeddin_recorder import MAKER, NAME, UPLOAD, __version__
 from yeddin_recorder.guide import LYING, ORDINARY, SEGMENTS, SITTING, Guide, Task, View, shuffled
 from yeddin_recorder.keeping import Notebook
 from yeddin_recorder.worker import REAL, CameraWorker, Devices, Part, Shown
@@ -103,9 +104,11 @@ class Recorder(QObject):
         devices: Devices = REAL,
         places: Callable[[], Sequence[Path]] = folders,
         log_text: Callable[[], str] = lambda: "",
+        upload_to: str = UPLOAD,
     ) -> None:
         super().__init__()
         self._language, self._devices, self._places, self._log_text = language, devices, places, log_text
+        self._upload_to = upload_to
         self.at, self._message, self._kind = Page.WELCOME, "", Kind.SITTING
         self._hand, self._before = "", ""
         self._camera, self._dark = 0, False
@@ -141,6 +144,14 @@ class Recorder(QObject):
     )
     folder = Property(str, lambda self: self.kept.parent.name if self.kept is not None else "", notify=fileChanged)
     maker = Property(str, lambda _: MAKER, constant=True)
+    canUpload = Property(bool, lambda self: bool(self._upload_to), constant=True)
+
+    def _fingertip(self) -> QPointF:
+        """Of the index finger that is asked for, in the picture from 0 to 1; far outside without one."""
+        hand = next((hand for hand in self.hands if hand.handedness.value == self._hand), None)
+        return QPointF(-9, -9) if hand is None else QPointF(*hand.landmarks[Landmark.INDEX_TIP, :2].tolist())
+
+    fingertip = Property(QPointF, _fingertip, notify=frameChanged)
 
     def _go(self, page: Page, message: str = "") -> None:
         self.at, self._message = page, message
@@ -191,7 +202,7 @@ class Recorder(QObject):
 
     @Slot()
     def begin(self) -> None:
-        if self.worker is not None:
+        if self.worker is not None and not self._again:  # not the one that is about to go
             self.worker.begin(self._part())
             self._go(Page.GUIDE)
 
@@ -199,6 +210,12 @@ class Recorder(QObject):
     def handIsUp(self) -> None:
         if self.worker is not None:
             self.worker.hand_is_up()
+
+    @Slot(bool)
+    def answer(self, again: bool) -> None:
+        """Do the step again, or go on."""
+        if self.worker is not None:
+            self.worker.answer(again=again)
 
     @Slot()
     def stopHere(self) -> None:
@@ -208,6 +225,11 @@ class Recorder(QObject):
     @Slot()
     def finish(self) -> None:
         self._go(Page.DONE)
+
+    @Slot()
+    def upload(self) -> None:
+        """Only opens the page: the user puts the file there."""
+        QDesktopServices.openUrl(QUrl(self._upload_to))
 
     @Slot()
     def showFile(self) -> None:
@@ -223,7 +245,9 @@ class Recorder(QObject):
     # ------------------------------------------------------------------------------------------- the camera
     def _prepare(self, kind: Kind) -> None:
         self._kind, self.shown_view = kind, None
+        self.image, self.hands = None, ()
         self.viewChanged.emit()
+        self.frameChanged.emit()
         self._go(Page.ORDINARY if kind is Kind.ORDINARY else Page.CAMERA)
         self._again = self._thread is not None
         if self._again:
@@ -264,7 +288,9 @@ class Recorder(QObject):
     def _part(self) -> Part:
         assert self._notebook is not None  # noqa: S101 - made when the questions were answered
         kind, notebook = self._kind, self._notebook
-        guide = Guide(shuffled(TASKS[kind], self._chance), Handedness(self._hand))
+        guide = Guide(
+            shuffled(TASKS[kind], self._chance), Handedness(self._hand), lambda step: notebook.discard([step])
+        )
         notebook.discard([SEGMENTS.index(task.segment) for task in TASKS[kind]])
         screen = QGuiApplication.primaryScreen()
         size, ratio = screen.size(), screen.devicePixelRatio()

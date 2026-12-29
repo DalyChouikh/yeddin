@@ -3,13 +3,17 @@
 Nobody stands beside the user, so it watches over itself: time only counts while Yeddin sees the hand, it says what is
 wrong while it doesn't, and what was hardly done is asked for once more. How well Yeddin understands a gesture is never
 shown: people would try until it works, and the file would show a Yeddin that is better than it is.
+
+After each step the user says whether to do it again. The new attempt takes the place of the old one, and the notes say
+how many there were.
 """
 
 from __future__ import annotations
 
+import math
 import random
 from collections import deque
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
@@ -23,12 +27,14 @@ from yeddin.infrastructure.recordings import NO_SEGMENT, LabelKind, Segment
 UNSEEN_MS, OTHER_HAND_MS = 2500, 1200  # as in Yeddin's own practice
 STUCK_MS = 6000  # then the user may say that the hand is up
 LOWERED_MS, LOWERING_MS = 700, 12_000
-CHEER_MS = 900
+GOES_ON_MS = 6000  # lying down, with the computer out of reach
 GAP_MS = 200  # a longer pause between two pictures doesn't count as time with the hand in sight
 LEAST_FLICKS = 3
 
 RAISE, LIGHT = "Raise your hand so that the camera sees it.", "More light helps Yeddin see your hand."
 AGAIN = "Keep flicking until the ring closes."
+GOOD, NOT_GOOD = "Got it", "If something went wrong, do this step again."
+TIME_IS_UP, STILL_WANTED = "Time is up", "Do this step again, or go on without it."
 OPEN = "Open your hand, fingers spread."
 LOWER = "Lower your hand"
 OTHER = {Handedness.RIGHT: "Use your right hand.", Handedness.LEFT: "Use your left hand."}
@@ -48,32 +54,34 @@ class Task:
     asleep: bool = False  # what Yeddin would be
     way: str = ""  # of its flicks
     alone: bool = False  # goes on without a hand
+    out_of_reach: bool = False  # whoever doesn't answer goes on
 
 
-def _wake(name: str, tip: str) -> Task:
+def _wake(name: str, tip: str, *, out_of_reach: bool = False) -> Task:
     segment = Segment(name, "open_palm", LabelKind.POSE, 2.5, "Hold up an open hand")
-    return Task(segment, tip, "open_palm", limit_s=25, lowered=True, asleep=True)
+    return Task(segment, tip, "open_palm", limit_s=25, lowered=True, asleep=True, out_of_reach=out_of_reach)
 
 
-def _flicks(name: str, way: str, seconds: float) -> Task:
+def _flicks(name: str, way: str, seconds: float, *, out_of_reach: bool = False) -> Task:
     words = f"Point, and flick {'to the ' if way in ('left', 'right') else ''}{way}"
     segment = Segment(name, f"flick_{way}", LabelKind.POSE, seconds, words)
     tip = "Quick and short, like turning a page. Again and again, until the ring closes."
-    return Task(segment, tip, "point", way, way=way)
+    return Task(segment, tip, "point", way, way=way, out_of_reach=out_of_reach)
 
 
 SITTING = (
     *(_wake(f"open_palm/{n}", "Spread your fingers, palm to the camera.") for n in (1, 2, 3)),
     Task(
-        Segment("point/follow", "point", LabelKind.POSE, 16, "Point, and keep your fingertip on the dot"),
-        "Only the index finger up. Move your whole hand.",
+        Segment("point/follow", "point", LabelKind.POSE, 16, "Follow the dot with your fingertip"),
+        "The dot is in the picture. Point with your index finger, and move your whole hand.",
         "point",
+        "follow",
     ),
     *(_flicks(f"flick_{way}", way, 14) for way in WAYS),
 )
 LYING = (
-    *(_wake(f"open_palm/lying/{n}", "However it is comfortable.") for n in (1, 2, 3)),
-    *(_flicks(f"flick_{way}/lying", way, 8) for way in WAYS),
+    *(_wake(f"open_palm/lying/{n}", "However it is comfortable.", out_of_reach=True) for n in (1, 2, 3)),
+    *(_flicks(f"flick_{way}/lying", way, 8, out_of_reach=True) for way in WAYS),
 )
 ORDINARY = (
     Task(
@@ -105,28 +113,38 @@ class Flicks:
     """Counts movements in one direction, by their size alone. It doesn't ask Yeddin, whose answer is what the file is
     to judge.
 
-    On 312 swipes asked for one by one, by the two people of whom there are recordings, it counts 274 once, 6 not at all
-    and 32 more than once. Some of those did move twice."""
+    A hand that comes up into the picture moves too, so it counts nothing until that hand has come to rest. In the
+    recordings of two people, 5 of 89 hands that came up for something else would count as a flick some way (33 without
+    this rule). Of 312 swipes asked for one by one it counts 260 once, 31 more than once, some of which were two, and 21
+    not at all, mostly for want of a rest before them."""
 
     WITHIN_MS, FAR, BACK = 350, 0.7, 0.5  # in palm lengths, of the index finger's tip
-    ARRIVES_MS = 200  # a hand that comes into the picture moves too
+    ARRIVES_MS = 200  # the same after a moment out of sight
+    GONE_MS, REST_MS, REST, RESTLESS_MS = 700, 200, 0.2, 1500  # after that long without a rest it counts anyway
 
     def __init__(self, way: str) -> None:
         self._way = WAYS[way]
         self._path: deque[tuple[int, float]] = deque()
-        self._came = self._last = -GAP_MS - 1
+        self._came = self._last = -self.GONE_MS - 1
+        self._arriving: deque[tuple[int, float, float]] = deque()
+        self._settled = False
         self._farthest: float | None = None  # of the last flick, until the hand has come back from it
         self.count = 0
 
     def update(self, now: int, hand: Hand) -> None:
         points = hand.image_points()
-        x, y = points[Landmark.INDEX_TIP, :2]
-        along = float(x * self._way[0] + y * self._way[1]) / max(palm_length(points), 1e-6)
+        x, y = (points[Landmark.INDEX_TIP, :2] / max(palm_length(points), 1e-6)).tolist()
+        along = x * self._way[0] + y * self._way[1]
+        if now - self._last > self.GONE_MS:
+            self._settled = False
+            self._arriving.clear()
         if now - self._last > GAP_MS:
             self._came, self._farthest = now, None
             self._path.clear()
         self._last = now
-        if now - self._came < self.ARRIVES_MS:
+        if not self._settled:
+            self._settled = self._rests(now, x, y)
+        if not self._settled or now - self._came < self.ARRIVES_MS:
             return
         while self._path and now - self._path[0][0] > self.WITHIN_MS:
             self._path.popleft()
@@ -141,11 +159,21 @@ class Flicks:
             self._farthest = along
             self.count += 1
 
+    def _rests(self, now: int, x: float, y: float) -> bool:
+        if now - self._came >= self.RESTLESS_MS:
+            return True
+        self._arriving.append((now, x, y))
+        while now - self._arriving[0][0] > self.REST_MS + 80:
+            self._arriving.popleft()
+        _, xs, ys = zip(*self._arriving, strict=True)
+        lately = now - self._arriving[0][0] >= self.REST_MS
+        return lately and max(max(xs) - min(xs), max(ys) - min(ys)) < self.REST
+
 
 class _Phase(StrEnum):
     LOWER = "lower"
     DO = "do"
-    CHEER = "cheer"
+    ASK = "ask"  # again, or go on?
     OVER = "over"
 
 
@@ -161,7 +189,9 @@ class View:
     motion: str
     value: float  # of the ring, 0..1
     left_s: int
-    cheering: bool = False
+    asking: bool = False  # whether to do it again
+    goes_on_s: int = 0  # until it goes on without an answer; 0 if it waits for one
+    cheering: bool = False  # it was done to its end
     stuck: bool = False  # the hand isn't seen: the user may say that it is up
     warning: bool = False  # the tip says what is wrong
     name: str = ""
@@ -180,19 +210,23 @@ class _Notes:
     other_hand: float = 0.0
     not_open: float = 0.0  # seconds, where an open hand was asked for
     dark: bool = False
+    attempts: int = 1  # the notes are about the last
 
 
 class Guide:
-    """One part of the session. ``update`` is called with every picture."""
+    """One part of the session. ``update`` is called with every picture.
 
-    def __init__(self, tasks: Sequence[Task], wanted: Handedness) -> None:
-        self.tasks, self.wanted = tasks, wanted
+    ``dropped`` is told the number of a segment whose pictures so far don't count: its step is done again."""
+
+    def __init__(self, tasks: Sequence[Task], wanted: Handedness, dropped: Callable[[int], None] = lambda _: None):
+        self.tasks, self.wanted, self._dropped = tasks, wanted, dropped
         self.notes: dict[str, dict[str, Any]] = {}  # by the name of the task's segment
         self._index = -1
         self._phase = _Phase.DO
         self._now: int | None = None
         self._since: int | None = None  # the phase
         self._said_up = self._ended = False
+        self._answer: bool | None = None  # to the question whether to do it again
         self._next(0)
 
     @property
@@ -211,6 +245,9 @@ class Guide:
     def end_here(self) -> None:
         self._ended = True
 
+    def answer(self, *, again: bool) -> None:
+        self._answer = again
+
     # ------------------------------------------------------------------------------------------ with every picture
     def update(self, now: int, hands: Sequence[Hand], *, dark: bool = False) -> int:
         """The number of the segment (in SEGMENTS) that this picture belongs to."""
@@ -224,8 +261,11 @@ class Guide:
         if self._phase is _Phase.LOWER:
             self._lower(now, bool(hands))
             return NO_SEGMENT
-        if self._phase is _Phase.CHEER:
-            if now - self._since >= CHEER_MS:
+        if self._phase is _Phase.ASK:
+            if self._answer:
+                self._dropped(SEGMENTS.index(self.task.segment))
+                self._start(now, attempts=self._its.attempts + 1)
+            elif self._answer is False or self._goes_on_in(now) == 0:
                 self._next(now)
             return NO_SEGMENT
         self._do(now, step, hand, other=bool(hands) and hand is None, dark=dark)
@@ -233,16 +273,25 @@ class Guide:
 
     def _next(self, now: int) -> None:
         self._index += 1
+        self._start(now, attempts=1)
+
+    def _start(self, now: int, attempts: int) -> None:
         self._since = now or None
         self._unseen_since = self._mine_at = self._right_at = now
         self._held = 0
         self._dark = self._said_up = False
         self._flicks = Flicks(self.task.way) if self.task.way else None
-        self._its = _Notes()
+        self._its = _Notes(attempts=attempts)
         if self._index == len(self.tasks):
             self._phase = _Phase.OVER
         else:
-            self._phase = _Phase.LOWER if self.task.lowered and self._index else _Phase.DO
+            self._phase = _Phase.LOWER if self.task.lowered and (self._index or attempts > 1) else _Phase.DO
+
+    def _goes_on_in(self, now: int) -> int | None:
+        """Milliseconds until it goes on without an answer; None if it waits for one."""
+        if self._phase is not _Phase.ASK or not self.task.out_of_reach or self._since is None:
+            return None
+        return max(0, GOES_ON_MS - (now - self._since))
 
     def _lower(self, now: int, seen: bool) -> None:
         assert self._since is not None  # noqa: S101 - update has set it
@@ -291,10 +340,10 @@ class Guide:
             name: round(value, 2) if isinstance(value := getattr(its, name), float) else value
             for name in _Notes.__slots__
         }
-        if its.finished and not self.task.alone:
-            self._phase, self._since = _Phase.CHEER, now
-        else:
+        if self.task.alone or its.said_hand_is_up:  # that was the answer
             self._next(now)
+        else:
+            self._phase, self._since, self._answer = _Phase.ASK, now, None
 
     # ------------------------------------------------------------------------------------------------- the window
     def view(self) -> View:
@@ -304,8 +353,11 @@ class Guide:
         unseen = now - self._unseen_since if doing else 0
         other = now - self._mine_at if doing else 0
         shut = now - self._right_at if doing else 0
+        asking = self._phase is _Phase.ASK
         if self._phase is _Phase.LOWER:
             words, tip = LOWER, ""
+        elif asking:
+            words, tip = (GOOD, NOT_GOOD) if self._its.finished else (TIME_IS_UP, STILL_WANTED)
         elif task.alone:
             pass
         elif unseen >= UNSEEN_MS:
@@ -317,6 +369,7 @@ class Guide:
         elif self._its.asked_again:
             tip = AGAIN
         whole = task.segment.seconds * 1000
+        goes_on = self._goes_on_in(now)
         return View(
             index=min(self._index, len(self.tasks) - 1),
             count=len(self.tasks),
@@ -324,9 +377,11 @@ class Guide:
             tip=tip,
             pose="relaxed" if words == LOWER else task.pose,
             motion="" if words == LOWER else task.motion,
-            value=1.0 if self._phase is _Phase.CHEER else min(self._held / whole, 1.0),
+            value=min(self._held / whole, 1.0),
             left_s=max(0, round((whole - self._held) / 1000)),
-            cheering=self._phase is _Phase.CHEER,
+            goes_on_s=0 if goes_on is None else math.ceil(goes_on / 1000),
+            asking=asking,
+            cheering=asking and self._its.finished,
             stuck=doing and not task.alone and max(unseen, other, shut) >= STUCK_MS,
             warning=warning,
             name=task.segment.name,

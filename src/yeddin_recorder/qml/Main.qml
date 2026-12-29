@@ -77,7 +77,18 @@ Window {
                     opacity: root.app.page === "guide" && root.v.name === "point/follow" && !root.v.cheering ? 1 : 0
                     visible: opacity > 0
                     Behavior on opacity { NumberAnimation { duration: 240 } }
-                    Rectangle { anchors.centerIn: parent; width: 54; height: 54; radius: 27; color: Qt.alpha(Theme.swipe, 0.28); border { width: 2; color: Theme.ink } }
+                    readonly property bool met: Math.hypot(root.app.fingertip.x * parent.width - x, root.app.fingertip.y * parent.height - y) < 46
+                    property color tone: met ? Theme.mouse : Theme.swipe
+                    Behavior on tone { ColorAnimation { duration: 160 } }
+                    Rectangle { anchors.centerIn: parent; width: 62; height: 62; radius: 31; color: "#590a0b0d" }     // stands out on a bright wall
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 56; height: 56; radius: 28
+                        color: Qt.alpha(dot.tone, 0.4)
+                        border { width: 4; color: dot.tone }
+                        scale: dot.met ? 1.12 : 1
+                        Behavior on scale { SpringAnimation { spring: 5; damping: 0.3; epsilon: 0.002 } }
+                    }
                     Rectangle { anchors.centerIn: parent; width: 16; height: 16; radius: 8; color: Theme.ink }
                 }
             }
@@ -289,7 +300,13 @@ Window {
     // ------------------------------------------------------------------------------------------- step by step
     Page {
         id: guide
+        readonly property bool asking: root.v.asking ?? false     // whether to do the step again
         open: root.app.page === "guide"
+        Shortcut {
+            sequences: ["Return", "Enter"]
+            enabled: guide.open && guide.asking && !(root.activeFocusItem instanceof Press)
+            onActivated: root.app.answer(false)
+        }
         Card {
             readonly property real edge: Math.max(24, parent.width * 0.027)
             width: 330
@@ -305,12 +322,12 @@ Window {
                 Rectangle { anchors.fill: parent; radius: width / 2; color: Theme.fill }
                 Ring { anchors.fill: parent; thickness: 6; color: Theme.mouse; value: root.v.value ?? 0 }
                 Rectangle { anchors { fill: parent; margins: 14 } radius: width / 2; color: Qt.alpha(Theme.mouse, badge.good ? 1 : 0); Behavior on color { ColorAnimation { duration: 180 } } }
-                FlickingHand {
-                    anchors { fill: parent; margins: 26 }
+                ShownHand {
+                    anchors.fill: parent
                     pose: root.v.pose ?? "open_palm"
                     motion: root.v.motion ?? ""
                     leftHand: root.app.hand === "Left"
-                    acting: guide.open && !badge.good
+                    acting: guide.open && !guide.asking
                     opacity: badge.good ? 0 : 1
                     Behavior on opacity { NumberAnimation { duration: 140 } }
                 }
@@ -330,12 +347,22 @@ Window {
                 Said { width: parent.width; horizontalAlignment: Text.AlignHCenter; color: root.v.warning ? Theme.hold : Theme.soft; text: root.v.tip ? Words.say(root.v.tip) : "" }
             }
             Pill {
-                anchors { horizontalCenter: parent.horizontalCenter; bottom: dots.top; bottomMargin: 18 }
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: dots.top; bottomMargin: 20 }
                 visible: root.v.stuck ?? false
                 height: 40
                 bright: true
                 text: Words.say("My hand is up, go on")
                 onClicked: root.app.handIsUp()
+            }
+            Row {
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: dots.top; bottomMargin: 20 }
+                spacing: 10
+                enabled: guide.asking
+                opacity: guide.asking ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: guide.asking ? 220 : 90 } }
+                Pill { height: 40; text: Words.say("Do it again"); onClicked: root.app.answer(true) }
+                Pill { height: 40; bright: true; text: Words.say("Continue") + (root.v.goes_on_s ? "  " + root.v.goes_on_s : ""); onClicked: root.app.answer(false) }
             }
             Row {
                 id: dots
@@ -454,6 +481,7 @@ Window {
     // ------------------------------------------------------------------------------------------- the file
     Page {
         id: done
+        property bool uploading: false      // the page for it is open in the browser
         open: root.app.page === "done"
         Card {
             anchors.centerIn: parent
@@ -467,7 +495,9 @@ Window {
                     width: parent.width
                     spacing: 6
                     Title { width: parent.width; text: Words.say("Thank you!") }
-                    Said { width: parent.width; text: Words.say("Now send this file to %1. After that you can delete it, and the recorder too.", root.app.maker) }
+                    Said { width: parent.width; text: !root.app.canUpload ? Words.say("Now send this file to %1. After that you can delete it, and the recorder too.", root.app.maker)
+                               : !done.uploading ? Words.say("Upload this file to %1. Google asks you to sign in, and sends your name along.", root.app.maker)
+                               : Words.say("Choose this file on the page in your browser. After that you can delete it, and the recorder too.") }
                 }
                 Rectangle {
                     width: parent.width
@@ -487,7 +517,12 @@ Window {
                 Item {
                     width: parent.width
                     height: 40
-                    Pill { anchors { right: parent.right; verticalCenter: parent.verticalCenter } height: 40; bright: true; text: Words.say("Close"); onClicked: root.close() }
+                    Row {
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        spacing: 10
+                        Pill { height: 40; bright: !upload.visible || !upload.bright; text: Words.say("Close"); onClicked: root.close() }
+                        Pill { id: upload; visible: root.app.canUpload; height: 40; bright: !done.uploading; text: Words.say(done.uploading ? "Open the page again" : "Upload it"); onClicked: { root.app.upload(); done.uploading = true } }
+                    }
                 }
             }
         }

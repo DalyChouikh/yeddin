@@ -8,9 +8,16 @@ whether they have used Yeddin before), when each step began and ended, and the n
 picture and the system. No picture and no sound. The recorder has no code that sends anything, moves the mouse or
 presses a key.
 
+**How the file gets to its reader:** the user sends it, or puts it on the page that the last screen opens in the browser.
+Its address is `UPLOAD` in `src/yeddin_recorder/__init__.py`; without one, the screen only asks to send the file. The
+address is public, like this repository, so the page must not show anybody what others have sent.
+
 **What it asks for:** an open hand three times, pointing at a moving dot, and flicks up, down, left and right, in another
 order for each person. Then, only if they like, ten minutes of whatever they usually do at the computer, and two minutes
 lying down.
+
+After each step it asks whether to do it again. The new attempt takes the place of the old one, and `attempts` in the
+notes says how many there were. Lying down, with the computer out of reach, it goes on by itself after six seconds.
 
 It never shows whether Yeddin understood a gesture, because people would change what they do. It only checks what a
 helper beside them would: whether the hand is in the picture, whether it is the right one, and whether there is enough

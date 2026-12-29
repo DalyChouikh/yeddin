@@ -22,6 +22,7 @@ from yeddin_recorder.guide import LOWER, WAYS, View
 STEP_MS = 33
 _PALM = 0.17  # of the picture's height
 _THINKS_MS = 900  # before it does what it reads
+_LEAVES_MS = 400
 _FLICKS_EVERY_MS, _FLICK_MS, _BACK_MS = 1300, 160, 420
 
 
@@ -40,6 +41,7 @@ class Person:
 
     def __init__(self, size: tuple[int, int] = (640, 480)) -> None:
         self.asked: Callable[[], View | None] = lambda: None
+        self.answer: Callable[[], None] = lambda: None  # what it does when it is asked whether to do a step again
         self.stops_when: Callable[[View], bool] | None = None  # there the person and its time stand still
         self.stopped = threading.Event()
         self.hidden = False  # raises the hand, and nobody sees it
@@ -53,6 +55,8 @@ class Person:
         self._size = size
         self._now = 1000
         self._doing, self._since, self._hand_at = "", 0, 0
+        self._asked_at: int | None = None
+        self._did: View | None = None
         self._count = count()
         self._picture = self._room()
 
@@ -98,6 +102,10 @@ class Person:
 
     def _hand(self) -> Hand | None:
         asked = self.asked()
+        if asked is not None and asked.asking:
+            asked = self._finishes()
+        else:
+            self._asked_at, self._did = None, asked
         if asked is None or self.hidden:
             return None
         doing = f"{asked.name} {asked.words}"
@@ -114,6 +122,15 @@ class Person:
             far = min(into / _FLICK_MS, 1.0) if into < _FLICK_MS * 1.5 else max(0.0, 1 - (into - 240) / _BACK_MS)
             dx, dy = (1.2 * far * _PALM * way for way in WAYS[asked.motion])
         return self._at(asked.pose, dx, dy)
+
+    def _finishes(self) -> View | None:
+        """The step is over: it goes on for a moment, and then that hand goes to the mouse."""
+        if self._asked_at is None:
+            self._asked_at = self._now
+        if self.stopped.is_set() or self._now - self._asked_at < _LEAVES_MS:
+            return self._did
+        self.answer()
+        return None
 
     def _at(self, pose: str, dx: float, dy: float) -> Hand:
         aspect = self._size[0] / self._size[1]
