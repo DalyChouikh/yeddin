@@ -1,0 +1,59 @@
+name: Closing
+
+# For now only: how long Yeddin takes to end on Windows when the camera's driver hangs, many times.
+on:
+  push:
+    branches: [claude/unfamiliar-hands]
+    paths: [.github/workflows/closing.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  closing:
+    name: Closing, ${{ matrix.at_once }} at once
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        at_once: [1, 2, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: pip install --no-deps -e .
+      - shell: python
+        env:
+          AT_ONCE: ${{ matrix.at_once }}
+        run: |
+          import os, sys, tempfile, time
+          from concurrent.futures import ThreadPoolExecutor
+          sys.path.insert(0, "tests")
+          from test_closing import App
+
+          def once(number):
+              app = App(tempfile.mkdtemp(), "quit", "camera", "stuck")
+              try:
+                  app.until("closing the window", 90)
+                  start = time.monotonic()
+                  try:
+                      code, where = app.process.wait(8), ""
+                  except Exception:
+                      code, where = None, app.where(10)
+                  return time.monotonic() - start, code, where
+              finally:
+                  app.process.kill()
+
+          at_once = int(os.environ["AT_ONCE"])
+          with ThreadPoolExecutor(at_once) as pool:
+              found = list(pool.map(once, range(30 * at_once)))
+          took = sorted(seconds for seconds, _, _ in found)
+          print("seconds:", " ".join(f"{t:.1f}" for t in took))
+          print("codes:", sorted({str(code) for _, code, _ in found}))
+          for seconds, code, where in found:
+              if where:
+                  print("=" * 30, f"{seconds:.1f} s", where, sep="\n")

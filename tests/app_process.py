@@ -13,6 +13,7 @@ import numpy as np
 from PySide6.QtCore import QCoreApplication, QEvent, QTimer
 
 import yeddin.infrastructure.camera as camera_module
+from yeddin.core.logging_setup import configure_logging
 from yeddin.core.paths import settings_file
 from yeddin.core.settings import InterfaceSettings, Settings, UpdateSettings
 from yeddin.infrastructure.no_output import NullKeys, NullPointer
@@ -80,6 +81,7 @@ app_module.Interface = Interface
 if __name__ == "__main__":
     import yeddin.bootstrap
 
+    configure_logging()
     yeddin.bootstrap.build_pointer, yeddin.bootstrap.build_keys = NullPointer, NullKeys
     settings = Settings(
         interface=InterfaceSettings(stay_when_closed="quit" not in WHAT), updates=UpdateSettings(check=False)

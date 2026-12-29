@@ -24,7 +24,7 @@ class App:
             [sys.executable, str(SCRIPT), *what],
             env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
         )  # fmt: skip
-        self.said, self._lines = [], queue.Queue()
+        self.home, self.said, self._lines = Path(home), [], queue.Queue()
         threading.Thread(target=self._listen, daemon=True).start()
 
     def _listen(self):
@@ -47,7 +47,19 @@ class App:
         try:
             return self.process.wait(seconds)
         except subprocess.TimeoutExpired:
-            pytest.fail(f"the process stays; it said {self.said}")
+            pytest.fail(f"the process stays; {self.where()}")
+
+    def where(self, seconds=6):
+        """Where it hangs: with ``seconds`` more, its last way out has written that down and ended it."""
+        try:
+            after = f"ended later with {self.process.wait(seconds)}"
+        except subprocess.TimeoutExpired:
+            after = f"still there {seconds} s later"
+        while not self._lines.empty():
+            self.said.append(self._lines.get())
+        files = [*self.home.rglob("yeddin.log"), *self.home.rglob("stuck.txt")]
+        notes = [f"{file.name}:\n{file.read_text('utf-8', 'replace')[-6000:]}" for file in files]
+        return "\n".join([f"{after}; it said {self.said}", *notes])
 
 
 @pytest.fixture
