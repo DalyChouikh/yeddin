@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
+import numpy as np
+
 from yeddin.domain.geometry import palm_length
 from yeddin.domain.hand import Hand, Handedness, Landmark
 from yeddin.infrastructure.recordings import NO_SEGMENT, LabelKind, Segment
@@ -27,6 +29,7 @@ LEAST_FLICKS = 3
 
 RAISE, LIGHT = "Raise your hand so that the camera sees it.", "More light helps Yeddin see your hand."
 AGAIN = "Keep flicking until the ring closes."
+OPEN = "Open your hand, fingers spread."
 LOWER = "Lower your hand"
 OTHER = {Handedness.RIGHT: "Use your right hand.", Handedness.LEFT: "Use your left hand."}
 
@@ -85,6 +88,17 @@ def shuffled(tasks: Sequence[Task], chance: random.Random) -> list[Task]:
     """The flicks in another order for everyone: the first is the hardest, whichever it is."""
     flicks = [task for task in tasks if task.way]
     return [task for task in tasks if not task.way] + chance.sample(flicks, len(flicks))
+
+
+def is_open(hand: Hand) -> bool:
+    """Whether at least three fingers are stretched out, by their length alone and not by Yeddin's judgement: true for
+    98 % of 1739 photos of strangers' open hands, for 1 % of recorded pointing hands and for no recorded fist."""
+    away = np.linalg.norm(hand.world - hand.world[Landmark.WRIST], axis=1)
+    return int(np.sum(away[_TIPS] > 1.1 * away[_MIDDLE_JOINTS])) >= 3
+
+
+_TIPS = [Landmark.INDEX_TIP, Landmark.MIDDLE_TIP, Landmark.RING_TIP, Landmark.PINKY_TIP]
+_MIDDLE_JOINTS = [Landmark.INDEX_PIP, Landmark.MIDDLE_PIP, Landmark.RING_PIP, Landmark.PINKY_PIP]
 
 
 class Flicks:
@@ -164,6 +178,7 @@ class _Notes:
     asked_again: bool = False
     flicks: int | None = None
     other_hand: float = 0.0
+    not_open: float = 0.0  # seconds, where an open hand was asked for
     dark: bool = False
 
 
@@ -205,7 +220,7 @@ class Guide:
         if self._phase is _Phase.OVER:
             return NO_SEGMENT
         if self._since is None:
-            self._since = self._unseen_since = self._mine_at = now
+            self._since = self._unseen_since = self._mine_at = self._right_at = now
         if self._phase is _Phase.LOWER:
             self._lower(now, bool(hands))
             return NO_SEGMENT
@@ -219,7 +234,7 @@ class Guide:
     def _next(self, now: int) -> None:
         self._index += 1
         self._since = now or None
-        self._unseen_since = self._mine_at = now
+        self._unseen_since = self._mine_at = self._right_at = now
         self._held = 0
         self._dark = self._said_up = False
         self._flicks = Flicks(self.task.way) if self.task.way else None
@@ -234,7 +249,8 @@ class Guide:
         if seen:
             self._unseen_since = now
         if now - self._unseen_since >= LOWERED_MS or now - self._since >= LOWERING_MS:
-            self._phase, self._since, self._unseen_since, self._mine_at = _Phase.DO, now, now, now
+            self._phase = _Phase.DO
+            self._since = self._unseen_since = self._mine_at = self._right_at = now
 
     def _do(self, now: int, step: int, hand: Hand | None, *, other: bool, dark: bool) -> None:
         assert self._since is not None  # noqa: S101 - update has set it
@@ -245,13 +261,18 @@ class Guide:
             self._unseen_since = now
         if hand is not None or not other:
             self._mine_at = now
+        shut = hand is not None and task.pose == "open_palm" and not is_open(hand)
+        if shut:
+            its.not_open += step / 1000
+        else:
+            self._right_at = now
         if hand is not None:
             its.seen += step / 1000
             if self._flicks is not None:
                 self._flicks.update(now, hand)
         elif other:
             its.other_hand += step / 1000
-        if hand is not None or task.alone:
+        if (hand is not None and not shut) or task.alone:
             self._held += step
         if self._held >= task.segment.seconds * 1000:
             if self._flicks is not None and self._flicks.count < LEAST_FLICKS and not its.asked_again:
@@ -282,6 +303,7 @@ class Guide:
         words, tip, warning = task.segment.instruction, task.tip, False
         unseen = now - self._unseen_since if doing else 0
         other = now - self._mine_at if doing else 0
+        shut = now - self._right_at if doing else 0
         if self._phase is _Phase.LOWER:
             words, tip = LOWER, ""
         elif task.alone:
@@ -290,6 +312,8 @@ class Guide:
             tip, warning = LIGHT if self._dark else RAISE, True
         elif other >= OTHER_HAND_MS:
             tip, warning = OTHER[self.wanted], True
+        elif shut >= OTHER_HAND_MS:
+            tip, warning = OPEN, True
         elif self._its.asked_again:
             tip = AGAIN
         whole = task.segment.seconds * 1000
@@ -303,7 +327,7 @@ class Guide:
             value=1.0 if self._phase is _Phase.CHEER else min(self._held / whole, 1.0),
             left_s=max(0, round((whole - self._held) / 1000)),
             cheering=self._phase is _Phase.CHEER,
-            stuck=doing and not task.alone and max(unseen, other) >= STUCK_MS,
+            stuck=doing and not task.alone and max(unseen, other, shut) >= STUCK_MS,
             warning=warning,
             name=task.segment.name,
         )

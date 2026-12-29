@@ -72,7 +72,8 @@ class _File:
     def __init__(self, path: Path) -> None:
         self.got = Received.load(path)
         self.recording = self.got.recording
-        self.t_ms = self.recording.t_ms
+        steps = np.arange(len(self.recording.t_ms))  # two pictures can come within the same thousandth of a second
+        self.t_ms = np.maximum.accumulate(self.recording.t_ms - steps) + steps
         self.hands = self.got.hands()
         self.more = [hand if hand is not None else self.got.looks.get(k) for k, hand in enumerate(self.hands)]
 

@@ -111,6 +111,20 @@ def test_the_wrong_hand_does_not_count_and_is_told_so() -> None:
     assert (view.tip, view.value) == ("Use your right hand.", 0)
 
 
+def test_a_hand_that_is_not_open_does_not_wake_anything_and_is_asked_to_open() -> None:
+    """Somebody who points instead would make it look as if Yeddin hadn't woken."""
+    played = Played(SITTING[:1])
+    hands = [make_hand(extended=frozenset({"index"})), make_hand(extended=frozenset())]
+    for n in range(60):
+        played.guide.update(n * STEP_MS, hands[n > 30 :][:1])
+    view = played.guide.view()
+    assert (view.tip, view.warning, view.value) == (guide.OPEN, True, 0)
+    for n in range(60, 160):
+        played.guide.update(n * STEP_MS, [make_hand()])
+    assert played.guide.notes["open_palm/1"]["finished"]
+    assert played.guide.notes["open_palm/1"]["not_open"] == pytest.approx(59 * STEP_MS / 1000, abs=0.05)
+
+
 def test_who_holds_up_a_hand_that_is_not_seen_can_say_so_and_goes_on() -> None:
     """That Yeddin doesn't see a hand is what the recorder is there to find out."""
     person = Person()
@@ -412,7 +426,19 @@ def _said() -> set[str]:
     texts -= {"Right", "Left"}
     tasks = (*SITTING, *LYING, *ORDINARY)
     texts |= {t.segment.instruction for t in tasks} | {t.tip for t in tasks if t.tip}
-    return texts | {RAISE, guide.LIGHT, guide.AGAIN, LOWER, *guide.OTHER.values(), *ABOUT, "Yes", "No", "Left", "Right"}
+    return texts | {
+        RAISE,
+        guide.LIGHT,
+        guide.AGAIN,
+        guide.OPEN,
+        LOWER,
+        *guide.OTHER.values(),
+        *ABOUT,
+        "Yes",
+        "No",
+        "Left",
+        "Right",
+    }
 
 
 @pytest.mark.parametrize("language", ["fr", "ar"])

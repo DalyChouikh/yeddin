@@ -53,6 +53,16 @@ Source: "..\dist\Yeddin recorder\*"; DestDir: "{tmp}\recorder"; Flags: recursesu
 Filename: "{tmp}\recorder\Yeddin recorder.exe"; Parameters: "{code:Options}"; Flags: hidewizard
 
 [Code]
+const
+  CN_COMMAND = $BC00 + $0111;
+
+// Without any other page, "Ready to Install" comes although it is disabled. Its button presses itself.
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID = wpReady then
+    PostMessage(WizardForm.NextButton.Handle, CN_COMMAND, 0, 0);
+end;
+
 function Options(Param: String): String;
 begin
   Result := ExpandConstant('{param:selftest}');
