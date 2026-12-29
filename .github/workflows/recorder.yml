@@ -36,6 +36,18 @@ jobs:
         env:
           PYTHONPATH: src  # the recorder is not part of the installed package
       - run: installer/try_recorder.ps1
+      - name: Pictures for the log, this once
+        if: always()
+        run: |
+          import base64, cv2, glob, numpy as np
+          files = sorted(glob.glob("build/recorder/en-*.png"), key=lambda f: int(f.split("en-")[1].split("-")[0]))
+          tiles = [cv2.resize(cv2.imread(f), (520, 360), interpolation=cv2.INTER_AREA) for f in files]
+          tiles += [cv2.resize(cv2.imread(f), (520, 360), interpolation=cv2.INTER_AREA) for f in glob.glob("build/recorder/desktop.png") + glob.glob("build/recorder/failed.png")]
+          while len(tiles) % 3: tiles.append(np.zeros_like(tiles[0]))
+          sheet = np.vstack([np.hstack(tiles[i:i + 3]) for i in range(0, len(tiles), 3)])
+          text = base64.b64encode(cv2.imencode(".jpg", sheet, [cv2.IMWRITE_JPEG_QUALITY, 70])[1]).decode()
+          for i in range(0, len(text), 2000): print("PIC", text[i:i + 2000])
+        shell: python
       - uses: actions/upload-artifact@v7
         if: always()
         with:

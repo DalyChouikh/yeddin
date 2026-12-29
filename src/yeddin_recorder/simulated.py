@@ -75,6 +75,7 @@ class Person:
             raise FrameSourceError("The camera stopped sending pictures.")
         if self._stands_still():
             time.sleep(0.02)
+            self._now += 1
         else:
             self._now += STEP_MS
         hand = self._hand()

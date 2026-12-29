@@ -24,7 +24,7 @@ function Recorder { Get-Process "Yeddin recorder" -ErrorAction SilentlyContinue 
 function Traces {
     Get-ChildItem $env:TEMP -Directory -Filter "is-*.tmp" | ForEach-Object FullName
     Get-ChildItem $env:LOCALAPPDATA, $env:APPDATA, $desktop -Filter "*Yeddin*" | ForEach-Object FullName
-    Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | Where-Object DisplayName -Match "Yeddin" | ForEach-Object DisplayName
+    Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue | Where-Object DisplayName -Match "Yeddin" | ForEach-Object DisplayName
 }
 
 New-Item $pictures -ItemType Directory -Force | Out-Null

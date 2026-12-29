@@ -39,7 +39,7 @@ class Task:
     segment: Segment  # its instruction is what the user reads, its seconds are with the hand in sight
     tip: str
     pose: str
-    motion: str = ""  # of the drawn hand, see ActingHand.qml
+    motion: str = ""  # of the drawn hand, see FlickingHand.qml
     limit_s: float = 45  # from the first moment on; then it goes on as it is
     lowered: bool = False  # begins with the hand down, unless it is the first
     asleep: bool = False  # what Yeddin would be
@@ -89,27 +89,43 @@ def shuffled(tasks: Sequence[Task], chance: random.Random) -> list[Task]:
 
 class Flicks:
     """Counts movements in one direction, by their size alone. It doesn't ask Yeddin, whose answer is what the file is
-    to judge."""
+    to judge.
 
-    WITHIN_MS, FAR, PAUSE_MS = 350, 0.6, 400  # FAR: palm lengths of the index finger's tip
+    On 312 swipes asked for one by one, by the two people of whom there are recordings, it counts 274 once, 6 not at all
+    and 32 more than once. Some of those did move twice."""
+
+    WITHIN_MS, FAR, BACK = 350, 0.7, 0.5  # in palm lengths, of the index finger's tip
+    ARRIVES_MS = 200  # a hand that comes into the picture moves too
 
     def __init__(self, way: str) -> None:
         self._way = WAYS[way]
         self._path: deque[tuple[int, float]] = deque()
-        self._last = -self.PAUSE_MS
+        self._came = self._last = -GAP_MS - 1
+        self._farthest: float | None = None  # of the last flick, until the hand has come back from it
         self.count = 0
 
     def update(self, now: int, hand: Hand) -> None:
         points = hand.image_points()
         x, y = points[Landmark.INDEX_TIP, :2]
         along = float(x * self._way[0] + y * self._way[1]) / max(palm_length(points), 1e-6)
+        if now - self._last > GAP_MS:
+            self._came, self._farthest = now, None
+            self._path.clear()
+        self._last = now
+        if now - self._came < self.ARRIVES_MS:
+            return
         while self._path and now - self._path[0][0] > self.WITHIN_MS:
             self._path.popleft()
         self._path.append((now, along))
-        if along - min(at for _, at in self._path) >= self.FAR and now - self._last >= self.PAUSE_MS:
-            self._last = now
+        if self._farthest is not None:
+            self._farthest = max(self._farthest, along)
+            if along > self._farthest - self.BACK:
+                return
+            self._farthest = None
+            self._path = deque([(now, along)])
+        if along - min(at for _, at in self._path) >= self.FAR:
+            self._farthest = along
             self.count += 1
-            self._path.clear()
 
 
 class _Phase(StrEnum):
