@@ -1,6 +1,6 @@
 # The Microsoft Store page
 
-What to enter in Partner Center for a submission. Fields not named here stay as they are. The pictures aren't in the repository, because of their size: PNG, 2080×1440, the same views as in `docs/images`.
+What to enter in Partner Center for a submission. Fields not named here stay as they are. The pictures aren't in the repository, because of their size: PNG, 2080×1440, six for each language.
 
 ## Before the first submission
 
@@ -9,10 +9,14 @@ What to enter in Partner Center for a submission. Fields not named here stay as 
 3. The values under *Product management*, *Product identity* are in [identity.json](identity.json). None of them is secret.
 4. Push. The run under *Actions*, *Checks* then has a file **Microsoft-Store** at the bottom. Unpack it; the `.msix` inside is what the Store takes. It is unsigned, because the Store signs it.
 
+## An update
+
+*Product release*, *Start update* makes a new submission with everything from the last one. Change the package, then what differs from this page. The package comes from the release's own run under *Actions*, never from *Checks*.
+
 ## Pricing and availability
 
 - Markets: all. Price: free. No trial.
-- Discoverability, the first time: *available but not discoverable*, *direct link only*. Install it from that link, try it with a real webcam, then change this to discoverable.
+- Discoverability, the first time: *available but not discoverable*, *direct link only*. Install it from that link and try it with a real webcam. From the next submission on: *available and discoverable*.
 
 ## Properties
 
@@ -46,7 +50,7 @@ Notes for certification (the one connection is true of this package only: the on
 
 ## Languages
 
-The package says that Yeddin speaks English, French and Arabic, so Partner Center asks for a listing in each. If French or Arabic isn't there, add it under *Store listings*, *Manage additional languages*. The pictures and the two logos are the same in all three.
+The package says that Yeddin speaks English, French and Arabic, so Partner Center asks for a listing in each. If French or Arabic isn't there, add it under *Store listings*, *Manage additional languages*. Each has its own pictures; the two logos are the same in all three.
 
 ## Store listing, English (United States)
 
@@ -86,6 +90,16 @@ The package says that Yeddin speaks English, French and Arabic, so Partner Cente
 > Free for everyone, at home and at work.
 > In English, French and Arabic.
 
+**What's new in this version** (1.9.1, for people who have 1.2.1)
+
+> Type with your hand: click into a text field, and a keyboard appears, in English, French or Arabic. Or speak, and Yeddin writes it.
+> Zoom with both hands.
+> Clicks and flicks are much more reliable.
+> Rest your arm wherever you like: the cursor adapts.
+> A fist now mutes. To put Yeddin to sleep, keep your open hand up for 3 seconds.
+> A short practice shows every gesture.
+> Yeddin speaks French and Arabic too.
+
 **Product features**
 
 - Move the cursor, click, right-click, drag and scroll with one hand
@@ -103,11 +117,12 @@ The package says that Yeddin speaks English, French and Arabic, so Partner Cente
 
 **Screenshots**, in this order, with their captions:
 
-1. `1-start.png`: Press Start, and open your hand to begin
-2. `2-point-to-move.png`: Point, and the cursor follows
-3. `3-scroll-and-the-list-of-gestures.png`: Every gesture is one click away
-4. `4-thumb-for-volume.png`: Thumb up for more volume
+1. `1-point.png`: Point, and the cursor follows
+2. `2-gestures.png`: Every gesture is one click away
+3. `3-keyboard.png`: Click into a text field, and type with your hand
+4. `4-volume.png`: Thumb up for more volume
 5. `5-settings.png`: Set it up for your hand and your room
+6. `6-start.png`: Press Start, and open your hand to begin
 
 **Store logos**: `poster-720x1080.png` as the 2:3 poster art, `square-1080x1080.png` as the 1:1 box art.
 
@@ -155,6 +170,16 @@ The package says that Yeddin speaks English, French and Arabic, so Partner Cente
 > Gratuit pour tout le monde, à la maison et au travail.
 > En anglais, en français et en arabe.
 
+**What's new in this version**
+
+> Écrivez avec la main : cliquez dans un champ de texte, et un clavier apparaît, en anglais, en français ou en arabe. Ou parlez, et Yeddin écrit.
+> Zoomez avec les deux mains.
+> Les clics et les balayages sont beaucoup plus fiables.
+> Posez votre bras où vous voulez : le curseur s’adapte.
+> Le poing fermé coupe maintenant le son. Pour mettre Yeddin en veille, gardez la main ouverte 3 secondes.
+> Un court entraînement montre tous les gestes.
+> Yeddin parle aussi français et arabe.
+
 **Product features**
 
 - Déplacer le curseur, cliquer, faire un clic droit, faire glisser et défiler d’une seule main
@@ -172,11 +197,12 @@ The package says that Yeddin speaks English, French and Arabic, so Partner Cente
 
 **Captions of the screenshots**:
 
-1. Appuyez sur Démarrer, puis ouvrez la main
-2. Pointez, et le curseur suit
-3. Tous les gestes sont à un clic
+1. Pointez, et le curseur suit
+2. Tous les gestes sont à un clic
+3. Cliquez dans un champ de texte, et écrivez avec la main
 4. Pouce levé pour monter le son
 5. Réglez-le pour votre main et votre pièce
+6. Appuyez sur Démarrer, puis ouvrez la main
 
 ## Store listing, Arabic
 
@@ -216,6 +242,16 @@ The package says that Yeddin speaks English, French and Arabic, so Partner Cente
 > مجاني للجميع، في البيت وفي العمل.
 > بالإنجليزية والفرنسية والعربية.
 
+**What's new in this version**
+
+> اكتب بيدك: انقر في حقل نص فتظهر لوحة مفاتيح بالإنجليزية أو الفرنسية أو العربية. أو تكلّم، فيكتب Yeddin ما تقوله.
+> كبّر وصغّر بكلتا اليدين.
+> النقر والحركات السريعة أدقّ بكثير.
+> أرِح ذراعك حيث تشاء: يتكيّف المؤشر مع مكان يدك.
+> القبضة المغلقة تكتم الصوت الآن. ولكي ينام Yeddin، أبقِ يدك مفتوحة 3 ثوانٍ.
+> تدريب قصير يعرض كل الإيماءات.
+> أصبح Yeddin بالفرنسية والعربية أيضًا.
+
 **Product features**
 
 - تحريك المؤشر والنقر والنقر بالزر الأيمن والسحب والتمرير بيد واحدة
@@ -233,8 +269,9 @@ The package says that Yeddin speaks English, French and Arabic, so Partner Cente
 
 **Captions of the screenshots**:
 
-1. اضغط على «ابدأ» وافتح يدك
-2. أشِر، فيتبعك المؤشر
-3. كل الإيماءات على بُعد نقرة
+1. أشِر، فيتبعك المؤشر
+2. كل الإيماءات على بُعد نقرة
+3. انقر في حقل نص، واكتب بيدك
 4. الإبهام للأعلى لرفع الصوت
 5. اضبطه على يدك وغرفتك
+6. اضغط على «ابدأ» وافتح يدك
