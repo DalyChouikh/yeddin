@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from test_swipes import FRAME_MS, Hand, ToldModel
+from test_swipes import FRAME_MS, PALM, Hand, ToldModel
 from yeddin.application.swipes import StrokeSwipeDetector
 from yeddin.application.up_down import pace
 
@@ -82,6 +82,21 @@ def test_a_flick_with_a_twitch_on_its_way_counts_once():
     hand.move(0, -0.8, 0.15)
     hand.rest(0.5)
     assert hand.labels == ["up"]
+
+
+@pytest.mark.parametrize("way", [UP, DOWN])
+def test_a_flick_the_tracker_loses_for_a_frame_does_not_count_again_at_the_next_run_up(way):
+    hand = Hand(confidence=0.7)
+    for _ in range(4):
+        hand.move(0, -1.2 * way, 0.6)
+        for step in (0.41, -0.21):  # it counts at the first; the second is the tracker's mistake
+            hand.at[1] += step * way * PALM
+            hand.frame()
+        hand.move(0, way, 0.2)
+        hand.rest(0.3)
+    assert hand.labels == [LABELS[way]] * 4
+    hand.move(0, -1.2 * way, 0.6)
+    assert len(hand.labels) == 4
 
 
 class ShortSighted(ToldModel):

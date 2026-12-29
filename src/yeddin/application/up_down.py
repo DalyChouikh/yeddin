@@ -282,7 +282,9 @@ class UpAndDown:
         odds = _odds(self._expected(way.t[0]) + self._said(way), way.label)
         ready = way.travel >= _LEAST and not way.done and not self._goes_on(way)
         seen = self._is_seen(way)
-        if before is not None and (before.done or way.t[0] - before.end_ms > _NEXT_MS or not self._is_seen(before)):
+        if before is not None and (
+            before.done or self._goes_on(before) or way.t[0] - before.end_ms > _NEXT_MS or not self._is_seen(before)
+        ):
             before = None  # it doesn't wait for this one
         if ready and ((odds > _SURE and (seen or before is not None)) or (odds > _ALIKE and self._is_alike(t_ms, way))):
             return way
