@@ -1,8 +1,8 @@
 """Yeddin as its own process, for test_closing.py: python app_process.py WHAT, with a camera that shows nothing.
 
-WHAT is a list of words: "camera" turns it on, "stuck" makes its driver hang, "tray" pretends there is a place for the
-icon (without a screen there is none), "quit" chooses Quit for the close button. Then the window is closed as its X
-does it, and what happens is printed line by line.
+WHAT is a list of words: "camera" turns it on, "stuck" makes its driver hang, "early" doesn't wait for it, "tray"
+pretends there is a place for the icon (without a screen there is none), "quit" chooses Quit for the close button. Then
+the window is closed as its X does it, and what happens is printed line by line.
 """
 
 import sys
@@ -29,6 +29,7 @@ def say(text):
 class Camera:
     description = "nothing"
     rate = 30.0
+    hangs = threading.Event()
 
     def __init__(self, _): ...
 
@@ -41,6 +42,8 @@ class Camera:
     def read(self):
         time.sleep(1 / 30)
         if "stuck" in WHAT:
+            say("camera hangs")
+            self.hangs.set()
             time.sleep(3600)
         return np.zeros((480, 640, 3), np.uint8)
 
@@ -58,8 +61,13 @@ class Interface(app_module.Interface):
         self.wait.start()
 
     def when_ready(self):
-        ready = {"camera": self.backend.live, "stuck": time.monotonic() - self.started > 2}
-        if all(ready.get(word, True) for word in WHAT - ({"camera"} if "stuck" in WHAT else set())):
+        if "early" in WHAT:
+            ready = time.monotonic() - self.started > 2
+        elif "stuck" in WHAT:
+            ready = Camera.hangs.is_set()
+        else:
+            ready = "camera" not in WHAT or self.backend.live
+        if ready:
             self.wait.stop()
             say("closing the window")
             self.window.close()

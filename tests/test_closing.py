@@ -110,4 +110,11 @@ def test_starting_it_again_shows_the_one_that_runs(start):
 def test_a_camera_that_hangs_cannot_keep_it(start):
     app = start("quit", "camera", "stuck")
     app.until("closing the window")
+    assert "camera hangs" in app.said
+    assert app.ends() == 0
+
+
+def test_nor_can_one_that_still_starts(start):
+    app = start("quit", "camera", "early")
+    app.until("closing the window")
     assert app.ends() == 0

@@ -11,13 +11,14 @@ permissions:
 
 jobs:
   closing:
-    name: Closing, ${{ matrix.at_once }} at once
+    name: Closing, ${{ matrix.what }}, ${{ matrix.at_once }} at once
     runs-on: windows-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        at_once: [1, 2, 4]
+        what: [stuck, early]
+        at_once: [1, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -29,6 +30,7 @@ jobs:
       - shell: python
         env:
           AT_ONCE: ${{ matrix.at_once }}
+          WHAT: ${{ matrix.what }}
         run: |
           import os, sys, tempfile, time
           from concurrent.futures import ThreadPoolExecutor
@@ -36,7 +38,7 @@ jobs:
           from test_closing import App
 
           def once(number):
-              app = App(tempfile.mkdtemp(), "quit", "camera", "stuck")
+              app = App(tempfile.mkdtemp(), "quit", "camera", os.environ["WHAT"])
               try:
                   app.until("closing the window", 90)
                   start = time.monotonic()
@@ -50,7 +52,7 @@ jobs:
 
           at_once = int(os.environ["AT_ONCE"])
           with ThreadPoolExecutor(at_once) as pool:
-              found = list(pool.map(once, range(30 * at_once)))
+              found = list(pool.map(once, range(20 * at_once)))
           took = sorted(seconds for seconds, _, _ in found)
           print("seconds:", " ".join(f"{t:.1f}" for t in took))
           print("codes:", sorted({str(code) for _, code, _ in found}))
