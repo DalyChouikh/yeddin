@@ -30,6 +30,12 @@ user32.GetClassNameW.argtypes = (ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int
 user32.GetWindowRect.argtypes = (ctypes.c_void_p, ctypes.c_void_p)
 user32.PostMessageW.argtypes = (ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p)
 seen = {}
+print("on", app.platformName(), "drawn by", capsule.rendererInterface().graphicsApi().name, flush=True)
+app.screenAdded.connect(lambda x: print("  a screen came", x.name(), x.geometry().getRect(), flush=True))
+app.screenRemoved.connect(lambda x: print("  a screen went", x.name(), flush=True))
+app.primaryScreenChanged.connect(lambda x: print("  main screen now", x.name() if x else None, flush=True))
+capsule.sceneGraphInvalidated.connect(lambda: print("  the graphics card's things are gone", flush=True))
+capsule.visibleChanged.connect(lambda x: print("  capsule visible", x, flush=True))
 COVER = """
 import sys
 from PySide6.QtCore import Qt
@@ -148,6 +154,48 @@ look("the taskbar is gone")
 subprocess.Popen(["explorer.exe"])  # noqa: S607
 wait(6)
 look("the taskbar is back")
+
+
+def run(*command):
+    done = subprocess.run(command, capture_output=True, text=True, check=False)  # noqa: S603
+    print("  $", *command, "->", done.returncode, (done.stdout + done.stderr).strip()[-600:], flush=True)
+    return done.stdout
+
+
+interface.window.show()
+wait(1)
+at = interface.window.geometry().center()
+click = f"""
+import ctypes, time
+u = ctypes.windll.user32
+for _ in range(12):
+    time.sleep(1); u.SetCursorPos({at.x()}, {at.y()}); u.mouse_event(2, 0, 0, 0, 0); u.mouse_event(4, 0, 0, 0, 0)
+"""
+clicks = subprocess.Popen([sys.executable, "-c", click])  # noqa: S603
+time.sleep(14)  # as if the computer were too busy: Windows puts a picture in the place of a window that doesn't answer
+wait(3)
+look("Yeddin didn't answer for 14 seconds")
+clicks.wait()
+interface.window.hide()
+wait(1)
+look("its window closed")
+
+shell = ("powershell", "-NoProfile", "-Command")
+found = run(*shell, "(Get-PnpDevice -Class Display -Status OK).InstanceId").split("\n")
+for device in filter(None, map(str.strip, found)):
+    run("pnputil", "/restart-device", device)
+wait(6)
+look("the graphics driver starts again")
+for device in filter(None, map(str.strip, found)):
+    run(*shell, f"Disable-PnpDevice -InstanceId '{device}' -Confirm:$false")
+    wait(5)
+    look("without the graphics driver")
+    run(*shell, f"Enable-PnpDevice -InstanceId '{device}' -Confirm:$false")
+wait(6)
+look("with the graphics driver again")
+camera(False)
+camera(True)
+look("and the camera starts again")
 
 user32.PostMessageW(handle, 0x0010, None, None)  # WM_CLOSE
 wait(1)

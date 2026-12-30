@@ -10,6 +10,11 @@ import pytest
 from PySide6.QtCore import QRect
 
 
+def _of_the_desktop() -> dict[str, str]:
+    """The other tests draw without a screen."""
+    return {k: v for k, v in os.environ.items() if k not in {"QT_QPA_PLATFORM", "QT_QUICK_BACKEND"}}
+
+
 @pytest.fixture(scope="module")
 def seen(tmp_path_factory):
     if not os.environ.get("YEDDIN_DESKTOP_TESTS"):
@@ -17,7 +22,7 @@ def seen(tmp_path_factory):
     script = [sys.executable, str(Path(__file__).with_name("overlay_desktop.py"))]
     if sys.platform == "linux":
         script = ["xvfb-run", "-a", "-s", "-screen 0 1600x900x24", *script]
-    env = {k: v for k, v in os.environ.items() if k not in {"QT_QPA_PLATFORM", "QT_QUICK_BACKEND"}}
+    env = _of_the_desktop()
     ended = subprocess.run(script, capture_output=True, text=True, env=env, timeout=90, check=False)  # noqa: S603
     print(ended.stdout, ended.stderr[-3000:])
     assert ended.returncode == 0
@@ -56,7 +61,8 @@ def test_what_other_programs_do_to_the_capsule(capsys):
     if not os.environ.get("YEDDIN_DESKTOP_TESTS"):
         pytest.skip("opens windows; set YEDDIN_DESKTOP_TESTS=1 to run it")
     script = [sys.executable, str(Path(__file__).with_name("overlay_windows.py"))]
-    ended = subprocess.run(script, capture_output=True, text=True, timeout=120, check=False)  # noqa: S603
+    env = _of_the_desktop()
+    ended = subprocess.run(script, capture_output=True, text=True, env=env, timeout=240, check=False)  # noqa: S603
     with capsys.disabled():
         print(ended.stdout, ended.stderr[-3000:])
     assert ended.returncode == 0
