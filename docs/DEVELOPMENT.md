@@ -106,7 +106,7 @@ On Linux, first replace OpenCV by its version without windows, which would bring
 
 ## The Microsoft Store
 
-Every Windows build also makes a package for the Store (`store_package` in `installer/build.py`), from the manifest and the names in `installer/store`. GitHub signs a copy with a certificate of its own, installs it, uses it and removes it (`installer/store/try.ps1`). The unsigned one is the file **Microsoft-Store** at the bottom of each *Checks* run; the Store signs it. What to enter there is in [LISTING.md](../installer/store/LISTING.md).
+Every Windows build also makes a package for the Store (`store_package` in `installer/build.py`), from the manifest and the names in `installer/store`. GitHub signs a copy with a certificate of its own, installs it, uses it and removes it (`installer/store/try.ps1`). The unsigned one is the file **Microsoft-Store** at the bottom of each *Checks* run; the Store signs it.
 
 ## Measuring with real hands
 
