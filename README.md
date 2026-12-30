@@ -4,7 +4,8 @@
 <h1 align="center">Yeddin</h1>
 <p align="center">Control your computer with your hand. All it needs is a webcam.</p>
 <p align="center">
-  <a href="https://github.com/DalyChouikh/yeddin/releases/latest"><b>Download for Windows</b></a>
+  <a href="https://apps.microsoft.com/detail/9PJ6KGBGJ5QS"><b>Microsoft Store</b></a>
+  &nbsp;·&nbsp; <a href="https://github.com/DalyChouikh/yeddin/releases/latest">Download for Windows</a>
   &nbsp;·&nbsp; <a href="#linux-and-macos">Linux and macOS</a>
   &nbsp;·&nbsp; <a href="#your-first-minute">Your first minute</a>
   &nbsp;·&nbsp; <a href="#how-well-it-works">How well it works</a>
@@ -49,14 +50,14 @@ Yeddin starts asleep. Holding up an open hand wakes it.
 
 ## Your first minute
 
-1. [Download](https://github.com/DalyChouikh/yeddin/releases/latest) the setup and run it. It needs Windows 10 or 11 and no administrator rights. There is also a zip that runs without installing.
+1. Get Yeddin from the [Microsoft Store](https://apps.microsoft.com/detail/9PJ6KGBGJ5QS), or [download](https://github.com/DalyChouikh/yeddin/releases/latest) the setup and run it. It needs Windows 10 or 11 and no administrator rights. There is also a zip that runs without installing.
 2. Press **Start**. A short practice goes through the gestures, inside Yeddin's window. Until it is over, nothing else moves.
 3. Hold up an **open hand** until the ring closes. A green light runs along the edge of your screen: now it's for real.
 4. **Point**, and move your whole hand.
 
 To practise again, press **Practice** in the list of gestures. Yeddin speaks English, French and Arabic, and takes your computer's language by itself; the first line of the settings changes it.
 
-The app isn't signed with a paid certificate, so Windows may say *Windows protected your PC*. Choose **More info**, then **Run anyway**. To check first that the file was built by this repository, run `gh attestation verify Yeddin-1.9.2-setup.exe --repo DalyChouikh/yeddin`.
+The setup isn't signed with a paid certificate, so Windows may say *Windows protected your PC*. Choose **More info**, then **Run anyway**. The Store's Yeddin starts without that. To check first that the file was built by this repository, run `gh attestation verify Yeddin-1.9.2-setup.exe --repo DalyChouikh/yeddin`.
 
 **Ctrl+Alt+G** switches control off and on from any app. **Closing the window** leaves Yeddin running beside the clock: click its icon to open it, right-click it to quit. If you'd rather have the X quit, choose that in the settings, under Close button.
 
