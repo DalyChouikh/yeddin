@@ -17,6 +17,10 @@ Item {
         else wait.restart()
     }
     Timer { id: wait; interval: 450; onTriggered: tooltip.show() }
+    Connections {                        // another language, or a download that has ended
+        target: tooltip.row
+        function onTipChanged() { if (tooltip.open) tooltip.show() }
+    }
     function show() {
         if (row === null) return
         const p = row.mapToItem(tooltip, 0, 0), most = width - bubble.width - 12
