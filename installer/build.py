@@ -31,14 +31,11 @@ from yeddin.infrastructure.model_store import HAND_LANDMARKER, ensure_model  # n
 #: What ends up in the folder, by distribution name.
 _SHIPPED = {
     "mediapipe", "numpy", "opencv-contrib-python", "opencv-contrib-python-headless", "pyside6-essentials", "shiboken6",
-    "sherpa_onnx", "miniaudio", "cffi", "pycparser", "sounddevice", "certifi",
+    "miniaudio", "cffi", "pycparser", "sounddevice", "certifi",
 }  # fmt: skip
 #: Mean difference of a small self-test picture from its reference. Another moment of the animations gives 1 to 3.
 MOST_DIFFERENT = 8.0
 _LICENCE_NAMES = ("license", "licence", "copying", "notice")
-#: The ONNX Runtime that Microsoft publishes for Windows reports to Microsoft, through Windows, under this group
-#: (4f50731a-89cf-4782-b3e0-dce8c90476ba). The one that comes with sherpa-onnx is built without it.
-_TELEMETRY_GROUP = bytes.fromhex("1a73504fcf898247b3e0dce8c90476ba")
 
 
 def licences() -> None:
@@ -75,8 +72,8 @@ def check_no_reports() -> None:
     """Nothing in what people get may know where to."""
     for file in app().rglob("*"):
         content = file.read_bytes() if file.is_file() else b""
-        if b"play.googleapis.com" in content or _TELEMETRY_GROUP in content:
-            raise SystemExit(f"{file} would report to Google or Microsoft")
+        if b"play.googleapis.com" in content:
+            raise SystemExit(f"{file} would report to Google")
 
 
 def version_file() -> None:

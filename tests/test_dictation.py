@@ -20,7 +20,7 @@ from yeddin.application.dictation import clean
         ("de", "Er kommt morgen, ähm.", "Er kommt morgen."),
         ("ar", "اممم نحب نمشي للبحر", "نحب نمشي للبحر"),
         ("ar", "مشينا آه، نلعب اه أه في البحر", "مشينا نلعب في البحر"),  # noqa: RUF001
-        # what Parakeet writes
+        # what the speech models write
         ("en", "Um it is cold. Really cold. Uh hey Tom. Uh I saw it.", "It is cold. Really cold. Hey Tom. I saw it."),
         (
             "en",

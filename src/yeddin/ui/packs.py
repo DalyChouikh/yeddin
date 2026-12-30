@@ -1,4 +1,4 @@
-"""What voice typing needs for some languages: a speech model of hundreds of megabytes.
+"""What voice typing needs for each language: a speech model of about 32 MB.
 
     missing -> loading -> there -> missing
 
@@ -29,7 +29,7 @@ class _GaveUpError(Exception):
 
 
 class Pack(QObject):
-    """One speech model, with the languages that it knows."""
+    """The speech model for one language."""
 
     changed = Signal()
     finished = Signal(str)  # what went wrong, or ""
@@ -37,9 +37,9 @@ class Pack(QObject):
     _moved = Signal(object, float)
     _fetched = Signal(object, str)
 
-    def __init__(self, model: SpeechModel, languages: tuple[str, ...], parent: QObject | None = None) -> None:
+    def __init__(self, model: SpeechModel, language: str, parent: QObject | None = None) -> None:
         super().__init__(parent)
-        self.model, self.languages = model, languages
+        self.model, self.language = model, language
         self.share, self._problem = 0.0, ""  # share: what has arrived
         self._arrived = 0.0  # the same, not only in steps that can be seen
         self._quiet = QTimer(self, singleShot=True, interval=QUIET_MS)
@@ -70,7 +70,7 @@ class Pack(QObject):
     waiting = Property(bool, lambda self: self._waiting, notify=changed)  # for the internet, while it is loading
     problem = Property(str, lambda self: self._problem, notify=changed)  # of the last download
     megabytes = Property(int, lambda self: self.model.megabytes, constant=True)
-    name = Property(str, lambda self: ", ".join(_NAMES[language] for language in self.languages), constant=True)
+    name = Property(str, lambda self: _NAMES[self.language], constant=True)
 
     def look(self) -> bool:
         """Whether its files are there. They may have been removed by hand."""
@@ -175,8 +175,8 @@ class Packs(QObject):
         super().__init__(parent)
         speech = build_speech() if speech is None else speech
         self.packs: list[Pack] = []
-        for model in dict.fromkeys(speech.values()):
-            pack = Pack(model, tuple(language for language, its in speech.items() if its is model), self)
+        for language, model in speech.items():
+            pack = Pack(model, language, self)
             pack.changed.connect(self.changed)
             pack.finished.connect(lambda problem, name=pack.name: self.finished.emit(name, problem))
             self.packs.append(pack)
@@ -198,10 +198,10 @@ class Packs(QObject):
 
     @property
     def speech(self) -> dict[str, SpeechModel]:
-        return {language: pack.model for pack in self.packs for language in pack.languages}
+        return {pack.language: pack.model for pack in self.packs}
 
     def of(self, language: str) -> Pack | None:
-        return next((pack for pack in self.packs if language in pack.languages), None)
+        return next((pack for pack in self.packs if pack.language == language), None)
 
     def end(self) -> None:
         for pack in self.packs:

@@ -51,7 +51,7 @@ jobs:
           sudo udevadm trigger --action=add --name-match=uinput --settle
           udevadm info /dev/uinput | grep uaccess  # our rule reached it; it lets in whoever sits at the screen
           sudo chmod a+rw /dev/uinput              # and here nobody does
-      - name: The speech models, 1.4 GB
+      - name: The speech models, 100 MB
         uses: actions/cache@v5
         with:
           path: speech-models

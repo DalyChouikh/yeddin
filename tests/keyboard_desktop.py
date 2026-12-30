@@ -28,8 +28,7 @@ from yeddin.ui.backend import Phase
 class Speech:
     """Everything of voice typing but the parts that need a voice: a microphone, and what tells and reads speech."""
 
-    megabytes, piece = 671, 512
-    there = follows = False
+    megabytes, piece, there = 33, 512, False
 
     def is_there(self):
         return self.there
@@ -49,8 +48,8 @@ class Speech:
 
     def close(self): ...
 
-    def read(self, sound, language=""):
-        return " Euh, l'été sera beau." if language else float(sound.any())
+    def read(self, sound):
+        return " Euh, l'été sera beau." if len(sound) > self.piece else float(sound.any())
 
 
 logging.basicConfig(level=logging.DEBUG)

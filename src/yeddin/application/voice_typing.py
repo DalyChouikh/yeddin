@@ -4,11 +4,10 @@ The microphone hands over its sound; a thread of its own finds the phrases, turn
 ``wrote``. While it works on one, or still loads the model, the next is already being heard. No sound is kept once it
 is text.
 
-Nor is the time wasted until the pause is long enough. A model that can follows the phrase while it is being said. With
-one that can't, a phrase that seems to be over is read at once, and written if nothing more was said: only where reading
-is quick, or going on speaking would have to wait for it.
+Nor is the time wasted until the pause is long enough: a phrase that seems to be over is read at once, and written if
+nothing more was said. Only where reading is quick, or going on speaking would have to wait for it.
 
-The language may change while the microphone is open. Each is read by its own model; only one is in memory at a time.
+The language may change while the microphone is open. Each has its own model; only one is in memory at a time.
 """
 
 from __future__ import annotations
@@ -22,7 +21,7 @@ from enum import StrEnum
 
 import numpy as np
 
-from yeddin.application.dictation import clean
+from yeddin.application.dictation import clean, continued
 from yeddin.application.phrases import Phrases
 from yeddin.domain.ports import RATE, Microphone, Samples, SpeechDetector, Transcriber
 
@@ -32,6 +31,7 @@ log = logging.getLogger(__name__)
 _FORGOTTEN_S = 20.0
 #: Quick enough to be done in vain.
 _QUICK_S = 1.0
+_GOES_ON = "..."  # what a model writes at the end of a phrase after which the sentence isn't over
 
 
 Load = Callable[[], Transcriber]
@@ -49,8 +49,7 @@ class Voice(StrEnum):
 
 class VoiceTyping:
     """``changed``, ``wrote`` and ``loudness`` are called from other threads. ``changed`` also says what went wrong.
-    ``models`` has what loads each language's model, the same for languages that share one. It is called when somebody
-    first speaks, and again after ``close``."""
+    ``models`` has what loads each language's model: called when somebody first speaks, and again after ``close``."""
 
     def __init__(
         self,
@@ -64,9 +63,10 @@ class VoiceTyping:
     ) -> None:
         self._microphone, self._detector, self._models = microphone, detector, models
         self._transcriber: Transcriber | None = None
-        self._loaded: Load | None = None  # what ``_transcriber`` comes from
+        self._loaded = ""  # the language of ``_transcriber``
         self._took = 2 * _QUICK_S  # the last reading, in seconds; the first may be slow
         self._guess: tuple[Samples, str] | None = None
+        self._goes_on = False  # the sentence, after what was written last
         self._changed, self._wrote, self._loudness = changed, wrote, loudness
         self._heard: queue.SimpleQueue[Samples | str | None] = queue.SimpleQueue()  # a str: the language from here on
         self._unwanted = threading.Event()
@@ -112,7 +112,7 @@ class VoiceTyping:
         """Gives the model's memory back. Only when it isn't busy."""
         if self._transcriber is not None:
             self._transcriber.close()
-            self._transcriber = self._loaded = None
+            self._transcriber = None
 
     def _hear(self, samples: Samples) -> None:
         self._heard.put(samples.copy())
@@ -120,7 +120,7 @@ class VoiceTyping:
 
     def _run(self, language: str) -> None:
         self._changed(Voice.LISTENING, "")
-        problem = ""
+        problem, self._goes_on = "", False
         try:
             self._model_for(language)
             problem = "" if self._listen(language) else "The microphone is silent"
@@ -139,15 +139,14 @@ class VoiceTyping:
         """None if what is said isn't to be written."""
         if not language:
             return None
-        load = self._models[language]
-        if self._transcriber is None or self._loaded != load:
+        if self._transcriber is None or self._loaded != language:
             self.close()
             self._took = 2 * _QUICK_S
             try:
-                self._transcriber = load()
+                self._transcriber = self._models[language]()
             except Exception as exc:
                 raise _NotLoadedError from exc
-            self._loaded = load
+            self._loaded = language
         return self._transcriber
 
     def _listen(self, language: str) -> bool:
@@ -159,7 +158,7 @@ class VoiceTyping:
             if isinstance(samples, str):
                 if (last := phrases.end()) is not None:
                     wrote |= self._write(last, language, wrote)
-                language, phrases, quiet = samples, Phrases(self._detector), 0
+                language, phrases, quiet, self._goes_on = samples, Phrases(self._detector), 0, False
                 continue
             sounds = sounds or bool(samples.any())
             zeros += 0 if sounds else len(samples)
@@ -181,25 +180,26 @@ class VoiceTyping:
         through all languages, and most are only passed."""
         if (transcriber := self._model_for(language)) is None:
             return
-        if transcriber.follows:
-            if (so_far := phrases.so_far()) is not None:
-                transcriber.follow(so_far, language)
-        elif self._took < _QUICK_S and (perhaps := phrases.perhaps()) is not None:
-            self._guess = perhaps, self._read(transcriber, perhaps, language)
+        if self._took < _QUICK_S and (perhaps := phrases.perhaps()) is not None:
+            self._guess = perhaps, self._read(transcriber, perhaps)
 
     def _write(self, phrase: Samples, language: str, follows: bool) -> bool:
         if self._unwanted.is_set() or (transcriber := self._model_for(language)) is None:
             return False
         guess, self._guess = self._guess, None
         known = guess is not None and np.array_equal(guess[0], phrase)
-        text = clean(guess[1] if guess and known else self._read(transcriber, phrase, language), language)
+        text = clean(guess[1] if guess and known else self._read(transcriber, phrase), language)
         if not text or self._unwanted.is_set():
             return False
+        if self._goes_on:
+            text = continued(text, language)
+        self._goes_on = text.endswith(_GOES_ON)
+        text = text.removesuffix(_GOES_ON)
         self._wrote(f" {text}" if follows else text)
         return True
 
-    def _read(self, transcriber: Transcriber, phrase: Samples, language: str) -> str:
+    def _read(self, transcriber: Transcriber, phrase: Samples) -> str:
         begins = time.perf_counter()
-        text = transcriber.read(phrase, language)
+        text = transcriber.read(phrase)
         self._took = time.perf_counter() - begins
         return text

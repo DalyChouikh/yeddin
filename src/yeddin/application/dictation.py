@@ -73,6 +73,15 @@ def clean(text: str, language: str) -> str:
     return said[0].upper() + said[1:] if starts_big else said
 
 
+def continued(text: str, language: str) -> str:
+    """``text`` as the rest of a sentence that had begun. The models write a capital after every pause; a small word
+    never needs it there. Others may be names."""
+    first = text.split(maxsplit=1)[0].lower().replace("’", "'").rstrip(_COMMA)
+    begins = first.partition("'")[0]  # of "it's", "l'eau"
+    small = {*_SMALL.get(language, "").split(), *_LED_ON.split()} & {first, begins, f"{begins}'"}
+    return text[0].lower() + text[1:] if small and begins != "i" else text
+
+
 def _without_sounds(said: str, language: str) -> str:
     said = re.sub(r"(?:^|(?<=[.!?…,]\s))[Mm]m+[,.…]*(?:\s+|$)", lambda m: _HERE if m[0][0] == "M" else "", said)
     sound = f"(?:{_SOUNDS.get(language, _ANY_SOUND)}|{_ANY_SOUND})"

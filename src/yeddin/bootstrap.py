@@ -33,16 +33,16 @@ from yeddin.infrastructure.bundled_models import (
     load_touch,
 )
 from yeddin.infrastructure.model_store import (
+    ARABIC,
+    ENGLISH,
+    FRENCH,
     HAND_LANDMARKER,
-    NEMOTRON,
-    PARAKEET,
     ModelAsset,
     ModelStoreError,
     ProgressCallback,
     ensure_model,
-    ensure_models,
     intact,
-    remove_models,
+    look_for_room,
 )
 
 
@@ -164,44 +164,47 @@ def build_layers(window: int) -> WindowLayers | None:
 
 @dataclass(frozen=True)
 class SpeechModel:
-    files: tuple[ModelAsset, ...]
-    build: Callable[[Path], Transcriber]  # from the folder of all models
+    file: ModelAsset
+    build: Callable[[Path], Transcriber]
 
     @property
     def megabytes(self) -> int:
-        return round(sum(asset.size for asset in self.files) / 1e6)
+        return round(self.file.size / 1e6)
 
     def is_there(self) -> bool:
-        return all((models_dir() / asset.filename).is_file() for asset in self.files)
+        return self._path.is_file()
 
     def download(self, progress: ProgressCallback) -> None:
         """May take minutes."""
-        ensure_models(self.files, models_dir(), progress)
+        look_for_room(self.file, models_dir())
+        ensure_model(self.file, models_dir(), progress)
 
     def load(self) -> Transcriber:
-        if not intact(self.files, models_dir()):
+        if not intact(self.file, models_dir()):
             raise ModelStoreError("The speech model is damaged")
-        return self.build(models_dir())
+        return self.build(self._path)
 
     def remove(self) -> None:
-        remove_models(self.files, models_dir())
+        self._path.unlink(missing_ok=True)
+
+    @property
+    def _path(self) -> Path:
+        return models_dir() / self.file.filename
 
 
 def build_speech() -> dict[str, SpeechModel]:
-    """For each language, what understands it best: measured in docs/DIFFICULTIES.md, 2026-12-27."""
+    """The model for each language of voice typing. For Arabic it is told to expect Tunisian: that was never worse with
+    standard Arabic, and understood a little more of the rest (docs/DIFFICULTIES.md, 2026-12-30)."""
 
-    def parakeet(models: Path) -> Transcriber:
-        from yeddin.infrastructure.parakeet import ParakeetTranscriber
+    def model(file: ModelAsset, language: str) -> SpeechModel:
+        def build(pack: Path) -> Transcriber:
+            from yeddin.infrastructure.tinyasr import TinyAsrTranscriber
 
-        return ParakeetTranscriber((models / PARAKEET[0].filename).parent)
+            return TinyAsrTranscriber(pack, language)
 
-    def nemotron(models: Path) -> Transcriber:
-        from yeddin.infrastructure.nemotron import NemotronTranscriber
+        return SpeechModel(file, build)
 
-        return NemotronTranscriber((models / NEMOTRON[0].filename).parent)
-
-    western = SpeechModel(PARAKEET, parakeet)
-    return {"en": western, "fr": western, "ar": SpeechModel(NEMOTRON, nemotron)}
+    return {"en": model(ENGLISH, "en"), "fr": model(FRENCH, "fr"), "ar": model(ARABIC, "ar-TN")}
 
 
 def build_voice(

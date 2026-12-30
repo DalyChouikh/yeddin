@@ -231,19 +231,10 @@ class SpeechDetector(Protocol):
 
 
 class Transcriber(Protocol):
-    """Turns speech into text. ``language`` is ISO 639-1."""
+    """Turns speech in one language into text."""
 
-    @property
-    def follows(self) -> bool:
-        """Whether it gets its work done while a phrase is still being said."""
-        ...
-
-    def follow(self, speech: Samples, language: str) -> None:
-        """What has been said of a phrase until now. It then has less left to do in ``read``."""
-        ...
-
-    def read(self, speech: Samples, language: str) -> str:
-        """What is said in a phrase of up to half a minute."""
+    def read(self, speech: Samples) -> str:
+        """What is said in a phrase of up to half a minute. It ends in "..." if the sentence doesn't end there."""
         ...
 
     def close(self) -> None: ...

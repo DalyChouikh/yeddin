@@ -6,6 +6,7 @@ import faulthandler
 import logging
 import os
 import sys
+import threading
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from types import TracebackType
@@ -20,9 +21,10 @@ from PySide6.QtWidgets import QApplication
 import yeddin.ui.items  # noqa: F401 - registers the items painted in Python with QML
 from yeddin import APP_NAME, __version__
 from yeddin.bootstrap import SpeechModel
-from yeddin.core.paths import logs_dir
+from yeddin.core.paths import logs_dir, models_dir
 from yeddin.core.session import name_on_windows
 from yeddin.core.settings import Settings
+from yeddin.infrastructure.model_store import remove_former_models
 from yeddin.ui.backend import Backend
 from yeddin.ui.hotkey import GlobalHotkey
 from yeddin.ui.keyboard import Keyboard
@@ -223,6 +225,7 @@ def run_gui(settings: Settings, settings_path: Path, version: str = __version__)
         return 0
     interface = Interface(settings, lambda s: s.save(settings_path), leave=lambda: app.exit(0), version=version)
     interface.updates.start()
+    threading.Thread(target=remove_former_models, args=(models_dir(),), name="former models", daemon=True).start()
     only.called.connect(interface.open)
     if sys.platform == "darwin":
         app.applicationStateChanged.connect(interface.on_dock_click)

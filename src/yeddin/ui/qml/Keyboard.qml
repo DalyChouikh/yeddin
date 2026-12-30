@@ -214,7 +214,7 @@ Window {
                 }
                 Label {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: keyboard.pack ? Words.say("Your voice never leaves this computer. Needed once, for %1: a download of %2 MB.", Words.say(keyboard.pack.name.replace(", ", " and ")), keyboard.pack.megabytes) : ""
+                    text: keyboard.pack ? Words.say("Your voice never leaves this computer. Needed once, for %1: a download of %2 MB.", Words.say(keyboard.pack.name), keyboard.pack.megabytes) : ""
                     size: Math.round(keyboard.letter * 0.2)
                     color: Theme.soft
                 }

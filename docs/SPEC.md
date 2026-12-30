@@ -109,8 +109,7 @@ webcam ─► MediaPipe Hand Landmarker ─► 21 points × (x,y,z) per hand
 | Camera / images | opencv (pulled in by mediapipe) | 5.1.0.95 | 2026-11-17 |
 | Numbers | numpy | 2.5.5 | 2026-11-15 |
 | Microphone | miniaudio | 1.73 | – |
-| Speech to text, English and French | sherpa-onnx with Parakeet TDT 0.6b v3 | 2.0.4 | – |
-| Speech to text, standard Arabic | sherpa-onnx with Nemotron 3.5 ASR streaming 0.6b | 2.0.4 | – |
+| Speech to text | TinyASR (Telegram), its engine built from source (`installer/speech_engine.py`) | commit c2e03f2 | 2026-12-29 |
 | Models | tensorflow / keras | 2.22 / 3.15.1 | already used in TP4 |
 | UI (Qt Quick) | PySide6-Essentials | 6.12.1 | 2026-12-01 |
 | Mouse / keyboard / hotkey | none: Windows `SendInput` and `RegisterHotKey` through `ctypes` (standard library) | – | ✅ checked on this laptop |

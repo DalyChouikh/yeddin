@@ -1,7 +1,10 @@
-"""The real speech models, 672 and 682 MB: only where YEDDIN_SPEECH_MODELS names the folder that keeps them."""
+"""The engine of voice typing, everywhere; and with its real packs, 100 MB, only where YEDDIN_SPEECH_MODELS names the
+folder that keeps them."""
 
+import gzip
 import json
 import os
+import shutil
 import subprocess
 import sys
 import warnings
@@ -11,80 +14,78 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from yeddin.infrastructure import speech_engine
-from yeddin.infrastructure.model_store import NEMOTRON, PARAKEET, ModelAsset, ensure_model, ensure_models
-from yeddin.infrastructure.nemotron import NemotronTranscriber
-from yeddin.infrastructure.parakeet import ParakeetTranscriber
+from yeddin.bootstrap import build_speech
+from yeddin.infrastructure.model_store import ModelAsset, ensure_model
+from yeddin.infrastructure.tinyasr import TinyAsrTranscriber, library
 
 
-def test_only_letters_of_the_languages_in_use(tmp_path):
-    syllables = ["▁the", "É", "œ", "ст", "Ω", "ł", "7", "<blk>"]
-    (tmp_path / "tokens.txt").write_text(
-        "".join(f"{syllable} {number}\n" for number, syllable in enumerate(syllables)), encoding="utf-8"
-    )
-    scores = np.linspace(-1, 1, len(syllables) + 5, dtype="<f4")  # the last ones aren't syllables
-    before, after = b"\1" * speech_engine._SCORES_AT, b"\2" * 100
-    (tmp_path / "joiner.int8.onnx").write_bytes(before + scores.tobytes() + after)
-    changed = speech_engine.keep_to_letters(tmp_path, frozenset("theéœblk"), "some").read_bytes()
-    scores[[3, 4, 5]] = speech_engine._NEVER
-    assert changed == before + scores.tobytes() + after
+def test_the_engine_is_there_for_this_system():
+    assert library().tinyasr_version() == 10
+
+
+def test_what_is_no_speech_model_is_refused(tmp_path):
+    (tmp_path / "pack.gz").write_bytes(gzip.compress(b"rubbish"))
+    with pytest.raises(RuntimeError, match="not a tinyasr model"):
+        TinyAsrTranscriber(tmp_path / "pack.gz", "en")
 
 
 KEPT = Path(os.environ.get("YEDDIN_SPEECH_MODELS") or "nowhere")  # what isn't there yet is downloaded
 needs_the_models = pytest.mark.skipif("YEDDIN_SPEECH_MODELS" not in os.environ, reason="no folder for speech models")
+#: Sentences that came with the speech models of versions before 1.9.2.
+FROM = "https://huggingface.co/csukuangfj"
+SENTENCES = {
+    "en": (
+        f"{FROM}/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0",
+        "148b936b43ce7c546a866e64da059f0458aee2d65e617f16e9d94f06e8d99ed6",
+    ),
+    "fr": (
+        f"{FROM}/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0",
+        "b59be4349b92d344fb903677165eaf4694025d1ab119c608726ecbcb3164b528",
+    ),
+    "ar": (
+        f"{FROM}2/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11/resolve/"
+        "ab43d895f5985b1bbab8b6eac8607fcdc05343f3",
+        "6ef45ea67521622c058c500e9657263925ede912acb173e863d5314e9ce4b0b5",
+    ),
+}
+
+SAID = {
+    "en": "Ask not what your country can do for you, ask what you can do for your country.",
+    "fr": "Ne vous demandez pas ce que votre pays peut faire pour vous. Demandez-vous plutôt ce que vous pouvez faire",
+    "ar": "لا تسأل ماذا يمكن، بل ماذا يمكن",  # it loses a few words of this one
+}
 
 
-def spoken(model, name, sha256):
-    """A sentence that comes with the model."""
-    sentence = ModelAsset(name, model[0].url.replace("tokens.txt", f"test_wavs/{name}"), sha256, name)
-    with wave.open(str(ensure_model(sentence, KEPT))) as file:
+def spoken(language):
+    source, sha256 = SENTENCES[language]
+    name = f"{language}.wav"
+    with wave.open(str(ensure_model(ModelAsset(name, f"{source}/test_wavs/{name}", sha256, name), KEPT))) as file:
         rate = file.getframerate()
         sound = np.frombuffer(file.readframes(file.getnframes()), np.int16).astype(np.float32) / 32768
     return np.interp(np.arange(0, len(sound), rate / 16_000), np.arange(len(sound)), sound).astype(np.float32)
 
 
-def under_a_foreign_name(model):
-    """Many people's folders have their name in it, and sherpa-onnx is written in C++."""
-    ensure_models(model, KEPT, lambda done, total: None)
-    folder = KEPT / "Zoé تونس" / Path(model[0].filename).parent
-    folder.mkdir(parents=True, exist_ok=True)
-    for asset in model:
-        source = KEPT / asset.filename
-        if not (folder / source.name).exists():
-            os.link(source, folder / source.name)
-    return folder
-
-
 @needs_the_models
-def test_a_spoken_sentence_becomes_text():
-    speech = spoken(PARAKEET, "en.wav", "148b936b43ce7c546a866e64da059f0458aee2d65e617f16e9d94f06e8d99ed6")
-    transcriber = ParakeetTranscriber(under_a_foreign_name(PARAKEET))
-    text = transcriber.read(speech, "en")
+@pytest.mark.parametrize("language", SENTENCES)
+def test_a_spoken_sentence_becomes_text(language, tmp_path):
+    model, speech = build_speech()[language], spoken(language)
+    pack = tmp_path / "Zoé تونس.gz"  # many people's folders have their name in it
+    shutil.copyfile(ensure_model(model.file, KEPT), pack)
+    transcriber = model.build(pack)
+    text = transcriber.read(speech)
+    assert text.startswith(SAID[language])
+    assert transcriber.read(speech / 300) == text, "a very quiet microphone"
+    assert transcriber.read(speech[:0]) == transcriber.read(np.zeros(16_000, np.float32)) == ""
+    noise = np.random.default_rng(0).normal(0, 0.1, 32_000).astype(np.float32)
+    assert transcriber.read(noise) == ""
     transcriber.close()
-    assert text == "Ask not what your country can do for you. Ask what you can do for your country."
-    assert transcriber.read(speech, "en") == ""
-
-
-@needs_the_models
-def test_arabic_becomes_text_while_it_is_said():
-    speech = spoken(NEMOTRON, "ar.wav", "6ef45ea67521622c058c500e9657263925ede912acb173e863d5314e9ce4b0b5")
-    transcriber = NemotronTranscriber(under_a_foreign_name(NEMOTRON))
-    at_once = transcriber.read(speech, "ar")
-    transcriber.follow(speech[20_000:50_000], "ar")  # of a phrase that never came to its end
-    for until in range(960, len(speech), 960):
-        transcriber.follow(speech[:until], "ar")
-    text = transcriber.read(speech, "ar")
-    transcriber.close()
-    assert text == at_once
-    assert text.startswith("لا تسأل ماذا")  # the rest may differ a little between makes of processors
-    assert "يمكنك أن تقدم" in text
-    assert transcriber.read(speech, "ar") == ""
+    assert transcriber.read(speech) == ""
 
 
 @needs_the_models
 def test_the_memory_of_a_model_comes_back():
-    for model in (PARAKEET, NEMOTRON):
-        ensure_models(model, KEPT, lambda done, total: None)
+    for model in build_speech().values():
+        ensure_model(model.file, KEPT)
     script = Path(__file__).with_name("memory.py")
     command = [sys.executable, script, KEPT]
     env = dict(os.environ)
@@ -95,7 +96,6 @@ def test_the_memory_of_a_model_comes_back():
     assert ran.returncode == 0, ran.stderr
     used = json.loads(ran.stdout.splitlines()[-1])
     warnings.warn(f"MB in use on {sys.platform}: {used}", stacklevel=1)  # to be read in GitHub's log
-    for language in ("en", "ar"):
-        assert used[f"{language} closed"] < used["hand tracker too"] + 100
-        # It was there before. How much of it counts as Yeddin's differs: 268 to 639 MB for Arabic, in 8 runs on Macs.
-        assert used[f"voice typing in {language}"] > used[f"{language} closed"] + 50
+    for language in SENTENCES:
+        assert used[f"{language} closed"] < used["hand tracker too"] + 60
+        assert used[f"voice typing in {language}"] < used["hand tracker too"] + 250

@@ -165,7 +165,7 @@ Sheet {
                         }
                         Pill {
                             id: pill
-                            property bool sure: false        // asked once more: it takes minutes to get it back
+                            property bool sure: false        // asked once more, as a hand slips easily
                             visible: !voice.loading
                             implicitHeight: 30
                             text: Words.say(!voice.there ? (voice.modelData.problem ? "Try again" : "Download") : sure ? "Remove it?" : "Remove")

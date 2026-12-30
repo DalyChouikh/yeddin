@@ -50,7 +50,7 @@ class Interface(app_module.Interface):
     def __init__(self, *args, **kwargs):
         if "download" in WHAT:
             file = model_store.ModelAsset("a model", WHAT["download"], "0" * 64, "speech/model.onnx", 2_000_000)
-            kwargs["speech"] = {"en": SpeechModel((file,), lambda _: None)}
+            kwargs["speech"] = {"en": SpeechModel(file, lambda _: None)}
             model_store._STAYS_FREE = 0
         super().__init__(*args, **kwargs)
         if "download" in WHAT:

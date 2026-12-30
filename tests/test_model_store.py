@@ -3,7 +3,6 @@ import hashlib
 import socket
 import threading
 import time
-from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from types import SimpleNamespace
 
@@ -15,9 +14,9 @@ from yeddin.infrastructure.model_store import (
     ModelStoreError,
     PausedError,
     ensure_model,
-    ensure_models,
     intact,
-    remove_models,
+    look_for_room,
+    remove_former_models,
     sha256_of,
 )
 
@@ -165,24 +164,12 @@ def test_it_waits_until_the_internet_is_back(tmp_path, shaky, cable, caplog):
     assert sum("getaddrinfo" in line for line in caplog.messages) == 1, "a night without internet fills no log"
 
 
-def test_also_between_two_files(tmp_path, shaky, cable):
-    second = replace(shaky, filename="a/c.bin")
-    cable.back_after = 10
-
-    def progress(done, total):
-        cable.out = cable.out or (done == len(PAYLOAD) and not cable.lookups)
-
-    ensure_models((shaky, second), tmp_path, progress)
-    assert (tmp_path / "a" / "c.bin").read_bytes() == PAYLOAD
-    assert cable.lookups == 10
-
-
 def test_who_asks_without_internet_hears_it_at_once(tmp_path, shaky, cable):
     cable.out = True
     (tmp_path / "a").mkdir()
     (tmp_path / "a" / "b.bin.part").write_bytes(PAYLOAD[:9000])
     with pytest.raises(ModelStoreError, match="getaddrinfo"):
-        ensure_models((shaky,), tmp_path, lambda done, total: None)
+        ensure_model(shaky, tmp_path)
     assert (cable.lookups, (tmp_path / "a" / "b.bin.part").stat().st_size) == (1, 9000)
 
 
@@ -238,14 +225,14 @@ def test_nothing_is_downloaded_onto_a_disk_that_it_would_fill(tmp_path, shaky, m
     free = model_store._STAYS_FREE + len(PAYLOAD) - 1
     monkeypatch.setattr(model_store.shutil, "disk_usage", lambda _: SimpleNamespace(free=free))
     with pytest.raises(model_store.DiskFullError) as told:
-        ensure_models((shaky,), tmp_path, lambda done, total: None)
-    assert (told.value.needed, Shaky.asked) == (free + 1, [])
+        look_for_room(shaky, tmp_path)
+    assert told.value.needed == free + 1
     (tmp_path / "a").mkdir()
     (tmp_path / "a" / "b.bin.part").write_bytes(PAYLOAD[:9000])
-    ensure_models((shaky,), tmp_path, lambda done, total: None)
-    assert Shaky.asked[0] == 9000, "only what is still to come needs room"
+    look_for_room(shaky, tmp_path)  # only what is still to come needs room
+    ensure_model(shaky, tmp_path)
     monkeypatch.setattr(model_store.shutil, "disk_usage", lambda _: SimpleNamespace(free=0))
-    ensure_models((shaky,), tmp_path, lambda done, total: None)
+    look_for_room(shaky, tmp_path)
 
 
 def test_what_nobody_wants_any_more_leaves_nothing(tmp_path, shaky):
@@ -259,17 +246,12 @@ def test_what_nobody_wants_any_more_leaves_nothing(tmp_path, shaky):
     assert not list((tmp_path / "a").iterdir())
 
 
-def test_several_files_count_together(tmp_path, source):
-    digest = hashlib.sha256(PAYLOAD).hexdigest()
-    assets = tuple(ModelAsset("test", source.as_uri(), digest, f"m/{n}.bin", len(PAYLOAD)) for n in range(3))
-    calls = []
-    ensure_models(assets, tmp_path, lambda done, total: calls.append((done, total)))
-    assert calls[-1] == (3 * len(PAYLOAD), 3 * len(PAYLOAD))
-    assert [done for done, _ in calls] == sorted(done for done, _ in calls)
-    assert intact(assets, tmp_path)
-    (tmp_path / "m" / "1.bin").write_bytes(b"damaged")
-    assert not intact(assets, tmp_path)
-    assert not (tmp_path / "m" / "1.bin").exists()  # to be downloaded again
+def test_a_damaged_file_is_noticed_and_taken_away(tmp_path, shaky):
+    path = ensure_model(shaky, tmp_path)
+    assert intact(shaky, tmp_path)
+    path.write_bytes(b"damaged")
+    assert not intact(shaky, tmp_path)
+    assert not path.exists()  # to be downloaded again
 
 
 def test_a_download_that_yeddins_end_interrupts_keeps_what_it_has(tmp_path, shaky):
@@ -286,14 +268,14 @@ def test_a_download_that_yeddins_end_interrupts_keeps_what_it_has(tmp_path, shak
     assert Shaky.asked[0] == part
 
 
-def test_a_removed_model_leaves_nothing_and_the_others_stay(tmp_path, shaky):
-    ensure_model(shaky, tmp_path)
-    (tmp_path / "a" / "made from it").touch()
+def test_what_versions_before_1_9_2_had_downloaded_goes_away(tmp_path):
+    for name in ("parakeet-v3/encoder.int8.onnx", "nemotron-3.5/encoder.int8.onnx.part", "tinyasr/ar.tzf.gz"):
+        (tmp_path / name).parent.mkdir()
+        (tmp_path / name).touch()
     (tmp_path / "hand_landmarker.task").touch()
-    (tmp_path / "c").mkdir()
-    remove_models((shaky,), tmp_path)
-    assert {path.name for path in tmp_path.iterdir()} == {"hand_landmarker.task", "c"}
-    remove_models((shaky,), tmp_path)
+    remove_former_models(tmp_path)
+    assert {path.name for path in tmp_path.iterdir()} == {"hand_landmarker.task", "tinyasr"}
+    remove_former_models(tmp_path / "nowhere")
 
 
 class Stuck(BaseHTTPRequestHandler):
