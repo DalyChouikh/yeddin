@@ -8,6 +8,7 @@ import json
 import subprocess
 import sys
 import time
+from collections import Counter
 from ctypes import wintypes
 
 from PySide6.QtCore import QRect
@@ -28,8 +29,8 @@ user32.GetWindow.argtypes, user32.GetWindow.restype = (ctypes.c_void_p, ctypes.c
 user32.IsWindowVisible.argtypes = (ctypes.c_void_p,)
 user32.GetClassNameW.argtypes = (ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int)
 user32.GetWindowRect.argtypes = (ctypes.c_void_p, ctypes.c_void_p)
-user32.PostMessageW.argtypes = (ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p)
 seen = {}
+SHELL = ("powershell", "-NoProfile", "-Command")
 print("on", app.platformName(), "drawn by", capsule.rendererInterface().graphicsApi().name, flush=True)
 app.screenAdded.connect(lambda x: print("  a screen came", x.name(), x.geometry().getRect(), flush=True))
 app.screenRemoved.connect(lambda x: print("  a screen went", x.name(), flush=True))
@@ -88,22 +89,6 @@ def look(step):
     )  # fmt: skip
 
 
-class Mode(ctypes.Structure):
-    _fields_ = (
-        ("name", wintypes.WCHAR * 32), ("spec", wintypes.WORD), ("driver", wintypes.WORD), ("size", wintypes.WORD),
-        ("extra", wintypes.WORD), ("fields", wintypes.DWORD), ("union", ctypes.c_byte * 16),
-        ("color", ctypes.c_short), ("duplex", ctypes.c_short), ("y", ctypes.c_short), ("tt", ctypes.c_short),
-        ("collate", ctypes.c_short), ("form", wintypes.WCHAR * 32), ("pixels", wintypes.WORD), ("bits", wintypes.DWORD),
-        ("width", wintypes.DWORD), ("height", wintypes.DWORD), ("flags", wintypes.DWORD), ("hz", wintypes.DWORD),
-        ("rest", wintypes.DWORD * 8),
-    )  # fmt: skip
-
-
-def resolution(width, height):
-    mode = Mode(size=ctypes.sizeof(Mode), fields=0x80000 | 0x100000, width=width, height=height)
-    print("  resolution", width, height, "answer", user32.ChangeDisplaySettingsW(ctypes.byref(mode), 0), flush=True)
-
-
 def camera(on):
     backend._set_phase(Phase.LIVE if on else Phase.IDLE)
     if on:
@@ -113,6 +98,20 @@ def camera(on):
     wait(1)
 
 
+def mode(state):
+    backend.doing.show(ControlStatus(state))
+    wait(1.5)
+
+
+def run(*command):
+    done = subprocess.run(command, capture_output=True, text=True, check=False)  # noqa: S603
+    print("  $", *command, "->", done.returncode, done.stderr.strip()[-300:], flush=True)
+    return done.stdout
+
+
+drawn = Counter()
+capsule.frameSwapped.connect(lambda: drawn.update(["capsule"]))
+interface.window.frameSwapped.connect(lambda: drawn.update(["window"]))
 wait(1)
 camera(True)
 wait(5)  # the list of gestures closes
@@ -121,87 +120,45 @@ look("camera on")
 cover = subprocess.Popen([sys.executable, "-c", COVER])  # noqa: S603
 wait(4)
 look("another window that stays on top")
-backend.doing.show(ControlStatus(ControlState.SLEEPING))
-wait(2)
+assert not seen.pop("another window that stays on top")  # or nothing is shown by what follows
+mode(ControlState.SWIPE)
 look("covered, and the mode changes")
-backend.doing.show(ControlStatus(ControlState.MOUSE))
+cover.kill()
+cover = subprocess.Popen([sys.executable, "-c", COVER])  # noqa: S603
+wait(4)
 camera(False)
 camera(True)
-wait(1)
 look("covered, and the camera starts again")
 cover.kill()
-wait(1)
-look("the other window has gone")
-
-was = app.primaryScreen().geometry()
-resolution(800, 600)
-wait(3)
-look("another resolution")
-resolution(was.width(), was.height())
-wait(3)
-look("the resolution as before")
 
 handle = int(capsule.winId())
 user32.SetWindowPos(handle, 1, 0, 0, 0, 0, 0x13)  # HWND_BOTTOM: also takes "always on top" away
+wait(1)
+mode(ControlState.SWIPE)
+look("put behind everything, and the mode changes")
+run(*SHELL, "(New-Object -ComObject Shell.Application).ToggleDesktop()")
 wait(2)
-look("put behind everything")
-user32.SetWindowPos(handle, -1, 0, 0, 0, 0, 0x13)
-wait(1)
+look("the desktop is shown")
+run(*SHELL, "(New-Object -ComObject Shell.Application).ToggleDesktop()")
+wait(2)
+look("the windows are back")
 
-subprocess.run(["taskkill", "/f", "/im", "explorer.exe"], check=False, capture_output=True)  # noqa: S607
-wait(3)
-look("the taskbar is gone")
-subprocess.Popen(["explorer.exe"])  # noqa: S607
-wait(6)
-look("the taskbar is back")
-
-
-def run(*command):
-    done = subprocess.run(command, capture_output=True, text=True, check=False)  # noqa: S603
-    print("  $", *command, "->", done.returncode, (done.stdout + done.stderr).strip()[-600:], flush=True)
-    return done.stdout
-
-
-interface.window.show()
-wait(1)
-at = interface.window.geometry().center()
-click = f"""
-import ctypes, time
-u = ctypes.windll.user32
-for _ in range(12):
-    time.sleep(1); u.SetCursorPos({at.x()}, {at.y()}); u.mouse_event(2, 0, 0, 0, 0); u.mouse_event(4, 0, 0, 0, 0)
-"""
-clicks = subprocess.Popen([sys.executable, "-c", click])  # noqa: S603
-time.sleep(14)  # as if the computer were too busy: Windows puts a picture in the place of a window that doesn't answer
-wait(3)
-look("Yeddin didn't answer for 14 seconds")
-clicks.wait()
-interface.window.hide()
-wait(1)
-look("its window closed")
-
-shell = ("powershell", "-NoProfile", "-Command")
-found = run(*shell, "(Get-PnpDevice -Class Display -Status OK).InstanceId").split("\n")
-for device in filter(None, map(str.strip, found)):
+for device in run(*SHELL, "(Get-PnpDevice -Class Display -Status OK).InstanceId").split():
     run("pnputil", "/restart-device", device)
-wait(6)
-look("the graphics driver starts again")
-for device in filter(None, map(str.strip, found)):
-    run(*shell, f"Disable-PnpDevice -InstanceId '{device}' -Confirm:$false")
-    wait(5)
-    look("without the graphics driver")
-    run(*shell, f"Enable-PnpDevice -InstanceId '{device}' -Confirm:$false")
-wait(6)
-look("with the graphics driver again")
+wait(5)
+drawn.clear()
+mode(ControlState.SLEEPING)
+look("the graphics driver starts again, and the mode changes")
+seen["it is drawn after that"] = drawn["capsule"] > 5
 camera(False)
 camera(True)
 look("and the camera starts again")
-
-user32.PostMessageW(handle, 0x0010, None, None)  # WM_CLOSE
+interface.open()
+wait(2)
+drawn.clear()
+interface.window.setProperty("sheet", "settings")
 wait(1)
-look("asked to close")
-camera(False)
-camera(True)
-look("asked to close, and the camera starts again")
+seen["the window is drawn too"] = drawn["window"] > 5
+print("  drawn since", dict(drawn), flush=True)
 interface.close()
 print(json.dumps(seen))

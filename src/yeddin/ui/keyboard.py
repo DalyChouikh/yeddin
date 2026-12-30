@@ -396,6 +396,12 @@ class Keyboard(QObject):
             self._in_sight.start()
 
     @Slot()
+    def stay_above(self) -> None:
+        """Another window of Yeddin's has come up."""
+        if self.window.isVisible():
+            float_window(self.window)
+
+    @Slot()
     def _keep_in_sight(self) -> None:
         if self._layers is not None:
             self._layers.keep_in_sight()

@@ -60,6 +60,11 @@ def prepare() -> None:
     holding it, waits for the render thread to finish the frame: the app freezes. So Qt draws from the main thread.
     """
     os.environ["QSG_RENDER_LOOP"] = "basic"
+    if sys.platform == "win32":
+        # Qt asks the graphics card when to draw next. Once Windows has started the card's driver again, as it does
+        # when that hangs, no answer comes any more and no window is ever drawn again (docs/DIFFICULTIES.md,
+        # 2026-12-30). Without the question, a timer says when.
+        os.environ["QT_D3D_NO_VBLANK_THREAD"] = "1"
     QFont.insertSubstitution(TEXT_FONT, ARABIC_FONT)  # letters that the first one doesn't have
     if sys.platform == "linux" and os.environ.get("DISPLAY"):
         # Wayland lets no window choose its place or stay on top, which the overlay needs; X11 windows still may, also
@@ -107,6 +112,7 @@ class Interface:
         self.title_bar = TitleBar(self.window)
         self.overlay = Overlay(self.backend, self.island)
         self.keyboard = Keyboard(self.backend, self.packs, lambda model: self._load("Keyboard.qml", keys=model))
+        self.overlay.raised.connect(self.keyboard.stay_above)
         self._hotkey = GlobalHotkey(settings.control.hotkey, self.backend)
         self._hotkey.activated.connect(self.backend.toggle_control)
         self._hotkey.register()

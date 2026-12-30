@@ -57,14 +57,14 @@ def test_nothing_is_left_once_the_camera_is_off(seen):
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="about what Windows and its programs do")
-def test_what_other_programs_do_to_the_capsule(capsys):
+def test_the_capsule_comes_back_whatever_happened_to_it():
+    """Another program's window over it, the desktop shown, the graphics driver started again."""
     if not os.environ.get("YEDDIN_DESKTOP_TESTS"):
         pytest.skip("opens windows; set YEDDIN_DESKTOP_TESTS=1 to run it")
     script = [sys.executable, str(Path(__file__).with_name("overlay_windows.py"))]
     env = _of_the_desktop()
-    ended = subprocess.run(script, capture_output=True, text=True, env=env, timeout=240, check=False)  # noqa: S603
-    with capsys.disabled():
-        print(ended.stdout, ended.stderr[-3000:])
+    ended = subprocess.run(script, capture_output=True, text=True, env=env, timeout=120, check=False)  # noqa: S603
+    print(ended.stdout, ended.stderr[-3000:])
     assert ended.returncode == 0
     seen = json.loads(ended.stdout.splitlines()[-1])
     assert [step for step, there in seen.items() if not there] == []
