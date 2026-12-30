@@ -24,6 +24,10 @@ interface = Interface(Settings(interface=InterfaceSettings(stay_explained=True))
 backend, capsule = interface.backend, interface.island
 user32 = ctypes.WinDLL("user32")
 user32.SetWindowPos.argtypes = (ctypes.c_void_p, ctypes.c_void_p, *[ctypes.c_int] * 4, ctypes.c_uint)
+user32.GetWindow.argtypes, user32.GetWindow.restype = (ctypes.c_void_p, ctypes.c_uint), ctypes.c_void_p
+user32.IsWindowVisible.argtypes = (ctypes.c_void_p,)
+user32.GetClassNameW.argtypes = (ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int)
+user32.GetWindowRect.argtypes = (ctypes.c_void_p, ctypes.c_void_p)
 user32.PostMessageW.argtypes = (ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p)
 seen = {}
 COVER = """
@@ -46,6 +50,20 @@ def wait(seconds):
         time.sleep(0.005)
 
 
+def above():
+    """The windows over the capsule, the uppermost last."""
+    found, window = [], user32.GetWindow(int(capsule.winId()), 3)  # GW_HWNDPREV
+    while window and len(found) < 60:
+        if user32.IsWindowVisible(window):
+            name = ctypes.create_unicode_buffer(64)
+            user32.GetClassNameW(window, name, 64)
+            r = wintypes.RECT()
+            user32.GetWindowRect(window, ctypes.byref(r))
+            found.append(f"{name.value} {r.left},{r.top},{r.right},{r.bottom}")
+        window = user32.GetWindow(window, 3)
+    return found
+
+
 def look(step):
     """Is the capsule's dark face on the screen, in the corner where it belongs?"""
     screen = app.primaryScreen()
@@ -53,13 +71,14 @@ def look(step):
     area = QRect(corner.right() - 79, corner.bottom() - 71, 40, 40)
     picture = screen.grabWindow(0, area.x(), area.y(), area.width(), area.height()).toImage()
     points = [picture.pixelColor(x, y) for x in range(0, picture.width(), 4) for y in range(0, picture.height(), 4)]
+    beside = screen.grabWindow(0, corner.right() - 480, corner.bottom() - 20, 4, 4).toImage().pixelColor(1, 1).name()
     dark = sum(18 <= c.red() <= 60 and c.red() <= c.green() <= c.blue() <= c.red() + 16 for c in points)
     seen[step] = dark * 4 > len(points)
     print(
         step, "SEEN" if seen[step] else "NOT SEEN", f"dark {dark} of {len(points)}", points[0].name(),
         "visible", capsule.isVisible(), "wanted", capsule.property("wanted"), "exposed", capsule.isExposed(),
         "at", capsule.geometry().getRect(), "screen", screen.geometry().getRect(), corner.getRect(),
-        "edges", interface.overlay.edges.shown is not None, flush=True,
+        "edges", interface.overlay.edges.shown is not None, "beside it", beside, "above it", above(), flush=True,
     )  # fmt: skip
 
 
