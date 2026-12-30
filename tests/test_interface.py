@@ -35,6 +35,8 @@ from yeddin.domain.gestures import Pose
 from yeddin.domain.hand import Handedness, TrackingResult
 from yeddin.domain.ports import ControlNotAllowedError, FrameSourceError, MouseButton, SystemKey
 from yeddin.ui import backend as backend_module
+from yeddin.ui import keyboard as keyboard_module
+from yeddin.ui import overlay as overlay_module
 from yeddin.ui import packs
 from yeddin.ui import worker as worker_module
 from yeddin.ui.app import Interface, in_sight, prepare
@@ -692,6 +694,23 @@ def test_the_edges_follow_the_mode_and_the_capsule_stays_as_long_as_the_camera_r
     b._set_phase(Phase.STOPPING)
     wait(450)
     assert not island.isVisible()
+
+
+def test_the_capsule_comes_up_again_with_every_new_mode_and_the_keyboard_stays_above_it(interface, monkeypatch):
+    b, up = interface.backend, []
+    monkeypatch.setattr(overlay_module, "float_window", lambda w: up.append(w) if w is interface.island else None)
+    monkeypatch.setattr(keyboard_module, "float_window", up.append)
+    b._set_phase(Phase.STARTING)
+    b.show(packet(ControlStatus(MOUSE)))
+    wait(450)
+    assert up == [interface.island]
+    b.show(packet(ControlStatus(MOUSE, Pose.OPEN_PALM, 0.5, SWIPE)))
+    assert up == [interface.island], "the same mode: it would lie over the menus of the taskbar"
+    interface.keyboard.toggle()
+    wait(450)
+    up.clear()
+    b.show(packet(ControlStatus(SLEEPING)))
+    assert up == [interface.island, interface.keyboard.window]
 
 
 # ---------------------------------------------------------------------------------------------------- the files

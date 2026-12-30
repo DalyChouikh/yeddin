@@ -1721,3 +1721,26 @@ On everything else (the six files as they are, the 419 swipes made one at a time
 **It isn't solved** for people who bring the hand back as fast as they flick. Neither speed, length nor the model tells the two apart there. And the rest is made up: no recording of someone just using Yeddin exists yet.
 
 **Tried and dropped:** a pace learned for each side as up and down have it (it found more small flicks, but counted 17 to the left in the steps where the three people flick to the right, instead of 6), a line at 0.8 (in an earlier form: 18 flicks back on purpose lost instead of 11), and home staying without looking at the speed (it lost half of the new people's flicks to the right, because one wrong swipe left home on the wrong side).
+
+## 2026-12-30 · The capsule vanished from the desktop (1.9.2)
+
+**What was reported.** The capsule in the corner of the desktop was gone while the camera ran, perhaps after the computer had stood still for a moment. The log had no error. Stopping and starting the camera didn't bring it back.
+
+**What was tried,** on GitHub's Windows Server 2025, with Yeddin's real windows and pictures of the real screen:
+
+| What happened | The capsule before | Now |
+|---|---|---|
+| The graphics driver starts again, then the mode changes | an old picture that never changes | there |
+| … and the camera stops and starts | not there | there |
+| Another program's window that stays on top lies over it, then the mode changes or the camera starts again | stays covered | there |
+| It loses "always on top", then the mode changes | behind the other windows | there, and on top again |
+| The desktop is shown | there | there |
+| Another resolution, the taskbar starts again, Yeddin doesn't answer for 14 seconds | there | not tried again |
+
+**The graphics driver.** Windows starts it again when it hangs, and when it is updated. Since 6.9, Qt asks the graphics card when to draw next (`QDxgiVSyncService`). After the restart it waits for a card that is no longer there. It says so only in a warning that nobody sees ("Failed to find adapter"), and from then on each window draws one picture at most: 0 or 1 where there were 59. Yeddin's own window can stop in the same way. With `QT_D3D_NO_VBLANK_THREAD=1`, a timer says when to draw, as in older versions of Qt, and every window goes on. It is as smooth: 62 pictures against 59 while the capsule opens, 213 and 172 against 205 and 160 with both windows moving, on a computer without a graphics card.
+
+**Other windows.** Of the windows that stay on top, the last one to come up is the highest. The keyboard already looked after itself, the capsule didn't. Now it comes up whenever it appears and with each new mode, and the keyboard comes up over it. It doesn't do so every second as the keyboard does: it takes no clicks, and it would lie over the menus of the taskbar, which open in the same corner.
+
+**What isn't known:** which of the two it was on the author's computer. The coloured edges are drawn without the graphics card, so they stay when the driver was the reason. The log now says when the capsule comes and goes, and when the main screen changes.
+
+**A test that said nothing.** The first run saw the capsule after every step. It had drawn on Qt's own invisible screen, as the other tests do. The test now fails unless the window that is meant to cover the capsule really does.

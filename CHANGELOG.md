@@ -9,6 +9,7 @@ What changed in each version, for the people who use Yeddin. The section of a ve
 - **Coming back doesn't count:** a hand that comes back slowly after "next" no longer goes to the previous one, also when it rested there for a while.
 - **One mistake stays one.** A swipe that nobody made could be followed by more, for up to a minute.
 - **Downloads go on by themselves** when the internet comes back, and say so while they wait.
+- **The status in the corner stays.** On Windows, it could vanish until Yeddin was started again: when the graphics driver had hung for a moment, or under another program's window.
 - **A tooltip** no longer stays when you close the settings.
 
 ## 1.9.1
