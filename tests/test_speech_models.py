@@ -73,7 +73,7 @@ SENTENCES = {
 SAID = {
     "en": "Ask not what your country can do for you, ask what you can do for your country.",
     "fr": "Ne vous demandez pas ce que votre pays peut faire pour vous. Demandez-vous plutôt ce que vous pouvez faire",
-    "ar": "لا تسأل ماذا",  # it loses words of the rest, not the same ones on every processor
+    "ar": "لا تسأل ماذا",  # the rest is hard to understand, and differs from processor to processor
 }
 
 

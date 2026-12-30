@@ -1749,7 +1749,7 @@ On everything else (the six files as they are, the 419 swipes made one at a time
 
 **The idea.** Telegram published TinyASR in December: small speech models, and an engine for them in Rust that needs nothing else, both under Apache 2.0. The question was whether they can replace the two models of 672 and 682 MB, and whether they understand Tunisian.
 
-**Measured in the whole app,** from the microphone's sound to the written text. Words wrong, on sentences that neither model was chosen with, except for the first 40 of each language:
+**Measured in the whole app,** from the microphone's sound to the written text. In percent of the words that are wrong, except for the single words:
 
 | | Before | TinyASR |
 |---|---|---|
@@ -1763,21 +1763,21 @@ On everything else (the six files as they are, the 419 swipes made one at a time
 | 200 single French words cut out of sentences (Spoken Words): right | 38 | 40 |
 | Download for one language | 672 or 682 MB | 31 to 33 MB |
 | Memory while in use, on top of the hand tracker: Windows | 785 to 960 MB | 52 to 68 MB |
-| 10 s of speech, on two cores | 0.5 s | 0.2 s |
+| 10 s of speech | 0.5 s on three cores | 0.2 s on two |
 
 The Arabic figures of the old model are the earlier ones, for the model alone. The text is there 0.7 to 1.1 s after the last sound, much as before, because most of that is the pause that ends a phrase. The hand is followed as fast while somebody speaks.
 
 **What it costs** is about two more wrong words in a hundred in English and French. The author decided for the small models all the same: more people will download 33 MB than 672, and more computers have the memory.
 
 **Mistakes on the way, and what helped.**
-- **"Stop" gave nothing.** The first version had been measured with sentences only, and there it was fine. Of 200 single words, 113 came out empty; the engine's makers note that the model "goes blank on some short sentences". One sentence of 160 that started abruptly stayed empty too. Half a second of silence before each phrase brings most of them back, and if nothing comes at all, the model hears the phrase twice in a row. Chosen on 200 words, tried on 300 others: 137 right with neither, 227 with the silence, 256 with both. On sentences the silence changes nothing beyond chance. 200 recordings of noise still give no text.
+- **"Stop" gave nothing.** The first version had been measured with sentences only, and there it was fine. Of 200 single words, 113 came out empty; the engine's makers note that the model "goes blank on some short sentences". A very quiet sentence stayed empty too. Half a second of silence before each phrase brings most of them back, and if nothing comes at all, the model hears the phrase twice in a row. Chosen on 200 words, tried on 300 others: 137 right with neither, 227 with the silence, 256 with both. On sentences the silence changes nothing beyond chance. None of 200 recordings of noise gets as far as the model.
 - **The engine looks for speech by itself,** after Yeddin has done so already, and sometimes dropped a phrase. It can't run without a detector, so it gets one that always says yes.
 - **"..."** The English model writes it where a sentence goes on after a pause. It is taken out, and if the next phrase begins with a small word, that loses its capital.
 - **A microphone that is set very low** made most words wrong. Each phrase is brought to the same loudness first. At ordinary loudness that changes nothing.
-- **One pack for a language, not one for all:** of the four with English, `en-ru-uk` understood it best (8.3% of the words wrong in 160 sentences; the others 9.9 to 10.7%, measured with the engine alone). Arabic is told to expect Tunisian (`ar-TN`), which was never worse with standard Arabic. Other dialects weren't measured.
+- **Four packs know English.** `en-ru-uk` understood it best: 6.6% of the words wrong in the first 40 sentences against 8.4% (`en-es-it-pt`), 8.3% in the other 160 against 9.9% (`en-fa`) and 10.7% (`en-km`), all with the engine alone. Arabic is told to expect Tunisian (`ar-TN`), which was never worse with standard Arabic. Other dialects weren't measured.
 
 **The engine is a library built from source.** There is no official one to download. `installer/speech_engine.py` builds it for all three systems on Linux, always the same to the last byte: the date in Windows' file and the random number in the Mac's are replaced. GitHub builds it again whenever it changes and compares, so that anybody can see that what lies in the repository is what the source gives. It has no code for the network. With it, sherpa-onnx and ONNX Runtime are out of the app.
 
 **Tried and left:** the engine's way of writing while one is still speaking. It takes ten times the work, and in natural speech its text is final only after up to 20 s. A wider search (8 instead of 4) brought nothing.
 
-**What isn't known:** English spoken with an accent, and French spoken freely. Both test sets are read sentences. In one Arabic sentence that the old model got nearly right, the new one lost several words.
+**What isn't known:** English spoken with an accent, and French spoken freely. Both test sets are read sentences.
