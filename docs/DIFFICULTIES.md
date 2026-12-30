@@ -1781,3 +1781,13 @@ The Arabic figures of the old model are the earlier ones, for the model alone. T
 **Tried and left:** the engine's way of writing while one is still speaking. It takes ten times the work, and in natural speech its text is final only after up to 20 s. A wider search (8 instead of 4) brought nothing.
 
 **What isn't known:** English spoken with an accent, and French spoken freely. Both test sets are read sentences.
+
+## 2026-12-30 · Asleep in the middle of a sentence (1.9.2)
+
+**What went wrong.** In mouse mode, Yeddin sleeps when no hand has been in the picture for 2.5 s. Whoever dictates lowers the hand: after 2.5 s the keyboard went, and with it the microphone and the sentence being said. The author noticed it in use. No test had, because they all spoke to the keyboard without a hand to lower.
+
+**A second way to the same loss.** A hand that comes to rest open and still, but in the picture, changes to swipe mode after 1.2 s, where there is no keyboard either.
+
+**Now:** while the microphone is open or the last phrase is being written, neither counts. The end was there already: after 20 s without speech the microphone closes by itself, and then the usual 2.5 s begin. A hand that still rests open at that moment doesn't act until it has moved.
+
+**Checked** with everything real but the hand and the voice: sentences 10 s apart, with no hand or with one resting open, were all written. Without the change, the same tests lose all of them.

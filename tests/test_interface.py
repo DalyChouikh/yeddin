@@ -25,11 +25,13 @@ from PySide6.QtQuick import QQuickItem
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
+from test_gesture_control import Rig
 from yeddin import __version__
 from yeddin.application.engine import FrameResult
 from yeddin.application.gesture_control import ControlState, ControlStatus
 from yeddin.application.practice import STEPS
 from yeddin.application.session import SessionFrame
+from yeddin.application.voice_typing import VoiceTyping
 from yeddin.core.settings import ControlSettings, InterfaceSettings, Settings
 from yeddin.domain.gestures import Pose
 from yeddin.domain.hand import Handedness, TrackingResult
@@ -715,6 +717,73 @@ def test_the_capsule_comes_up_again_with_every_new_mode_and_the_keyboard_stays_a
     up.clear()
     b.show(packet(ControlStatus(SLEEPING)))
     assert up == [interface.island, interface.keyboard.window]
+
+
+class PaperVoice:
+    """A microphone that gives what the test says, and a detector and a model that take every sound for a word."""
+
+    megabytes, piece = 33, 512
+
+    def is_there(self):
+        return True
+
+    def start(self, heard):
+        self.say = heard
+
+    def stop(self): ...
+
+    def reset(self): ...
+
+    def close(self): ...
+
+    def read(self, sound):
+        return "Hello." if len(sound) > self.piece else float(sound.any())
+
+
+@pytest.fixture
+def spoken(app):
+    """The keyboard for a text field in mouse mode, its microphone open, and all that decides about both: only the
+    hand and the voice aren't real."""
+    speech, typed, rig = PaperVoice(), [], Rig()
+    i = Interface(ENGLISH, lambda _: None, speech={"en": speech})
+    i.keyboard.model._output = SimpleNamespace(type=typed.append, tap=typed.append, close=lambda: None)
+    i.keyboard.model._voice._build = lambda loads, **tells: VoiceTyping(speech, speech, {"en": lambda: speech}, **tells)
+    i.backend._worker = SimpleNamespace(set_speaking=rig.ctrl.set_speaking, frame_consumed=lambda: None)
+    i.backend._set_phase(Phase.STARTING)
+    rig.after = lambda status: i.backend.show(packet(status))
+    rig.to_mouse()
+    i.keyboard._open()
+    i.keyboard.model.press("voice", "")
+    wait(50)
+    assert (i.keyboard.shown, i.keyboard.model._voice.state) == (True, "listening")
+    yield SimpleNamespace(rig=rig, keyboard=i.keyboard, voice=i.keyboard.model._voice, speech=speech, typed=typed)
+    i.backend._worker = None
+    i.close()
+
+
+def say(speech, seconds=1.0):
+    speech.say(np.full(round(seconds * 16_000), 0.1, np.float32))
+    speech.say(np.zeros(16_000, np.float32))
+
+
+@pytest.mark.parametrize("pose", [None, Pose.OPEN_PALM])
+def test_what_is_said_is_written_while_the_hand_is_down_or_rests(spoken, pose):
+    for _ in range(3):
+        spoken.rig.hold(pose or Pose.NONE, 10, hand=pose is not None)
+        say(spoken.speech)
+        wait(50)
+    assert spoken.typed == ["Hello.", " Hello.", " Hello."]
+    assert (spoken.keyboard.shown, spoken.voice.state) == (True, "listening")
+
+
+def test_after_a_long_silence_the_microphone_closes_and_then_yeddin_sleeps(spoken):
+    say(spoken.speech)
+    spoken.speech.say(np.zeros(21 * 16_000, np.float32))
+    wait(100)
+    assert (spoken.typed, spoken.voice.state, spoken.keyboard.shown) == (["Hello."], "off", True)
+    assert spoken.rig.gone(0.9).state is MOUSE
+    assert spoken.rig.gone(0.3).state is SLEEPING
+    assert not spoken.keyboard.shown
 
 
 # ---------------------------------------------------------------------------------------------------- the files

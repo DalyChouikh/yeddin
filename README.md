@@ -60,7 +60,7 @@ The app isn't signed with a paid certificate, so Windows may say *Windows protec
 
 **Ctrl+Alt+G** switches control off and on from any app. **Closing the window** leaves Yeddin running beside the clock: click its icon to open it, right-click it to quit. If you'd rather have the X quit, choose that in the settings, under Close button.
 
-**To type,** click into a text field with your hand. A keyboard appears, in English, French or Arabic: pinch its keys, and hold a letter for its accents. Or pinch the microphone and speak: Yeddin writes it without the "um"s, and your voice never leaves the computer. You choose which languages to download for that, there or in the settings. Some programs don't say when a text field was clicked; for those, right-click Yeddin's icon beside the clock and choose **Show the keyboard**.
+**To type,** click into a text field with your hand. A keyboard appears, in English, French or Arabic: pinch its keys, and hold a letter for its accents. Or pinch the microphone and speak: Yeddin writes it without the "um"s, you can lower your hand meanwhile, and your voice never leaves the computer. You choose which languages to download for that, there or in the settings. Some programs don't say when a text field was clicked; for those, right-click Yeddin's icon beside the clock and choose **Show the keyboard**.
 
 **When a new version is out,** Yeddin tells you. You can also right-click its icon beside the clock and choose **Check for updates**. Run the new setup without removing anything: it takes the old version's place, and your settings stay.
 

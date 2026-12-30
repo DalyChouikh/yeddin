@@ -5,7 +5,8 @@ States
 - SLEEPING: waiting. Holding an open palm for ``wake_hold_s`` goes to mouse mode.
 - MOUSE: the hand moves the cursor, pinches click and drag (``CursorControl``). A V sign moved up or down scrolls.
   Holding an open palm still for ``switch_hold_s`` goes to swipe mode. The hand gone for ``sleep_after_s`` puts
-  Yeddin to sleep.
+  Yeddin to sleep. Neither happens while somebody speaks to the keyboard (``set_speaking``): it needs mouse mode, and
+  whoever speaks lowers the hand or lets it rest.
 - SWIPE: the cursor stays where it is. Pinching takes hold of the page, as a finger on a phone: it follows the hand,
   a flick keeps it going, and a pinch flicked sideways changes track. A swipe made pointing goes to the next or the
   previous video (up/down: ``swipe_notches`` wheel notches) or track (left/right), and a quick pinch in one place plays
@@ -224,7 +225,8 @@ class _Tap:
 
 
 class GestureController:
-    """Not thread-safe except ``set_enabled`` and ``go_to``: call ``update``/``close`` from the tracking thread only."""
+    """Not thread-safe except ``set_enabled``, ``set_speaking`` and ``go_to``: call ``update``/``close`` from the
+    tracking thread only."""
 
     def __init__(
         self,
@@ -262,6 +264,8 @@ class GestureController:
         self._requested_enabled = threading.Event()
         if settings.enabled_on_start:
             self._requested_enabled.set()
+        self._speaking = threading.Event()
+        self._spoke_at = -math.inf
         self._state = ControlState.DISABLED
         self._hold = _Hold(settings.hold_grace_s)
         self._speed = Speed(_SPEED_WINDOW_S, _SPEED_MIN_FRAMES)
@@ -279,6 +283,17 @@ class GestureController:
             self._requested_enabled.set()
         else:
             self._requested_enabled.clear()
+
+    def set_speaking(self, speaking: bool) -> None:
+        """Thread-safe: whether somebody speaks to the keyboard."""
+        if speaking:
+            self._speaking.set()
+        else:
+            self._speaking.clear()
+
+    @property
+    def speaking(self) -> bool:
+        return self._speaking.is_set()
 
     def go_to(self, state: ControlState) -> None:
         """Thread-safe: be in ``state`` from the next ``update`` on, without a gesture (the practice needs it)."""
@@ -298,6 +313,8 @@ class GestureController:
         if self._state is ControlState.DISABLED:
             return ControlStatus(ControlState.DISABLED)
 
+        if self.speaking:
+            self._spoke_at = now
         hand = self._dominant(tracking.hands)
         self._other_hand.update(now, self._other(tracking.hands) if self._awake else None)
         if self._scroll.coast(now):
@@ -365,6 +382,8 @@ class GestureController:
             self._fist_still_since = min(self._fist_still_since, now)
         moving_palm = self._awake and seen is Pose.OPEN_PALM and not still
         self._hold.update(now, Pose.NONE if moving_palm else seen)  # a moving palm doesn't count towards a switch
+        if self.speaking and self._state is ControlState.MOUSE and self._hold.pose is Pose.OPEN_PALM:
+            self._hold.used, self._hold.switched_at = True, None  # it rests, also a moment after the last word
 
     def _goal(self, now: float, pose: Pose) -> tuple[ControlState | SystemKey | None, float]:
         """What the held pose leads to, if anything, and how far it has come (it happens at 1)."""
@@ -410,7 +429,7 @@ class GestureController:
         if gone > _LOST_S:
             self._cursor.lose_hand()
             self._pinch.reset()
-        if self._state is ControlState.MOUSE and gone > self._s.sleep_after_s:
+        if self._state is ControlState.MOUSE and min(gone, now - self._spoke_at) > self._s.sleep_after_s:
             self._enter(ControlState.SLEEPING)
         return self._status(now)
 

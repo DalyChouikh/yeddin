@@ -71,6 +71,11 @@ class VoiceKey(QObject):
     deaf = Property(bool, lambda self: self._state == "listening" and not self._spoken, notify=changed)
 
     @property
+    def busy(self) -> bool:
+        """What is being said, or was just said, is still to be written."""
+        return self._state in ("opening", "listening", "writing")
+
+    @property
     def _pack(self) -> Pack | None:
         return self._packs.of(self._language)
 
@@ -162,7 +167,7 @@ class VoiceKey(QObject):
         self.end()
 
     def _open(self) -> None:
-        self._state = "opening"
+        self._go("opening")
         with_microphone_access(self, self._start)
 
     @Slot(bool)

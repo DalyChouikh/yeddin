@@ -144,6 +144,39 @@ def test_an_open_palm_kept_up_after_the_switch_puts_either_mode_to_sleep():
         assert rig.hold(Pose.OPEN_PALM, 0.6).state is ControlState.MOUSE
 
 
+def test_whoever_speaks_may_lower_the_hand_or_rest_it():
+    rig = Rig()
+    rig.to_mouse()
+    rig.ctrl.set_speaking(True)
+    assert rig.gone(60).state is ControlState.MOUSE
+    assert rig.hold(Pose.OPEN_PALM, 5.0).state is ControlState.MOUSE
+    assert rig.gone(5.0).state is ControlState.MOUSE
+    rig.ctrl.set_speaking(False)
+    assert rig.gone(0.9).state is ControlState.MOUSE, "from then on, there is as much time as ever"
+    assert rig.gone(0.3).state is ControlState.SLEEPING
+
+    rig = Rig()
+    rig.to_mouse()
+    rig.ctrl.set_speaking(True)
+    rig.hold(Pose.OPEN_PALM, 3.0)
+    rig.ctrl.set_speaking(False)
+    assert rig.hold(Pose.OPEN_PALM, 3.0).state is ControlState.MOUSE, "a hand at rest doesn't act once it is quiet"
+    rig.hold(Pose.POINT, 0.3)
+    assert rig.hold(Pose.OPEN_PALM, 0.6).state is ControlState.SWIPE
+
+
+def test_speaking_changes_nothing_in_the_other_modes():
+    rig = Rig()
+    rig.ctrl.set_speaking(True)  # the keyboard from the menu can be used with the mouse while Yeddin sleeps
+    assert rig.gone(3.0).state is ControlState.SLEEPING
+    rig.to_mouse()
+    rig.ctrl.set_speaking(False)
+    assert rig.hold(Pose.OPEN_PALM, 0.6).state is ControlState.SWIPE
+    rig.ctrl.set_speaking(True)
+    rig.hold(Pose.POINT, 0.3)
+    assert rig.hold(Pose.OPEN_PALM, 0.6).state is ControlState.MOUSE
+
+
 def test_the_palm_that_wakes_does_not_go_on_to_sleep():
     rig = Rig()
     assert rig.hold(Pose.OPEN_PALM, 5.0).state is ControlState.MOUSE

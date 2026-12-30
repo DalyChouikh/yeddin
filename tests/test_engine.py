@@ -116,7 +116,9 @@ def test_other_settings_change_which_hand_is_looked_for():
         SimpleNamespace(
             mouse_hand=hand,
             enabled=True,
+            speaking=False,
             set_enabled=lambda _: None,
+            set_speaking=lambda _: None,
             close=lambda: None,
             update=lambda _: ControlStatus(ControlState.MOUSE),
         )
