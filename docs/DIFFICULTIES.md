@@ -1696,3 +1696,28 @@ Three people recorded themselves at home, on their own computers, with a small p
 **It isn't solved.** Three in four quick flicks of the three people are still missed. Downwards, none of 47 was understood: these flicks are often only half a palm long, and the model gives most of them a chance under 0.1, so a lower bar wouldn't help. The author's recordings helped to find what to draw, and the three people's to choose among eleven trainings, so other new people may do a little worse than this table.
 
 **Tried and dropped:** training from scratch with the drawings (17 swipes nobody made in 11 minutes of strangers; 1.9.1 has 2, this one 1), a stricter bar for the model, drawings without the waving arm (then real flicks down were lost), and counting strangers' other movements once instead of five times (13 instead of 1). The new networks alone understood more (59 of 171), but saw 14 swipes nobody made in the 44.6 minutes. So each weight goes only 80% of the way to them.
+
+## 2026-12-30 · Left counted by itself after a swipe to the right (1.9.2)
+
+**What was reported.** Swiping felt worse, and to the left it was too sensitive.
+
+**Why.** While a hand points or moves freely, the older recordings hold 5 unasked swipes to the left, the same 5 in both versions, and no pattern in them; the six new files hold none. In all of the new ones, though, the hand comes back within 0.7 seconds (one flick of 136 stayed longer, 1.6 s). In use, people look at what the swipe did before they bring the hand back. So the same real flicks were played with a rest added where the hand is furthest: the last picture repeated for 2.5 seconds, trembling a little. Then nearly every way back counted as a swipe. After 2 seconds out there, the hand was taken to live there, so the way back began from home. For flicks to the left it was the same, to the right. Whoever swipes mostly to the right sees swipes to the left.
+
+This was known since 2026-12-25 and left open, because "movement alone can't tell that from a hand that moved on and swipes on purpose". Its speed can, for most people: the author's ways back have about 0.6 times the speed of the flick before them, 48 of 52 less than 0.8.
+
+**What changed.** After a swipe to the side, home stays where it was until the hand has come back, for up to 30 seconds. If the hand has rested out there, a stroke back counts only with 0.7 times the speed of the swipe that took it there. Then home is out there. So everyone is measured by their own last swipe, and nothing waits.
+
+| Real flicks to the side, a rest of 2.5 s added at the far end | 1.9.1 | Before | Now |
+|---|---|---|---|
+| The author, 53 flicks: ways back that counted | 50 | 46 | 7 |
+| Two of the three new people, 66 flicks: ways back that counted | 24 | 40 | 24 |
+| Flicks that counted, of all 119 | 83 | 99 | 97 |
+| A flick back on purpose from out there, 94: counted | | 79 | 68 |
+
+On everything else (the six files as they are, the 419 swipes made one at a time, the screen recordings, the strangers) not one swipe changed.
+
+**What it costs.** Someone who swipes one way, stays there for 2 seconds and then flicks back on purpose, slowly, is taken to be coming back: 11 of 94, four of them the author's.
+
+**It isn't solved** for people who bring the hand back as fast as they flick. Neither speed, length nor the model tells the two apart there. And the rest is made up: no recording of someone just using Yeddin exists yet.
+
+**Tried and dropped:** a pace learned for each side as up and down have it (it found more small flicks, but counted 17 to the left in the steps where the three people flick to the right, instead of 6), a line at 0.8 (in an earlier form: 18 flicks back on purpose lost instead of 11), and home staying without looking at the speed (it lost half of the new people's flicks to the right, because one wrong swipe left home on the wrong side).

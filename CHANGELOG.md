@@ -6,7 +6,7 @@ What changed in each version, for the people who use Yeddin. The section of a ve
 
 **Flicks of the finger count more often.** Yeddin knew swipes of the wrist and the arm, and missed most flicks of the finger alone. From people it had never seen, it now understands twice as many. It still misses many, above all downwards: a flick of the wrist works best.
 
-- **Coming back doesn't count:** a hand that swings back slowly after "next" no longer goes to the previous one.
+- **Coming back doesn't count:** a hand that comes back slowly after "next" no longer goes to the previous one, also when it rested there for a while.
 - **One mistake stays one.** A swipe that nobody made could be followed by more, for up to a minute.
 - **Downloads go on by themselves** when the internet comes back, and say so while they wait.
 - **A tooltip** no longer stays when you close the settings.
