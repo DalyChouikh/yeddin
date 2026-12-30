@@ -23,8 +23,8 @@ from yeddin.ui.packs import Pack, Packs
 
 log = logging.getLogger(__name__)
 
-#: A speech model takes 110 MB of memory, so it goes soon after its last use. Loading it again takes half a second,
-#: which passes while the user already speaks.
+#: A speech model takes up to 100 MB of memory, so it goes soon after its last use. Loading it again takes half a
+#: second, which passes while the user already speaks.
 _KEEP_MS = 60_000
 _PROBLEM_MS = 6_000
 _LOUD = 0.12  # the loudness of a voice near the microphone

@@ -17,13 +17,14 @@ from typing import Any
 
 import numpy as np
 
-from yeddin.domain.ports import Samples
+from yeddin.domain.ports import RATE, Samples
 
 _FOLDER = Path(__file__).parent / "native"
 _NAMES = {"win32": "tinyasr.dll", "darwin": "libtinyasr.dylib"}
 #: More of them hardly help: 0.22 s for a sentence of 10 s with one, 0.17 with two, 0.15 with three.
 _THREADS = 2
 _LOUDNESS = 0.06  # of every phrase: a very quiet microphone made most of the words wrong
+_QUIET = np.zeros(RATE // 2, np.float32)
 #: The numbers that the engine expects of a detector of speech, and how many of each.
 _DETECTOR = {
     "stft.forward_basis_buffer": 258 * 256,
@@ -45,7 +46,7 @@ _DETECTOR = {
 
 
 class TinyAsrTranscriber:
-    """Implements the ``Transcriber`` port. Loading takes half a second, and 110 MB of memory."""
+    """Implements the ``Transcriber`` port. Loading takes half a second. It needs less than 100 MB of memory."""
 
     def __init__(self, pack: Path, language: str) -> None:
         self._engine, self._language = library(), language.encode()
@@ -57,10 +58,21 @@ class TinyAsrTranscriber:
         self._engine.tinyasr_set_threads(self._models, _THREADS)
 
     def read(self, speech: Samples) -> str:
-        if self._models is None:
+        """Without quiet before them, half of the English and French words said on their own stayed empty. Half of
+        the English ones that still do are understood when it hears them twice."""
+        if self._models is None or not len(speech):
             return ""
-        level = float(np.sqrt(np.mean(np.square(speech)))) if len(speech) else 0.0
-        sound = np.ascontiguousarray(speech * (_LOUDNESS / max(level, 1e-6)), np.float32)
+        level = float(np.sqrt(np.mean(np.square(speech))))
+        sound = speech * (_LOUDNESS / max(level, 1e-6))
+        words = self._words(_QUIET, sound)
+        if not words:
+            words, again = self._words(_QUIET, sound, _QUIET, sound), (len(_QUIET) * 1.5 + len(sound)) / RATE
+            words = [word for word in words if word["start"] < again] or words
+        return " ".join(word["text"] for word in words)
+
+    def _words(self, *sounds: Samples) -> list[dict[str, Any]]:
+        """Each with its ``text``, and when it starts."""
+        sound = np.concatenate(sounds, dtype=np.float32)
         beam = 0  # as wide as its makers advise
         said = self._engine.tinyasr_file_new(self._models, self._language, beam, self._problem, 500)
         if not said:
@@ -69,7 +81,7 @@ class TinyAsrTranscriber:
             self._engine.tinyasr_file_push(said, sound.ctypes.data, len(sound))
             self._engine.tinyasr_file_finish(said)
             parts = iter(lambda: self._engine.tinyasr_file_next(said), None)
-            return " ".join(word["text"] for part in parts for word in json.loads(part))
+            return [word for part in parts for word in json.loads(part)]
         finally:
             self._engine.tinyasr_file_free(said)
 
