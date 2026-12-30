@@ -43,7 +43,11 @@ def float_window(window: QWindow) -> None:
         from yeddin.infrastructure.mac import float_everywhere
 
         float_everywhere(int(window.winId()))
-    else:
+    elif sys.platform == "win32" and QGuiApplication.platformName() == "windows":
+        from yeddin.infrastructure.win_layers import put_on_top
+
+        put_on_top(int(window.winId()))
+    elif sys.platform == "linux":
         window.raise_()
 
 

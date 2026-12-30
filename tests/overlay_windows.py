@@ -83,7 +83,7 @@ def look(step):
     seen[step] = dark * 4 > len(points)
     print(
         step, "SEEN" if seen[step] else "NOT SEEN", f"dark {dark} of {len(points)}", points[0].name(),
-        "visible", capsule.isVisible(), "wanted", capsule.property("wanted"), "exposed", capsule.isExposed(),
+        "visible", capsule.isVisible(),
         "at", capsule.geometry().getRect(), "screen", screen.geometry().getRect(), corner.getRect(),
         "edges", interface.overlay.edges.shown is not None, "beside it", beside, "above it", above(), flush=True,
     )  # fmt: skip
@@ -131,17 +131,22 @@ camera(True)
 look("covered, and the camera starts again")
 cover.kill()
 
-handle = int(capsule.winId())
-user32.SetWindowPos(handle, 1, 0, 0, 0, 0, 0x13)  # HWND_BOTTOM: also takes "always on top" away
+
+def show_desktop(when):
+    run(*SHELL, "(New-Object -ComObject Shell.Application).ToggleDesktop()")
+    wait(2)
+    look(f"the desktop is shown, {when}")
+    run(*SHELL, "(New-Object -ComObject Shell.Application).ToggleDesktop()")
+    wait(2)
+    look(f"the windows are back, {when}")
+
+
+show_desktop("at first")
+user32.SetWindowPos(int(capsule.winId()), 1, 0, 0, 0, 0, 0x13)  # HWND_BOTTOM: also takes "always on top" away
 wait(1)
 mode(ControlState.SWIPE)
 look("put behind everything, and the mode changes")
-run(*SHELL, "(New-Object -ComObject Shell.Application).ToggleDesktop()")
-wait(2)
-look("the desktop is shown")
-run(*SHELL, "(New-Object -ComObject Shell.Application).ToggleDesktop()")
-wait(2)
-look("the windows are back")
+show_desktop("after that")
 
 for device in run(*SHELL, "(Get-PnpDevice -Class Display -Status OK).InstanceId").split():
     run("pnputil", "/restart-device", device)
