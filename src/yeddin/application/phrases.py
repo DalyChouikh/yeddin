@@ -49,10 +49,6 @@ class Phrases:
                 ended.append(self._take())
         return ended
 
-    def so_far(self) -> Samples | None:
-        """What has been said of a phrase. What ``hear`` gives in the end begins with it."""
-        return self._trimmed() if self._phrase else None
-
     def perhaps(self) -> Samples | None:
         """The phrase, once in a pause, if it seems to be over: ``hear`` gives the same samples when it surely is,
         unless more is said."""

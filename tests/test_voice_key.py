@@ -69,18 +69,23 @@ class PaperModel:
 
 @pytest.fixture
 def speech():
-    return PaperModel(671)
+    return PaperModel(33)
+
+
+@pytest.fixture
+def french():
+    return PaperModel(32)
 
 
 @pytest.fixture
 def arabic():
-    return PaperModel(682)
+    return PaperModel(31)
 
 
 @pytest.fixture
-def packs(speech, arabic):
+def packs(speech, french, arabic):
     app = QCoreApplication.instance() or QCoreApplication([])
-    made = Packs({"en": speech, "fr": speech, "ar": arabic})
+    made = Packs({"en": speech, "fr": french, "ar": arabic})
     yield made
     made.end()
     speech.may.set()
@@ -109,9 +114,8 @@ def goes(key, state):
 
 
 def test_nothing_is_downloaded_before_the_user_agrees(key, packs, speech):
-    key.change("fr")
     key.press()
-    assert (key.state, key.pack.name, key.pack.megabytes, speech.downloads) == ("asking", "English, French", 671, 0)
+    assert (key.state, key.pack.name, key.pack.megabytes, speech.downloads) == ("asking", "English", 33, 0)
     key.give_up()
     assert (key.state, key.pack.state, speech.downloads) == ("off", "missing", 0)
     key.press()
@@ -125,7 +129,7 @@ def test_nothing_is_downloaded_before_the_user_agrees(key, packs, speech):
     assert key.state == "off"  # the microphone doesn't open by itself, however long it took
     key.press()
     goes(key, "listening")
-    assert key._typing.languages == ["fr"]
+    assert key._typing.languages == ["en"]
     assert speech.downloads == 1
 
 
@@ -157,8 +161,8 @@ def test_it_stops_and_says_so_if_what_is_said_cannot_be_typed(key, speech):
     assert key.problem == "Your keyboard layout can't type this"
 
 
-def test_it_follows_the_keyboards_language_while_it_listens(key, speech, arabic):
-    speech.there = arabic.there = True
+def test_it_follows_the_keyboards_language_while_it_listens(key, speech, french, arabic):
+    speech.there = french.there = arabic.there = True
     key.change("ar")
     key.press()
     goes(key, "listening")
@@ -168,8 +172,8 @@ def test_it_follows_the_keyboards_language_while_it_listens(key, speech, arabic)
     assert key._typing.languages == ["ar", "en", "fr", "ar"]
 
 
-def test_a_language_that_was_not_downloaded_is_only_passed(key, speech, arabic):
-    speech.there = True
+def test_a_language_that_was_not_downloaded_is_only_passed(key, speech, french, arabic):
+    speech.there = french.there = True
     key.press()
     goes(key, "listening")
     key.change("ar")
@@ -195,7 +199,7 @@ def test_a_language_that_was_not_downloaded_is_only_passed(key, speech, arabic):
 def test_a_download_that_was_stopped_ends(packs, speech, arabic):
     ended = []
     packs.finished.connect(lambda *what: ended.append(what))
-    western, eastern = packs.packs
+    western, _, eastern = packs.packs
     western.download()
     eastern.download()
     until(lambda: packs.share == 0.5)
@@ -207,6 +211,23 @@ def test_a_download_that_was_stopped_ends(packs, speech, arabic):
     until(lambda: eastern.state == "there")
     assert (western.state, speech.there, packs.share) == ("missing", False, None)
     assert ended == [("Arabic", "")]
+
+
+def test_a_download_that_waits_can_be_stopped_and_begun_again(packs, speech):
+    pack = packs.packs[0]
+    pack._quiet.setInterval(30)
+    pack.download()
+    until(lambda: pack.waiting and pack.progress == 0.5)  # on a slow computer it waits before the first bytes too
+    assert (pack.state, packs.waiting) == ("loading", True)
+    pack.stop()
+    assert (pack.state, pack.waiting, packs.waiting) == ("missing", False, False)
+    pack._quiet.setInterval(60_000)
+    pack.download()
+    until(lambda: pack.progress == 0.5)
+    assert not pack.waiting
+    speech.may.set()
+    until(lambda: pack.state == "there")
+    assert (pack.waiting, pack._quiet.isActive()) == (False, False)
 
 
 def test_it_can_be_removed_also_while_it_is_used(key, packs, speech):
@@ -229,15 +250,15 @@ def test_it_says_what_is_wrong(key, packs, speech):
     key.download()
     until(lambda: ended)
     assert (ended, key.pack.state, key.pack.problem) == (
-        [("English, French", "No connection. What has arrived is kept.")],
+        [("English", "No connection. What has arrived is kept.")],
         "missing",
         "No connection. What has arrived is kept.",
     )
-    speech.problem = DiskFullError("600 MB are free", 1_671_000_000)
+    speech.problem = DiskFullError("100 MB are free", 233_000_000)
     key.pack.download()
     until(lambda: len(ended) == 2)
-    assert key.pack.problem == "Not enough room on the disk. 1671 MB have to be free."
-    assert "1671" in say("ar", key.pack.problem)
+    assert key.pack.problem == "Not enough room on the disk. 233 MB have to be free."
+    assert "233" in say("ar", key.pack.problem)
     speech.problem, speech.there = None, True
     key.press()
     goes(key, "listening")

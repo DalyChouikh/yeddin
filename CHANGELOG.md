@@ -2,6 +2,23 @@
 
 What changed in each version, for the people who use Yeddin. The section of a version becomes its release page.
 
+## 1.9.2
+
+**Voice typing is 20 times smaller.** It now uses TinyASR, the open speech model that Telegram published in December. Each language is a download of 31 to 33 MB instead of 672 or 682, and needs under 100 MB of memory while you speak, instead of about 1 GB.
+
+- **Lower your hand while you speak.** Yeddin fell asleep after 2.5 seconds without a hand, the keyboard went, and what you were saying was lost. Now it stays until you close the microphone, or say nothing for 20 seconds.
+- **Arabic is much better.** In Tunisian, about half of the words are right now, instead of one in four.
+- **English and French get a little worse:** in sentences read aloud, 8 to 9 of 100 words are wrong instead of 6 to 7. Single words are as good as before.
+- **Your old speech models go by themselves** and free up to 1.4 GB. Pinch the microphone, or open the settings, to download the new ones.
+
+**Flicks of the finger count more often.** Yeddin knew swipes of the wrist and the arm, and missed most flicks of the finger alone. From people it had never seen, it now understands twice as many. It still misses many, above all downwards: a flick of the wrist works best.
+
+- **Coming back doesn't count:** a hand that comes back slowly after "next" no longer goes to the previous one, also when it rested there for a while.
+- **One mistake stays one.** A swipe that nobody made could be followed by more, for up to a minute.
+- **Downloads go on by themselves** when the internet comes back, and say so while they wait.
+- **The status in the corner stays.** On Windows, it could vanish until Yeddin was started again: when the graphics driver had hung for a moment, or under another program's window.
+- **A tooltip** no longer stays when you close the settings.
+
 ## 1.9.1
 
 **The practice shows how long to hold.** To put Yeddin to sleep, hold an open hand for 3 seconds. A ring around the hand fills up to the end, also while the mode changes on the way, and if you lower your hand too early, it says so.

@@ -1,4 +1,4 @@
 """Yeddin — control your PC with hand gestures from a webcam."""
 
-__version__ = "1.9.1"
+__version__ = "1.9.2"
 APP_NAME = "Yeddin"

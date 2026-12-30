@@ -193,6 +193,53 @@ def test_a_way_back_that_goes_too_far_needs_a_model_that_is_sure(confidence, lab
     assert hand.labels == labels
 
 
+@pytest.mark.parametrize(("seconds", "labels"), [(0.8, ["right"] * 3), (0.15, ["right", "left"] * 3)])
+def test_a_slow_swing_back_is_not_a_swipe_however_far_it_goes(seconds, labels):
+    """Flicks to the right in a row, by a hand that swings out for each and never rests. As fast as the flick, the way
+    there is a flick too."""
+    hand = Hand()
+    for _ in range(3):
+        hand.move(1.4, 0, 0.15)
+        hand.move(-2.4, 0, seconds)
+        hand.move(1.0, 0, 1.2)  # slowly, so that it adds nothing
+    assert hand.labels == labels
+
+
+@pytest.mark.parametrize(("name", "way"), [("right", 1), ("left", -1)])
+@pytest.mark.parametrize("seconds", [0.3, 1.5, 3.0, 8.0])
+def test_the_hand_may_rest_where_a_swipe_took_it(name, way, seconds):
+    """Someone looks at what the swipe did before the hand comes back; it is still coming back."""
+    hand = Hand()
+    for _ in range(3):
+        hand.move(1.4 * way, 0, 0.2)
+        hand.rest(seconds)
+        hand.move(-1.4 * way, 0, 0.45)
+        hand.rest(0.6)
+    assert hand.labels == [name] * 3
+
+
+def test_a_flick_from_where_the_last_one_took_the_hand():
+    """As fast as the one before, it is a swipe, and the hand is at home there: the way back to there isn't one."""
+    hand = Hand()
+    hand.move(1.4, 0, 0.2)
+    hand.rest(3.0)
+    hand.move(-1.4, 0, 0.2)
+    hand.move(1.4, 0, 0.45)
+    hand.rest(3.0)
+    hand.move(-1.4, 0, 0.2)
+    hand.rest(1.0)
+    assert hand.labels == ["right", "left", "left"]
+
+
+def test_a_hand_that_stays_where_a_swipe_took_it_lives_there_in_the_end():
+    hand = Hand()
+    hand.move(1.4, 0, 0.15)
+    hand.rest(32.0)
+    hand.move(-1.4, 0, 0.4)
+    hand.rest(1.0)
+    assert hand.labels == ["right", "left"]
+
+
 def test_swipes_in_a_row():
     hand = Hand(confidence=0.97)
     for _ in range(5):

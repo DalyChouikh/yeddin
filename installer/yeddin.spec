@@ -8,13 +8,17 @@ from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
 
 ROOT = Path(SPECPATH).parent
 ASSETS = ROOT / "src" / "yeddin" / "ui" / "assets"
+#: Voice typing's, for this system alone.
+ENGINE = ROOT / "src" / "yeddin" / "infrastructure" / "native" / {
+    "win32": "tinyasr.dll", "darwin": "libtinyasr.dylib"
+}.get(sys.platform, "libtinyasr.so")  # fmt: skip
 
 a = Analysis(
     [str(ROOT / "installer" / "launcher.py")],
     pathex=[str(ROOT / "src")],
-    binaries=collect_dynamic_libs("mediapipe"),
+    binaries=[*collect_dynamic_libs("mediapipe"), (str(ENGINE), "yeddin/infrastructure/native")],
     datas=[
-        *collect_data_files("yeddin", excludes=["**/*.frag", "**/*.vert"]),
+        *collect_data_files("yeddin", excludes=["**/*.frag", "**/*.vert", "infrastructure/native/*"]),
         (str(ROOT / "build" / "hand_landmarker.task"), "yeddin/models"),
         (str(ROOT / "build" / "licenses"), "licenses"),
     ],

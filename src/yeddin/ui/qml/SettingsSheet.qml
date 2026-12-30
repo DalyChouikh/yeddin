@@ -143,8 +143,10 @@ Sheet {
                     readonly property bool loading: modelData.state === "loading"
                     readonly property bool there: modelData.state === "there"
                     name: Words.say("Voice: %1", Words.say(modelData.name))
-                    note: loading ? Words.say("%1 %", Math.floor(100 * modelData.progress)) : ""
-                    tip: loading ? Words.say("It goes on while this window is closed.")
+                    note: modelData.waiting ? Words.say("Waiting")  // the ring says how far it is
+                        : loading ? Words.say("%1 %", Math.floor(100 * modelData.progress)) : ""
+                    tip: modelData.waiting ? Words.say("No connection. It goes on by itself when it is back.")
+                        : loading ? Words.say("It goes on while this window is closed.")
                         : there ? Words.say("Pinch the microphone on the keyboard, and speak. It takes %1 MB on the disk.", modelData.megabytes)
                         : modelData.problem ? Words.say(modelData.problem)
                         : Words.say("For typing by voice. A download of %1 MB, once. Your voice never leaves this computer.", modelData.megabytes)
@@ -159,11 +161,11 @@ Sheet {
                             icon: "stop"
                             name: Words.say("Stop the download")
                             onClicked: voice.modelData.stop()
-                            Ring { anchors.fill: parent; thickness: 2.5; color: Theme.mouse; value: Math.max(0.02, voice.modelData.progress) }
+                            Ring { anchors.fill: parent; thickness: 2.5; color: voice.modelData.waiting ? Theme.soft : Theme.mouse; value: Math.max(0.02, voice.modelData.progress) }
                         }
                         Pill {
                             id: pill
-                            property bool sure: false        // asked once more: it takes minutes to get it back
+                            property bool sure: false        // asked once more, as a hand slips easily
                             visible: !voice.loading
                             implicitHeight: 30
                             text: Words.say(!voice.there ? (voice.modelData.problem ? "Try again" : "Download") : sure ? "Remove it?" : "Remove")
@@ -216,9 +218,9 @@ Sheet {
                     Label {
                         visible: sheet.o.newer !== ""
                         size: 12; weight: Font.DemiBold; font.features: ({ "tnum": 1 })
-                        color: open.hovered ? Theme.ink : Theme.mouse
+                        color: download.hovered ? Theme.ink : Theme.mouse
                         text: Words.say("Get %1", sheet.o.newer)
-                        Press { id: open; anchors { topMargin: -8; bottomMargin: -8 } give: 1; name: Words.say("Get Yeddin %1, in the browser", sheet.o.newer); role: Accessible.Link; onClicked: sheet.app.openDownloads() }
+                        Press { id: download; anchors { topMargin: -8; bottomMargin: -8 } give: 1; name: Words.say("Get Yeddin %1, in the browser", sheet.o.newer); role: Accessible.Link; onClicked: sheet.app.openDownloads() }
                     }
                 }
             }

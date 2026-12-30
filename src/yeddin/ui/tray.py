@@ -174,8 +174,12 @@ class Tray(QObject):
         share = self._packs.share
         arrived = None if share is None else math.floor(100 * share)
         self.download.setVisible(arrived is not None)
+        waiting = bool(self._packs.waiting)
         if arrived is not None:
-            self.download.setText(self._say("Downloading voice typing, %1 %", arrived))
+            self.download.setText(
+                self._say("Voice typing waits for a connection, %1 %", arrived) if waiting
+                else self._say("Downloading voice typing, %1 %", arrived)
+            )  # fmt: skip
         self.control.setChecked(bool(self._backend.enabled))
         newer = self._backend.newer_version
         self.updates.setText(
@@ -184,7 +188,8 @@ class Tray(QObject):
         )  # fmt: skip
         self.updates.setEnabled(not self._checking)
         self.icon.setToolTip(
-            self._say("Yeddin: downloading voice typing, %1 %", arrived) if arrived is not None
+            self._say("Yeddin: voice typing waits for a connection, %1 %", arrived) if waiting
+            else self._say("Yeddin: downloading voice typing, %1 %", arrived) if arrived is not None
             else self._say("Yeddin: the camera is on") if running else APP_NAME
         )  # fmt: skip
 

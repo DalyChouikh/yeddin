@@ -24,11 +24,20 @@ log = logging.getLogger(__name__)
 _SEARCH = "SearchHost.exe"
 _TOPMOST = -1  # HWND_TOPMOST
 _KEEP_SIZE, _KEEP_PLACE, _KEEP_ORDER, _STAY_INACTIVE = 0x1, 0x2, 0x4, 0x10  # SetWindowPos: SWP_...
+_SET_WINDOW_POS = (c_void_p, c_void_p, c_int, c_int, c_int, c_int, c_uint)
 _ROOT = 2  # GetAncestor: GA_ROOT
 _LIMITED_INFORMATION = 0x1000  # OpenProcess: PROCESS_QUERY_LIMITED_INFORMATION
 _COLUMNS, _ROWS = 7, 3  # where the window is looked at
 _GAP = 8  # pixels between the search window and the keyboard
 _LEAST = 160  # pixels: less of the search window is of no use
+
+
+def put_on_top(window: int) -> None:
+    """Over the windows of other programs that stay on top too, and one of those again if Windows has made it an
+    ordinary one."""
+    user32 = ctypes.WinDLL("user32")
+    user32.SetWindowPos.argtypes = _SET_WINDOW_POS
+    user32.SetWindowPos(window, _TOPMOST, 0, 0, 0, 0, _KEEP_SIZE | _KEEP_PLACE | _STAY_INACTIVE)
 
 
 class Layers:
@@ -43,7 +52,7 @@ class Layers:
         u.GetWindowRect.argtypes = (c_void_p, c_void_p)
         u.IsWindowVisible.argtypes = (c_void_p,)
         u.GetWindowThreadProcessId.argtypes = (c_void_p, c_void_p)
-        u.SetWindowPos.argtypes = (c_void_p, c_void_p, c_int, c_int, c_int, c_int, c_uint)
+        u.SetWindowPos.argtypes = _SET_WINDOW_POS
         k = self._kernel32 = ctypes.WinDLL("kernel32")
         k.OpenProcess.restype = c_void_p
         k.CloseHandle.argtypes = (c_void_p,)

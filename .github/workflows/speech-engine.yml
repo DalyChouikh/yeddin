@@ -1,0 +1,29 @@
+# Voice typing's engine lies in the repository as built libraries. This builds them once more from their published
+# source, and fails if a single byte is different.
+name: Speech engine
+
+on:
+  push:
+    paths:
+      - installer/speech_engine.py
+      - src/yeddin/infrastructure/native/**
+      - .github/workflows/speech-engine.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  same:
+    name: The engine is what its source gives
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install ziglang==0.17.1 cargo-zigbuild==0.25.1
+      - run: rustup toolchain install 1.97.0 --profile minimal --target x86_64-pc-windows-gnu,aarch64-apple-darwin
+      - run: python installer/speech_engine.py
+      - run: git diff --exit-code --stat

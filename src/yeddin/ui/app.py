@@ -6,6 +6,7 @@ import faulthandler
 import logging
 import os
 import sys
+import threading
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from types import TracebackType
@@ -20,9 +21,10 @@ from PySide6.QtWidgets import QApplication
 import yeddin.ui.items  # noqa: F401 - registers the items painted in Python with QML
 from yeddin import APP_NAME, __version__
 from yeddin.bootstrap import SpeechModel
-from yeddin.core.paths import logs_dir
+from yeddin.core.paths import logs_dir, models_dir
 from yeddin.core.session import name_on_windows
 from yeddin.core.settings import Settings
+from yeddin.infrastructure.model_store import remove_former_models
 from yeddin.ui.backend import Backend
 from yeddin.ui.hotkey import GlobalHotkey
 from yeddin.ui.keyboard import Keyboard
@@ -60,6 +62,11 @@ def prepare() -> None:
     holding it, waits for the render thread to finish the frame: the app freezes. So Qt draws from the main thread.
     """
     os.environ["QSG_RENDER_LOOP"] = "basic"
+    if sys.platform == "win32":
+        # Qt asks the graphics card when to draw next. Once Windows has started the card's driver again, as it does
+        # when that hangs, no answer comes any more and no window is ever drawn again (docs/DIFFICULTIES.md,
+        # 2026-12-30). Without the question, a timer says when.
+        os.environ["QT_D3D_NO_VBLANK_THREAD"] = "1"
     QFont.insertSubstitution(TEXT_FONT, ARABIC_FONT)  # letters that the first one doesn't have
     if sys.platform == "linux" and os.environ.get("DISPLAY"):
         # Wayland lets no window choose its place or stay on top, which the overlay needs; X11 windows still may, also
@@ -107,6 +114,7 @@ class Interface:
         self.title_bar = TitleBar(self.window)
         self.overlay = Overlay(self.backend, self.island)
         self.keyboard = Keyboard(self.backend, self.packs, lambda model: self._load("Keyboard.qml", keys=model))
+        self.overlay.raised.connect(self.keyboard.stay_above)
         self._hotkey = GlobalHotkey(settings.control.hotkey, self.backend)
         self._hotkey.activated.connect(self.backend.toggle_control)
         self._hotkey.register()
@@ -217,11 +225,13 @@ def run_gui(settings: Settings, settings_path: Path, version: str = __version__)
         return 0
     interface = Interface(settings, lambda s: s.save(settings_path), leave=lambda: app.exit(0), version=version)
     interface.updates.start()
+    threading.Thread(target=remove_former_models, args=(models_dir(),), name="former models", daemon=True).start()
     only.called.connect(interface.open)
     if sys.platform == "darwin":
         app.applicationStateChanged.connect(interface.on_dock_click)
     code = app.exec()
 
+    log.info("Yeddin ends")
     # From here on nothing may keep the process, and with it the camera, alive. If something hangs, even while Python
     # itself ends, this writes down where and ends the process.
     stuck = (logs_dir() / "stuck.txt").open("w", encoding="utf-8")

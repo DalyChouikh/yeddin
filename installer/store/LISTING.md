@@ -1,6 +1,6 @@
 # The Microsoft Store page
 
-What to enter in Partner Center for a submission. Fields not named here stay as they are. The pictures aren't in the repository, because of their size: PNG, 2080×1440, the same views as in `docs/images`.
+What to enter in Partner Center for a submission. Fields not named here stay as they are. The pictures aren't in the repository, because of their size: PNG, 2080×1440, seven for each language.
 
 ## Before the first submission
 
@@ -9,10 +9,14 @@ What to enter in Partner Center for a submission. Fields not named here stay as 
 3. The values under *Product management*, *Product identity* are in [identity.json](identity.json). None of them is secret.
 4. Push. The run under *Actions*, *Checks* then has a file **Microsoft-Store** at the bottom. Unpack it; the `.msix` inside is what the Store takes. It is unsigned, because the Store signs it.
 
+## An update
+
+*Product release*, *Start update* makes a new submission with everything from the last one. Change the package, then what differs from this page. The package comes from the release's own run under *Actions*, never from *Checks*.
+
 ## Pricing and availability
 
 - Markets: all. Price: free. No trial.
-- Discoverability, the first time: *available but not discoverable*, *direct link only*. Install it from that link, try it with a real webcam, then change this to discoverable.
+- Discoverability, the first time: *available but not discoverable*, *direct link only*. Install it from that link and try it with a real webcam. From the next submission on: *available and discoverable*.
 
 ## Properties
 
@@ -40,13 +44,13 @@ Notes for certification (the one connection is true of this package only: the on
 > 2. Sit about 60 cm from the webcam with light on your hand. Hold up an open hand, fingers spread, for about a second. A green light appears along the edge of the screen: Yeddin is awake.
 > 3. Point with your index finger and move your whole hand: the pointer follows. Pinch thumb and index finger to click.
 > 4. Hold a closed fist still for about a second: the sound is muted, or comes back. Keep an open hand up for about three seconds, and Yeddin goes to sleep. Ctrl+Alt+G switches control off and on at any time.
-> 5. In mouse mode, pinch while pointing at a text field: a keyboard appears, and pinching its keys types. It can also be shown from the menu of Yeddin's icon beside the clock. Its microphone key types what is said; the first time, it asks before it downloads the speech model (672 MB for English and French, 682 MB for Arabic).
+> 5. In mouse mode, pinch while pointing at a text field: a keyboard appears, and pinching its keys types. It can also be shown from the menu of Yeddin's icon beside the clock. Its microphone key types what is said; the first time, it asks before it downloads the speech model (31 to 33 MB for each language).
 > 6. Closing the window hides Yeddin beside the clock. Right-click its icon there and choose Quit to end it. Settings, Close button, Quit makes the window's close button end it.
 > The app makes one network connection, and only if the user asks for voice typing and presses Download: to huggingface.co, for the speech model. It is data, checked against its SHA-256 before use, in a folder of the app's own data. The app starts no other programs. Settings, Send feedback, opens a page on GitHub in the default browser. The certification kit's optional test "Blocked executables" names Python's and Qt's standard libraries, which could start one, and chance letters in the model files.
 
 ## Languages
 
-The package says that Yeddin speaks English, French and Arabic, so Partner Center asks for a listing in each. If French or Arabic isn't there, add it under *Store listings*, *Manage additional languages*. The pictures and the two logos are the same in all three.
+The package says that Yeddin speaks English, French and Arabic, so Partner Center asks for a listing in each. If French or Arabic isn't there, add it under *Store listings*, *Manage additional languages*. Each has its own pictures; the two logos are the same in all three.
 
 ## Store listing, English (United States)
 
@@ -67,6 +71,7 @@ The package says that Yeddin speaks English, French and Arabic, so Partner Cente
 > V sign, up or down: scroll.
 > Pinch with both hands and pull them apart: zoom in. Together: zoom out.
 > Click into a text field: a keyboard appears, in English, French or Arabic. Pinch its keys to type.
+> Or pinch its microphone, lower your hand and speak: Yeddin writes it, without the "um"s.
 > Thumb up or down: volume.
 > Open hand, held: change to swipe mode. There, flick up or down for the next video, flick left or right to change the track, and pinch quickly to pause. For a presentation, a setting makes every flick turn a slide.
 > Fist, held: mute.
@@ -86,6 +91,15 @@ The package says that Yeddin speaks English, French and Arabic, so Partner Cente
 > Free for everyone, at home and at work.
 > In English, French and Arabic.
 
+**What's new in this version** (1.9.2, for people who have 1.9.1)
+
+> Voice typing is 20 times smaller: 33 MB for each language, and it needs far less memory. Download your languages again with the microphone key or in the settings.
+> Arabic is understood much better.
+> Lower your hand while you speak: Yeddin keeps writing.
+> Flicks of the finger count more often, and a hand that comes back slowly no longer turns back.
+> Downloads go on by themselves when the internet comes back.
+> The status in the corner of the screen stays there.
+
 **Product features**
 
 - Move the cursor, click, right-click, drag and scroll with one hand
@@ -99,15 +113,17 @@ The package says that Yeddin speaks English, French and Arabic, so Partner Cente
 - Runs on your computer only: no account, no upload, no recording
 - Ctrl+Alt+G switches it off and on from any app
 
-**Search terms**: hand gestures, gesture control, webcam mouse, hand tracking, presentation remote, touchless, air mouse
+**Search terms**: hand gestures, gesture control, webcam mouse, hand tracking, presentation remote, voice typing, air mouse
 
 **Screenshots**, in this order, with their captions:
 
-1. `1-start.png`: Press Start, and open your hand to begin
-2. `2-point-to-move.png`: Point, and the cursor follows
-3. `3-scroll-and-the-list-of-gestures.png`: Every gesture is one click away
-4. `4-thumb-for-volume.png`: Thumb up for more volume
-5. `5-settings.png`: Set it up for your hand and your room
+1. `1-point.png`: Point, and the cursor follows
+2. `2-gestures.png`: Every gesture is one click away
+3. `3-keyboard.png`: Click into a text field, and type with your hand
+4. `4-voice.png`: Or pinch the microphone, and speak
+5. `5-volume.png`: Thumb up for more volume
+6. `6-settings.png`: Set it up for your hand and your room
+7. `7-start.png`: Press Start, and open your hand to begin
 
 **Store logos**: `poster-720x1080.png` as the 2:3 poster art, `square-1080x1080.png` as the 1:1 box art.
 
@@ -136,6 +152,7 @@ The package says that Yeddin speaks English, French and Arabic, so Partner Cente
 > Faire un V, vers le haut ou le bas : défiler.
 > Pincer des deux mains et les écarter : zoom avant. Les rapprocher : zoom arrière.
 > Cliquer dans un champ de texte : un clavier apparaît, en anglais, en français ou en arabe. Pincez ses touches pour écrire.
+> Ou pincez son micro, baissez la main et parlez : Yeddin écrit, sans les « euh ».
 > Pouce levé ou baissé : volume.
 > Garder la main ouverte : passer en mode balayage. Balayez alors en haut ou en bas pour la vidéo suivante, à gauche ou à droite pour changer de morceau, et pincez vite pour mettre en pause. Pour une présentation, un réglage fait de chaque balayage un changement de diapo.
 > Garder le poing fermé : couper le son.
@@ -155,6 +172,15 @@ The package says that Yeddin speaks English, French and Arabic, so Partner Cente
 > Gratuit pour tout le monde, à la maison et au travail.
 > En anglais, en français et en arabe.
 
+**What's new in this version**
+
+> La dictée est 20 fois plus légère : 33 Mo par langue, et beaucoup moins de mémoire. Téléchargez à nouveau vos langues avec la touche du micro ou dans les réglages.
+> L’arabe est bien mieux compris.
+> Baissez la main pendant que vous parlez : Yeddin continue d’écrire.
+> Les balayages du doigt comptent plus souvent, et une main qui revient lentement ne fait plus revenir en arrière.
+> Les téléchargements reprennent tout seuls quand Internet revient.
+> L’état affiché dans le coin de l’écran y reste.
+
 **Product features**
 
 - Déplacer le curseur, cliquer, faire un clic droit, faire glisser et défiler d’une seule main
@@ -172,11 +198,13 @@ The package says that Yeddin speaks English, French and Arabic, so Partner Cente
 
 **Captions of the screenshots**:
 
-1. Appuyez sur Démarrer, puis ouvrez la main
-2. Pointez, et le curseur suit
-3. Tous les gestes sont à un clic
-4. Pouce levé pour monter le son
-5. Réglez-le pour votre main et votre pièce
+1. Pointez, et le curseur suit
+2. Tous les gestes sont à un clic
+3. Cliquez dans un champ de texte, et écrivez avec la main
+4. Ou pincez le micro, et parlez
+5. Pouce levé pour monter le son
+6. Réglez-le pour votre main et votre pièce
+7. Appuyez sur Démarrer, puis ouvrez la main
 
 ## Store listing, Arabic
 
@@ -197,6 +225,7 @@ The package says that Yeddin speaks English, French and Arabic, so Partner Cente
 > علامة V للأعلى أو للأسفل: تمرير.
 > اقرص بكلتا اليدين وأبعدهما: تكبير. قرّبهما: تصغير.
 > انقر في حقل نص: تظهر لوحة مفاتيح بالإنجليزية أو الفرنسية أو العربية. اقرص مفاتيحها للكتابة.
+> أو اقرص الميكروفون وأنزِل يدك وتكلّم: يكتب Yeddin ما تقوله.
 > الإبهام للأعلى أو للأسفل: مستوى الصوت.
 > أبقِ يدك مفتوحة: الانتقال إلى وضع التقليب. فيه، حرّك إصبعك بسرعة للأعلى أو للأسفل للفيديو التالي، ولليسار أو لليمين لتغيير المقطع، واقرص بسرعة للإيقاف المؤقت. وللعروض التقديمية إعداد يجعل كل حركة سريعة تقلب شريحة.
 > أبقِ قبضتك مغلقة: كتم الصوت.
@@ -216,6 +245,15 @@ The package says that Yeddin speaks English, French and Arabic, so Partner Cente
 > مجاني للجميع، في البيت وفي العمل.
 > بالإنجليزية والفرنسية والعربية.
 
+**What's new in this version**
+
+> الكتابة بالصوت أخفّ بعشرين مرة: 33 ميغابايت لكل لغة، وذاكرة أقل بكثير. نزّل لغاتك من جديد بمفتاح الميكروفون أو من الإعدادات.
+> فهمُ العربية أفضل بكثير.
+> أنزِل يدك وأنت تتكلم: يواصل Yeddin الكتابة.
+> حركات الإصبع السريعة تُحتسب أكثر، واليد التي ترجع ببطء لم تعد تعيدك إلى الوراء.
+> تُستأنف التنزيلات وحدها حين يعود الإنترنت.
+> تبقى الحالة ظاهرة في زاوية الشاشة.
+
 **Product features**
 
 - تحريك المؤشر والنقر والنقر بالزر الأيمن والسحب والتمرير بيد واحدة
@@ -229,12 +267,14 @@ The package says that Yeddin speaks English, French and Arabic, so Partner Cente
 - كل شيء على حاسوبك: لا حساب ولا إرسال ولا تسجيل
 - يوقفه Ctrl+Alt+G ويعيد تشغيله من أي تطبيق
 
-**Search terms**: إيماءات اليد، التحكم بالإيماءات، ماوس بالكاميرا، تتبع اليد، عرض تقديمي، دون لمس، لوحة مفاتيح
+**Search terms**: إيماءات اليد، التحكم بالإيماءات، ماوس بالكاميرا، تتبع اليد، عرض تقديمي، الكتابة بالصوت، لوحة مفاتيح
 
 **Captions of the screenshots**:
 
-1. اضغط على «ابدأ» وافتح يدك
-2. أشِر، فيتبعك المؤشر
-3. كل الإيماءات على بُعد نقرة
-4. الإبهام للأعلى لرفع الصوت
-5. اضبطه على يدك وغرفتك
+1. أشِر، فيتبعك المؤشر
+2. كل الإيماءات على بُعد نقرة
+3. انقر في حقل نص، واكتب بيدك
+4. أو اقرص الميكروفون وتكلّم
+5. الإبهام للأعلى لرفع الصوت
+6. اضبطه على يدك وغرفتك
+7. اضغط على «ابدأ» وافتح يدك

@@ -23,8 +23,8 @@ from yeddin.ui.packs import Pack, Packs
 
 log = logging.getLogger(__name__)
 
-#: A speech model takes almost a gigabyte of memory, so it goes soon after its last use. Loading it again takes two
-#: seconds, most of which pass while the user already speaks.
+#: A speech model takes up to 100 MB of memory, so it goes soon after its last use. Loading it again takes half a
+#: second, which passes while the user already speaks.
 _KEEP_MS = 60_000
 _PROBLEM_MS = 6_000
 _LOUD = 0.12  # the loudness of a voice near the microphone
@@ -69,6 +69,11 @@ class VoiceKey(QObject):
     pack = Property(QObject, lambda self: self._pack, notify=changed)
     #: The microphone is open, and the language is one whose model isn't there.
     deaf = Property(bool, lambda self: self._state == "listening" and not self._spoken, notify=changed)
+
+    @property
+    def busy(self) -> bool:
+        """What is being said, or was just said, is still to be written."""
+        return self._state in ("opening", "listening", "writing")
 
     @property
     def _pack(self) -> Pack | None:
@@ -162,7 +167,7 @@ class VoiceKey(QObject):
         self.end()
 
     def _open(self) -> None:
-        self._state = "opening"
+        self._go("opening")
         with_microphone_access(self, self._start)
 
     @Slot(bool)

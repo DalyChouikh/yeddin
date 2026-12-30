@@ -6,6 +6,7 @@
 - It lies at the bottom of the screen, or at the top when it would cover the place that was clicked.
 - For a text field, it is there only in mouse mode, the one mode in which the hand can press its keys. When that ends it
   is gone, and only another click brings it back: nobody expects a keyboard after waking Yeddin up.
+- Whoever speaks to it may lower the hand: while the microphone is open, mouse mode stays, and so does the keyboard.
 - It goes when the text field it came for has lost the keyboard, whatever took it, like a window that closed.
 - Opened from the menu, it stays until it is closed there or with its X, or the camera is turned off. It may have been
   opened with the mouse, and the mouse can press its keys too.
@@ -145,6 +146,7 @@ class KeyboardModel(QObject):
     rowsChanged = Signal()
     shiftChanged = Signal()
     languageChanged = Signal(str)
+    speaks = Signal(bool)  # somebody speaks to it, or no longer does
     closed = Signal()
 
     def __init__(
@@ -161,6 +163,7 @@ class KeyboardModel(QObject):
         self._typing = Typing(self, offered, language, voice=frozenset(packs.speech))
         self._voice = VoiceKey(packs, self._typing.language, parent=self)
         self._voice.wrote.connect(self._write)
+        self._voice.changed.connect(self._on_voice)
         self._output: TextOutput | None = None
 
     def type(self, text: str) -> None:
@@ -211,6 +214,10 @@ class KeyboardModel(QObject):
     @Slot()
     def close(self) -> None:
         self.closed.emit()
+
+    @Slot()
+    def _on_voice(self) -> None:
+        self.speaks.emit(self._voice.busy)
 
     def drop_voice(self) -> None:
         self._voice.drop()
@@ -271,6 +278,7 @@ class Keyboard(QObject):
         self._in_sight.timeout.connect(self._keep_in_sight)
         self.model.closed.connect(self.close)
         self.model.languageChanged.connect(backend.keyboard_speaks)
+        self.model.speaks.connect(backend.speaks)
         backend.clicked.connect(self._on_click)
         for signal in (backend.phaseChanged, backend.optionsChanged, backend.practiceChanged, backend.doing.changed):
             signal.connect(self._refresh)
@@ -394,6 +402,12 @@ class Keyboard(QObject):
         if self._layers is not None:
             self._keep_in_sight()
             self._in_sight.start()
+
+    @Slot()
+    def stay_above(self) -> None:
+        """Another window of Yeddin's has come up."""
+        if self.window.isVisible():
+            float_window(self.window)
 
     @Slot()
     def _keep_in_sight(self) -> None:

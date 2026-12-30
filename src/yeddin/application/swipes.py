@@ -16,6 +16,12 @@ This rule also looks at the stroke itself, in palm lengths, so the distance to t
   back, whether the swipe before it counted or not, and also when it began longer ago than a stroke is looked for. One
   that starts from home, or goes well past it, is a swipe, however soon. Going past it within ``_FAR_END_MS`` of a
   swipe the other way, the model must also be sure (``SURE``): a hand that flicks fast in a row often drops too far.
+- **The faster way is the flick**, as for up and down: a stroke much slower than the one the other way just before it
+  (``_SLOWER``) is the hand coming back, or swinging out for the next one. Someone who flicks in a row without ever
+  resting has no home to come back to (docs/DIFFICULTIES.md, 2026-12-29).
+- **A swipe takes the hand out, and home stays where it was** until the hand has come back, however long it rests out
+  there. A stroke back from there is a swipe if it is about as fast as the one before it (``_AS_FAST``), so everyone is
+  measured by their own pace, and there is home from then on (docs/DIFFICULTIES.md, 2026-12-30).
 - **A stroke counts once.** The next swipe needs a new stroke, not a fixed wait.
 - **A short stroke waits** ``_SETTLE_MS``: the hand dips a little before it goes up. If a longer stroke the other way
   follows at once, that one was the swipe.
@@ -72,12 +78,16 @@ _BACKLASH = 0.06  # palm lengths against the stroke's direction that don't end i
 _PAUSE_MS, _PAUSE = 130, 0.05  # a hand that moved less than _PAUSE palm lengths in this time ended its stroke
 #: Home: the hand is at rest when it stayed within _REST palm lengths for _REST_MS. Away from home, where a stroke often
 #: ends in a short rest before the hand comes back, it takes _SETTLED_MS, and _FAR_END_MS after a swipe that counted.
+#: Where a swipe to the side took it, it takes _OUT_MS.
 _REST, _REST_MS, _SETTLED_MS, _FAR_END_MS = 0.15, 400, 1000, 2000
 _UNSEEN_MS = 150  # a hand that wasn't seen for longer than this in that time isn't known to have rested
 _GONE_MS = 1000  # a hand lost for less, as in a fast swipe in dim light, comes back to the same home
 _NEAR = 0.35  # palm lengths from home: a stroke that starts nearer than this starts from home
 _FOLLOWED = [*KNUCKLES, Landmark.INDEX_TIP]  # a swipe's movement is measured on these
 _PAST = 0.5  # coming back, the hand may overshoot home by this share of the way; beyond, it is a swipe
+_SLOWER = 0.6  # share of the speed the other way just before; under it, a stroke isn't the flick
+_OUT_MS = 30000
+_AS_FAST = 0.7  # share of the speed of the swipe that took the hand out; from there on, a stroke back is a swipe
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,7 +101,21 @@ class _Stroke:
     travel: float
     speed: float
     across: float
+    label: str
     origin: float  # where the movement began, also when that is longer ago than a stroke is looked for
+
+
+@dataclass(slots=True)
+class _Out:
+    """The hand is where a swipe to the side took it."""
+
+    label: str
+    start_ms: int
+    ms: int  # when it counted
+    speed: float  # palm lengths per second, at its fastest
+    far: float  # the furthest the hand got, along the swipe, in image heights
+    back_ms: float = math.inf  # when it had come half the way back
+    rests: FloatArray | None = None  # where it rested out there, as home
 
 
 class StrokeSwipeDetector:
@@ -110,6 +134,7 @@ class StrokeSwipeDetector:
         self._last_ms = -math.inf
         self._last_label = ""
         self._waiting: tuple[Recognition, _Stroke] | None = None
+        self._out: _Out | None = None
         self._up_down.reset()
 
     def reset(self) -> None:
@@ -131,6 +156,7 @@ class StrokeSwipeDetector:
         if hand is None and not self._seen_lately(t_ms):
             self._home = None  # it comes back from anywhere
         times, places = self._path()
+        self._follow_out(t_ms, times, places)
         self._follow_home(t_ms, times, places)
         sure = None if hand is None or not _in_view(hand) else probs
         swipe = self._up_or_down(t_ms, hand, sure)
@@ -160,7 +186,7 @@ class StrokeSwipeDetector:
         elif stroke.travel < _SHORT:
             self._waiting = swipe, stroke
         else:
-            return self._count(swipe, t_ms)
+            return self._count_side(swipe, stroke, t_ms)
         return None
 
     # ------------------------------------------------------------------------------------------- the decision
@@ -178,7 +204,8 @@ class StrokeSwipeDetector:
         if stroke.start_ms < self._used_ms:
             self._used_ms = max(self._used_ms, stroke.end_ms)  # still the stroke that counted
             return None
-        if not self._convincing(label, p, stroke, t_ms):
+        comes_back = stroke.speed < _SLOWER * _speed_before(stroke, times, places)
+        if comes_back or not self._convincing(label, p, stroke, t_ms):
             return None
         return Recognition(label, p, t_ms), stroke
 
@@ -195,7 +222,25 @@ class StrokeSwipeDetector:
         lately = t_ms - self._last_ms < _FAR_END_MS
         if lately and label == self._last_label:
             return True
+        if self._flicks_from(stroke) is not None:
+            return True
         return stroke.now - stroke.origin > (1 + _PAST) * -away and (not lately or p >= SURE)
+
+    def _count_side(self, swipe: Recognition, stroke: _Stroke, t_ms: int) -> Recognition:
+        """Counts a swipe to the side, which takes the hand out."""
+        rests = self._flicks_from(stroke)
+        if rests is not None:
+            self._home = rests
+        self._out = _Out(swipe.label, stroke.start_ms, t_ms, stroke.speed, stroke.now * self._palm)
+        return self._count(swipe, t_ms)
+
+    def _flicks_from(self, stroke: _Stroke) -> FloatArray | None:
+        """The place where the last swipe took the hand and it rested since, if ``stroke`` goes back from there about as
+        fast as that swipe: a new one, not the hand coming back."""
+        out = self._out
+        if out is None or stroke.label == out.label or stroke.start_ms >= out.back_ms:
+            return None
+        return out.rests if stroke.speed >= _AS_FAST * out.speed else None
 
     def _count(self, swipe: Recognition, t_ms: int) -> Recognition:
         self._waiting = None
@@ -212,12 +257,12 @@ class StrokeSwipeDetector:
         """A short stroke waits: a longer one the other way replaces it, a longer one its own way confirms it."""
         if named is not None and (named[0].label == swipe.label or named[1].travel > stroke.travel):
             if named[1].travel >= _SHORT:
-                return self._count(named[0], t_ms)
+                return self._count_side(*named, t_ms)
             if named[0].label == swipe.label:
                 stroke = named[1]  # the same stroke, a little further
                 self._waiting = swipe, stroke
         if t_ms - (swipe.seen_ms or 0) > _SETTLE_MS:
-            return self._count(swipe, t_ms)
+            return self._count_side(swipe, stroke, t_ms)
         return None
 
     # ---------------------------------------------------------------------------------------------- the hand
@@ -234,6 +279,22 @@ class StrokeSwipeDetector:
         times = self._stream.times[~np.isnan(self._stream.points[:, 0, 0])]
         return bool(len(times)) and t_ms - int(times[-1]) < _GONE_MS
 
+    def _follow_out(self, t_ms: int, times: np.ndarray, places: FloatArray) -> None:
+        out = self._out
+        if out is None or not len(times):
+            return
+        if self._home is None or t_ms - out.ms > _OUT_MS:
+            self._out = None
+            return
+        axis, sign = DIRECTION[out.label]
+        now, home = sign * float(places[-1, axis]) * self._palm, sign * float(self._home[axis])
+        if t_ms - out.ms < _STROKE_MS:  # a swipe counts before it is at its fastest
+            made = times >= out.start_ms
+            out.speed = max(out.speed, float(_speeds(times[made], sign * places[made, axis]).max(initial=0.0)))
+        out.far = max(out.far, now)
+        if t_ms > out.ms and now - home < (out.far - home) / 2:
+            out.back_ms = min(out.back_ms, t_ms)
+
     def _follow_home(self, t_ms: int, times: np.ndarray, places: FloatArray) -> None:
         if not len(times):
             return
@@ -246,7 +307,11 @@ class StrokeSwipeDetector:
             return
         last = places[lately]
         if (last.max(axis=0) - last.min(axis=0)).max() < _REST:
-            self._home = np.asarray(last.mean(axis=0) * self._palm, np.float32)
+            rests = np.asarray(last.mean(axis=0) * self._palm, np.float32)
+            if not near and self._out is not None and self._out.back_ms == math.inf:
+                self._out.rests = rests
+            else:
+                self._home = rests
 
     def _from_home(self, label: str, origin: float) -> float | None:
         """Where the movement began, along its direction, in palm lengths from home: below 0, it goes towards home."""
@@ -299,8 +364,6 @@ def _stroke(label: str, times: np.ndarray, places: FloatArray) -> _Stroke | None
     if start == end:
         return None
     way = along[start : end + 1]
-    steps = np.diff(way) / np.maximum(np.diff(times[start : end + 1]), 1) * 1000
-    speeds = np.convolve(steps, np.ones(3) / 3, "valid") if len(steps) >= 3 else steps
     other = places[start : end + 1, 1 - axis]
     return _Stroke(
         int(times[start]),
@@ -308,10 +371,24 @@ def _stroke(label: str, times: np.ndarray, places: FloatArray) -> _Stroke | None
         float(way[0]),
         float(way[-1]),
         float(way[-1] - way[0]),
-        float(speeds.max()),
+        float(_speeds(times[start : end + 1], way).max()),
         float(other.max() - other.min()),
+        label,
         float(along[_began(times, along, end, 0)]),
     )
+
+
+def _speeds(times: np.ndarray, along: FloatArray) -> np.ndarray:
+    """Palm lengths per second between the frames, over three of them where there are as many."""
+    steps = np.diff(along) / np.maximum(np.diff(times), 1) * 1000
+    return np.convolve(steps, np.ones(3) / 3, "valid") if len(steps) >= 3 else steps
+
+
+def _speed_before(stroke: _Stroke, times: np.ndarray, places: FloatArray) -> float:
+    """How fast the hand went the other way just before ``stroke``, at its fastest."""
+    axis, sign = DIRECTION[stroke.label]
+    before = (times <= stroke.start_ms) & (times >= stroke.start_ms - _STROKE_MS)
+    return float(_speeds(times[before], -sign * places[before, axis]).max(initial=0.0))
 
 
 def _began(times: np.ndarray, along: FloatArray, end: int, first: int) -> int:

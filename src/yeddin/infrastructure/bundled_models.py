@@ -27,7 +27,7 @@ class BundledModel:
 
 
 POSE_MODEL = BundledModel("yeddin_pose.npz", "2a76411eb89c2105d8f226ffaeec6b5a948ce067096d4e543c3b283407c10e67")
-MOTION_MODEL = BundledModel("yeddin_motion.npz", "42a7b1dd04edbf4322f942c953de4c402fe0737cb085be05ec315e3e38de1c38")
+MOTION_MODEL = BundledModel("yeddin_motion.npz", "ad7ec7a410184ec4e4ca1e239b4beab31bc11c0c43ac8a5913a75be56b27aa51")
 TOUCH_MODEL = BundledModel("yeddin_touch.npz", "8742e53c7f858b2ae53900c6d8f3251cf8482d759c61ad1fd92d0151b9a55256")
 SPEECH_DETECTOR = BundledModel("silero_vad.npz", "144c7d9c54cb004f60abf16965e7e35454ee53a20c187b9365b772e111217da9")
 

@@ -219,7 +219,7 @@ Window {
                 news: root.app.options.newer !== ""
                 on: root.sheet === "settings"
                 onClicked: root.sheet = on ? "" : "settings"
-                Ring { objectName: "download"; anchors.fill: parent; color: Theme.mouse; value: root.packs.loading ? Math.max(0.02, root.packs.progress) : 0 }
+                Ring { objectName: "download"; anchors.fill: parent; color: !root.packs.waiting ? Theme.mouse : settingsButton.on ? Qt.alpha(Theme.onAccent, 0.4) : Theme.soft; value: root.packs.loading ? Math.max(0.02, root.packs.progress) : 0 }
             }
         }
     }

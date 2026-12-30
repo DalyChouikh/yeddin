@@ -11,12 +11,9 @@ from pathlib import Path
 
 import numpy as np
 
-from yeddin.bootstrap import build_tracker
+from yeddin.bootstrap import build_speech, build_tracker
 from yeddin.core.settings import Settings
 from yeddin.domain.hand import Handedness
-from yeddin.infrastructure.model_store import NEMOTRON, PARAKEET
-from yeddin.infrastructure.nemotron import NemotronTranscriber
-from yeddin.infrastructure.parakeet import ParakeetTranscriber
 from yeddin.ui.app import App, Interface, prepare
 from yeddin.ui.self_test import _wait
 
@@ -48,11 +45,11 @@ for number in range(20):
     tracker.detect(picture, 33 * number, Handedness.RIGHT)
 steps["hand tracker too"] = now()
 noise = np.random.default_rng(0).normal(0, 0.02, 10 * 16_000).astype(np.float32)
-for language, load, files in (("en", ParakeetTranscriber, PARAKEET), ("ar", NemotronTranscriber, NEMOTRON)):
-    model = load((Path(sys.argv[1]) / files[0].filename).parent)
+for language, speech in build_speech().items():
+    model = speech.build(Path(sys.argv[1]) / speech.file.filename)
     used = [now()]
     for _ in range(3):
-        model.read(noise, language)
+        model.read(noise)
         used.append(now())
     steps[f"voice typing in {language}"] = max(used)  # a Mac may stop counting part of a model that it still has
     model.close()

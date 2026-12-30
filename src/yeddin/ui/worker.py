@@ -45,8 +45,8 @@ def _controller(settings: Settings, practice: PracticeOutput | None) -> GestureC
 
 
 class TrackingWorker(QObject):
-    """Lives on a ``QThread``. ``stop``, ``frame_consumed``, ``go_to`` and the ``set_control…`` methods may be called
-    from any thread; ``finished`` is emitted exactly once.
+    """Lives on a ``QThread``. ``stop``, ``frame_consumed``, ``go_to`` and the ``set_…`` methods may be called from
+    any thread; ``finished`` is emitted exactly once.
 
     With ``practice``, what the hand does goes there and not to the computer, also while control is switched off.
 
@@ -81,6 +81,10 @@ class TrackingWorker(QObject):
         self._control_enabled = enabled
         if (session := self._session) is not None:
             session.set_control_enabled(enabled or self._practice is not None)
+
+    def set_speaking(self, speaking: bool) -> None:
+        if (session := self._session) is not None:
+            session.set_speaking(speaking)
 
     def set_control(
         self, settings: Settings, practice: PracticeOutput | None = None, state: ControlState | None = None

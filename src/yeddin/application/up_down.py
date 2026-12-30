@@ -60,8 +60,10 @@ _FLICKED = 2.0  # and from which the one before it was the flick
 _LIKELY = 0.5  # chance the model gives a swipe
 _NAMED_MS = 200  # the model may name a way this long after its end
 _NEXT_MS = 1000  # a way that begins later isn't the second one of a pair
-#: In a row, the same movement again counts without the model.
+#: In a row, the same movement again counts without the model, but not for longer than _ROW_MS after
+#: the last one the model saw: one mistake went on for more than a minute (docs/DIFFICULTIES.md, 2026-12-29).
 _ALIKE, _ALIKE_MS, _ALIKE_TRAVEL, _ALIKE_ASIDE, _ALIKE_PACE, _SWIPING_MS = 2.5, 2500, 0.5, 0.75, 0.6, 15000
+_ROW_MS = 30000
 #: What waits counts when nothing followed for this long, or the hand has come this far back (share of the way) and
 #: slows down (share of its fastest).
 _NOTHING_MS, _BACK, _SLOWING = 450, 0.6, 0.9
@@ -160,6 +162,7 @@ class UpAndDown:
         self._older: Way | None = None  # the one that ``_now``'s predecessor replaced there
         self._known = self._knew = _NOTHING_KNOWN
         self._swiped: tuple[str, int] | None = None  # the last swipe and when
+        self._vouched_ms = -math.inf  # the last one the model saw, or its run-up
         self._last_ms = -math.inf
 
     def spend(self, t_ms: int) -> None:
@@ -282,15 +285,22 @@ class UpAndDown:
         odds = _odds(self._expected(way.t[0]) + self._said(way), way.label)
         ready = way.travel >= _LEAST and not way.done and not self._goes_on(way)
         seen = self._is_seen(way)
-        if before is not None and (before.done or way.t[0] - before.end_ms > _NEXT_MS or not self._is_seen(before)):
+        if before is not None and (
+            before.done or self._goes_on(before) or way.t[0] - before.end_ms > _NEXT_MS or not self._is_seen(before)
+        ):
             before = None  # it doesn't wait for this one
-        if ready and ((odds > _SURE and (seen or before is not None)) or (odds > _ALIKE and self._is_alike(t_ms, way))):
+        if ready and odds > _SURE and (seen or before is not None):
+            self._vouched_ms = t_ms
+            return way
+        if ready and odds > _ALIKE and self._is_alike(t_ms, way):
             return way
         if before is not None and odds < 0 and (before.odds > 0 or odds < -_FLICKED):
             came_back = way.travel > _BACK * before.travel and way.slows
             if came_back or t_ms - before.there_ms > 2 * _NOTHING_MS:
+                self._vouched_ms = t_ms
                 return before
         if ready and seen and odds > 0 and t_ms - way.there_ms > _NOTHING_MS:
+            self._vouched_ms = t_ms
             return way
         return None
 
@@ -309,6 +319,7 @@ class UpAndDown:
         return (
             self._swiped[0] == way.label
             and t_ms - self._swiped[1] < (_SWIPING_MS if last.odds > _ALIKE else _ALIKE_MS)
+            and t_ms - self._vouched_ms < _ROW_MS
             and way.t[0] - last.end_ms < _ALIKE_MS
             and way.travel >= _ALIKE_TRAVEL
             and way.straying < _ALIKE_ASIDE

@@ -36,20 +36,15 @@ class PaperModel:
     """Gives one text after the other, and waits if told to."""
 
     def __init__(self, texts):
-        self.texts, self.languages, self.may = list(texts), [], threading.Event()
-        self.follows, self.followed, self.phrases = False, [], []
+        self.texts, self.read_so_far, self.may = list(texts), 0, threading.Event()
         self.may.set()
         self.busy = threading.Event()
         self.closed = 0
 
-    def follow(self, speech, language):
-        self.followed.append(speech)
-
-    def read(self, speech, language):
+    def read(self, speech):
         self.busy.set()
         assert self.may.wait(20)
-        self.languages.append(language)
-        self.phrases.append(speech)
+        self.read_so_far += 1
         text = self.texts.pop(0)
         if isinstance(text, Exception):
             raise text
@@ -64,11 +59,12 @@ class Desk:
         self.microphone, self.model = PaperMicrophone(), PaperModel(texts)
         self.states, self.written, self.off = [], [], threading.Event()
         self.loads, self.damaged, self.lingers = 0, False, 0.0
-        self.arabic, self.arabic_loads = PaperModel(["واحد", "اثنان"]), 0
+        self.others = {"fr": PaperModel(["Euh, bonjour.", "Salut."]), "ar": PaperModel(["واحد", "اثنان"])}
+        self.other_loads = []
         self.voice = VoiceTyping(
             self.microphone,
             Loudness(),
-            {"en": self.load, "fr": self.load, "ar": self.load_arabic},
+            {"en": self.load, "fr": lambda: self.load_other("fr"), "ar": lambda: self.load_other("ar")},
             changed=self.changed,
             wrote=self.written.append,
             loudness=float,
@@ -78,12 +74,17 @@ class Desk:
         self.loads += 1
         if self.damaged:
             raise RuntimeError("no such file")
+        self.only_one_in_memory()
         return self.model
 
-    def load_arabic(self):
-        assert self.model.closed == self.loads  # never two of them in memory
-        self.arabic_loads += 1
-        return self.arabic
+    def load_other(self, language):
+        self.other_loads.append(language)
+        self.only_one_in_memory()
+        return self.others[language]
+
+    def only_one_in_memory(self):
+        closed = self.model.closed + sum(model.closed for model in self.others.values())
+        assert self.loads + len(self.other_loads) == closed + 1
 
     def changed(self, state, problem):
         self.states.append((state, problem))
@@ -101,7 +102,7 @@ class Desk:
             if so():
                 return
             time.sleep(0.01)
-        raise AssertionError(f"{self.written} after {len(self.model.languages)} readings")
+        raise AssertionError(f"{self.written} after {self.model.read_so_far} readings")
 
     def ends(self):
         assert self.off.wait(20)
@@ -115,7 +116,7 @@ def test_phrase_by_phrase_without_the_fillers():
     desk.voice.stop()
     desk.ends()
     assert desk.written == ["Hello Sarah.", " I like it."]
-    assert desk.model.languages == ["en", "en"]
+    assert desk.model.read_so_far == 2
     assert [state for state, _ in desk.states] == [Voice.LISTENING, Voice.WRITING, Voice.OFF]
 
 
@@ -126,7 +127,7 @@ def test_nothing_said_is_nothing_written_and_nothing_transcribed():
     desk.voice.stop()
     desk.ends()
     assert not desk.written
-    assert not desk.model.languages
+    assert not desk.model.read_so_far
 
 
 def test_only_a_filler_writes_nothing():
@@ -240,13 +241,13 @@ def test_what_was_read_during_the_pause_is_written_when_the_pause_is_over():
     desk.say((1, 0.5), (PAUSE_S + 0.1, 0))  # now it knows that reading is quick
     desk.until(lambda: desk.written == ["One."])
     desk.say((1, 0.5), (0.45, 0))
-    desk.until(lambda: len(desk.model.languages) == 2)
+    desk.until(lambda: desk.model.read_so_far == 2)
     assert desk.written == ["One."]  # more could be said
     desk.say((PAUSE_S, 0))
     desk.until(lambda: desk.written == ["One.", " Two."])
     desk.voice.stop()
     desk.ends()
-    assert len(desk.model.languages) == 2  # read once
+    assert desk.model.read_so_far == 2  # read once
 
 
 def test_what_was_read_too_early_is_forgotten():
@@ -255,39 +256,30 @@ def test_what_was_read_too_early_is_forgotten():
     desk.say((1, 0.5), (PAUSE_S + 0.1, 0))
     desk.until(lambda: desk.written)
     desk.say((1, 0.5), (0.45, 0))
-    desk.until(lambda: len(desk.model.languages) == 2)
+    desk.until(lambda: desk.model.read_so_far == 2)
     desk.say((1, 0.5), (0.2, 0))
     desk.voice.stop()
     desk.ends()
     assert desk.written == ["One.", " Two and three."]
 
 
-def test_a_model_that_can_follows_the_phrase_while_it_is_said():
-    desk = Desk("One.", "Two.")
-    model = desk.model
-    model.follows = True
+def test_a_sentence_goes_on_after_a_pause():
+    """The model says where one does, and still begins what follows with a capital."""
+    desk = Desk("It is better served by change, rather...", "Than by, um...", "Paris. The end.", "The next.")
     desk.voice.start("en")
-    for written in (["One."], ["One.", " Two."]):
-        already = len(model.followed)
-        desk.say((1, 0.5))
-        desk.until(lambda already=already: len(model.followed) > already)  # though more is still to come
-        desk.say((0.45, 0), (0.3, 0.5), (PAUSE_S + 0.1, 0))
-        desk.until(lambda written=written: desk.written == written)
+    desk.say(*4 * ((1, 0.5), (PAUSE_S + 0.1, 0)))
     desk.voice.stop()
     desk.ends()
-    assert len(model.phrases) == 2  # nothing is read in vain
-    for early in model.followed:
-        assert any(np.array_equal(early, phrase[: len(early)]) for phrase in model.phrases)
+    assert "".join(desk.written) == "It is better served by change, rather than by Paris. The end. The next."
 
 
 def test_the_language_changes_while_the_microphone_is_open():
-    desk = Desk("Um, hello.", "Euh, bonjour.", "Again.")
+    desk = Desk("Um, hello...", "Again.")
     desk.voice.start("en")
     desk.say((1, 0.5), (0.2, 0))  # what was said before the key is still English, though its pause isn't over
     desk.voice.change("fr")
     desk.say((0.5, 0), (1, 0.5), (PAUSE_S + 0.1, 0))
-    desk.until(lambda: desk.written == ["Hello.", " Bonjour."])
-    assert desk.loads == 1  # the same model knows both
+    desk.until(lambda: desk.written == ["Hello", " Bonjour."])
     desk.voice.change("ar")
     desk.say((0.5, 0), (1, 0.5), (PAUSE_S + 0.1, 0))
     desk.until(lambda: desk.written[2:] == [" واحد"])
@@ -296,24 +288,22 @@ def test_the_language_changes_while_the_microphone_is_open():
     desk.voice.stop()
     desk.ends()
     assert desk.written[3:] == [" Again."]
-    assert desk.model.languages == ["en", "fr", "en"]
-    assert desk.arabic.languages == ["ar"]
-    assert (desk.loads, desk.arabic_loads, desk.arabic.closed) == (2, 1, 1)
+    assert (desk.loads, desk.other_loads) == (2, ["fr", "ar"])
 
 
 def test_a_language_that_is_only_passed_loads_nothing():
-    desk = Desk("Bonjour.", "Salut.")
-    desk.voice.start("fr")
+    desk = Desk("Hello.", "Bye.")
+    desk.voice.start("en")
     desk.say((0.5, 0), (1, 0.5), (PAUSE_S + 0.1, 0))
     desk.voice.change("ar")
     desk.say((2, 0.01))
-    desk.voice.change("en")
     desk.voice.change("fr")
+    desk.voice.change("en")
     desk.say((0.5, 0), (1, 0.5))
     desk.voice.stop()
     desk.ends()
-    assert desk.written == ["Bonjour.", " Salut."]
-    assert (desk.loads, desk.arabic_loads) == (1, 0)
+    assert desk.written == ["Hello.", " Bye."]
+    assert (desk.loads, desk.other_loads) == (1, [])
 
 
 def test_what_is_said_in_a_language_without_a_model_is_not_written():

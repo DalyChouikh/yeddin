@@ -25,16 +25,21 @@ from PySide6.QtQuick import QQuickItem
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
+from test_gesture_control import Rig
 from yeddin import __version__
 from yeddin.application.engine import FrameResult
 from yeddin.application.gesture_control import ControlState, ControlStatus
 from yeddin.application.practice import STEPS
 from yeddin.application.session import SessionFrame
+from yeddin.application.voice_typing import VoiceTyping
 from yeddin.core.settings import ControlSettings, InterfaceSettings, Settings
 from yeddin.domain.gestures import Pose
 from yeddin.domain.hand import Handedness, TrackingResult
 from yeddin.domain.ports import ControlNotAllowedError, FrameSourceError, MouseButton, SystemKey
 from yeddin.ui import backend as backend_module
+from yeddin.ui import keyboard as keyboard_module
+from yeddin.ui import overlay as overlay_module
+from yeddin.ui import packs
 from yeddin.ui import worker as worker_module
 from yeddin.ui.app import Interface, in_sight, prepare
 from yeddin.ui.backend import REACH_MAX, REACH_MIN, Backend, Phase, feedback_url, reach_of, with_reach
@@ -550,7 +555,7 @@ def test_a_rows_tooltip_shows_when_the_mouse_rests_on_it(interface):
     window.setProperty("sheet", "settings")
     wait(900)
     rows = [i for i in items(window.contentItem()) if i.property("tip")]
-    assert len(rows) == 15
+    assert len(rows) == 16
     (row,) = (r for r in rows if r.property("name") == "Reach")
     tooltip = window.findChild(QQuickItem, "tooltip")
     QTest.mouseMove(window, row.mapToScene(QPointF(30, 20)).toPoint())
@@ -558,9 +563,12 @@ def test_a_rows_tooltip_shows_when_the_mouse_rests_on_it(interface):
     assert not tooltip.property("open"), "only when it rests there"
     wait(700)
     assert (tooltip.property("open"), tooltip.property("text")) == (True, row.property("tip"))
+    before = row.property("tip")
+    interface.backend.setOption("language", "fr")
+    wait(150)
+    assert before != row.property("tip") == tooltip.property("text")
     window.setProperty("sheet", "")
-    wait(50)
-    assert not tooltip.property("open")
+    assert not tooltip.property("open"), "with the panel, not some time after it"
 
 
 def items(under):
@@ -608,8 +616,9 @@ class PaperSpeech:
 
 
 def test_a_download_shows_in_the_settings_on_their_button_and_in_the_menu(app, caplog, monkeypatch):
-    western, arabic = PaperSpeech(600), PaperSpeech(200)
-    interface = Interface(ENGLISH, lambda _: None, speech={"en": western, "fr": western, "ar": arabic})
+    english, arabic = PaperSpeech(600), PaperSpeech(200)
+    monkeypatch.setattr(packs, "QUIET_MS", 1000)
+    interface = Interface(ENGLISH, lambda _: None, speech={"en": english, "ar": arabic})
     window, tray, notes = interface.window, interface.tray, []
     monkeypatch.setattr(tray.icon, "showMessage", lambda title, text, *_: notes.append((title, text)))
 
@@ -633,15 +642,25 @@ def test_a_download_shows_in_the_settings_on_their_button_and_in_the_menu(app, c
     wait(900)
     assert window.property("sheet") == "settings"
     assert (tray.download.isVisible(), ring.property("value")) == (False, 0)
-    button("Voice: English, French", "Download")
-    western.arrived = 0.5
-    until(lambda: row("Voice: English, French").property("note") == "50 %")
+    button("Voice: English", "Download")
+    english.arrived = 0.5
+    until(lambda: row("Voice: English").property("note") == "50 %")
     assert (tray.download.isVisible(), tray.download.text()) == (True, "Downloading voice typing, 50 %")
     assert tray.icon.toolTip() == "Yeddin: downloading voice typing, 50 %"
     assert ring.property("value") == 0.5
     button("Voice: Arabic", "Download")
     until(lambda: tray.download.text().endswith(" 37 %"))  # of both together
-    western.may.set()
+    bright = ring.property("color")
+    until(lambda: tray.download.text() == "Voice typing waits for a connection, 37 %")  # nothing comes, of neither
+    assert tray.icon.toolTip() == "Yeddin: voice typing waits for a connection, 37 %"
+    assert row("Voice: English").property("note") == "Waiting"
+    assert row("Voice: English").property("tip") == "No connection. It goes on by itself when it is back."
+    assert ring.property("color") != bright
+    english.arrived = 0.501  # too little for the number, but it goes on
+    until(lambda: tray.download.text() == "Downloading voice typing, 37 %")
+    assert (row("Voice: English").property("note"), ring.property("color")) == ("50 %", bright)
+    assert row("Voice: Arabic").property("note") == "Waiting"
+    english.may.set()
     arabic.may.set()
     until(lambda: len(notes) == 2)
     assert ("Voice typing is ready", "Arabic: pinch the microphone on the keyboard, and speak.") in notes
@@ -649,7 +668,7 @@ def test_a_download_shows_in_the_settings_on_their_button_and_in_the_menu(app, c
     button("Voice: Arabic", "Remove")
     assert arabic.there, "it asks once more"
     button("Voice: Arabic", "Remove it?")
-    assert (arabic.there, western.there) == (False, True)
+    assert (arabic.there, english.there) == (False, True)
     button("Voice: Arabic", "Download")
     interface.close()
     assert [r.message for r in caplog.records if "QML" in r.message] == []
@@ -681,6 +700,90 @@ def test_the_edges_follow_the_mode_and_the_capsule_stays_as_long_as_the_camera_r
     b._set_phase(Phase.STOPPING)
     wait(450)
     assert not island.isVisible()
+
+
+def test_the_capsule_comes_up_again_with_every_new_mode_and_the_keyboard_stays_above_it(interface, monkeypatch):
+    b, up = interface.backend, []
+    monkeypatch.setattr(overlay_module, "float_window", lambda w: up.append(w) if w is interface.island else None)
+    monkeypatch.setattr(keyboard_module, "float_window", up.append)
+    b._set_phase(Phase.STARTING)
+    b.show(packet(ControlStatus(MOUSE)))
+    wait(450)
+    assert up == [interface.island]
+    b.show(packet(ControlStatus(MOUSE, Pose.OPEN_PALM, 0.5, SWIPE)))
+    assert up == [interface.island], "the same mode: it would lie over the menus of the taskbar"
+    interface.keyboard.toggle()
+    wait(450)
+    up.clear()
+    b.show(packet(ControlStatus(SLEEPING)))
+    assert up == [interface.island, interface.keyboard.window]
+
+
+class PaperVoice:
+    """A microphone that gives what the test says, and a detector and a model that take every sound for a word."""
+
+    megabytes, piece = 33, 512
+
+    def is_there(self):
+        return True
+
+    def start(self, heard):
+        self.say = heard
+
+    def stop(self): ...
+
+    def reset(self): ...
+
+    def close(self): ...
+
+    def read(self, sound):
+        return "Hello." if len(sound) > self.piece else float(sound.any())
+
+
+@pytest.fixture
+def spoken(app):
+    """The keyboard for a text field in mouse mode, its microphone open, and all that decides about both: only the
+    hand and the voice aren't real."""
+    speech, typed, rig = PaperVoice(), [], Rig()
+    i = Interface(ENGLISH, lambda _: None, speech={"en": speech})
+    i.keyboard.model._output = SimpleNamespace(type=typed.append, tap=typed.append, close=lambda: None)
+    i.keyboard.model._voice._build = lambda loads, **tells: VoiceTyping(speech, speech, {"en": lambda: speech}, **tells)
+    i.backend._worker = SimpleNamespace(set_speaking=rig.ctrl.set_speaking, frame_consumed=lambda: None)
+    i.backend._set_phase(Phase.STARTING)
+    rig.after = lambda status: i.backend.show(packet(status))
+    rig.to_mouse()
+    i.keyboard._open()
+    i.keyboard.model.press("voice", "")
+    wait(50)
+    assert (i.keyboard.shown, i.keyboard.model._voice.state) == (True, "listening")
+    yield SimpleNamespace(rig=rig, keyboard=i.keyboard, voice=i.keyboard.model._voice, speech=speech, typed=typed)
+    i.backend._worker = None
+    i.close()
+
+
+def say(speech, seconds=1.0):
+    speech.say(np.full(round(seconds * 16_000), 0.1, np.float32))
+    speech.say(np.zeros(16_000, np.float32))
+
+
+@pytest.mark.parametrize("pose", [None, Pose.OPEN_PALM])
+def test_what_is_said_is_written_while_the_hand_is_down_or_rests(spoken, pose):
+    for _ in range(3):
+        spoken.rig.hold(pose or Pose.NONE, 10, hand=pose is not None)
+        say(spoken.speech)
+        wait(50)
+    assert spoken.typed == ["Hello.", " Hello.", " Hello."]
+    assert (spoken.keyboard.shown, spoken.voice.state) == (True, "listening")
+
+
+def test_after_a_long_silence_the_microphone_closes_and_then_yeddin_sleeps(spoken):
+    say(spoken.speech)
+    spoken.speech.say(np.zeros(21 * 16_000, np.float32))
+    wait(100)
+    assert (spoken.typed, spoken.voice.state, spoken.keyboard.shown) == (["Hello."], "off", True)
+    assert spoken.rig.gone(0.9).state is MOUSE
+    assert spoken.rig.gone(0.3).state is SLEEPING
+    assert not spoken.keyboard.shown
 
 
 # ---------------------------------------------------------------------------------------------------- the files

@@ -1641,3 +1641,153 @@ With 1,500 rows it was 0.3 s. When the page changed all the time, Chrome then sh
 **What it doesn't tell is how large the field is,** and so whether the click went into it or on a button beside it. That comes from the shape of the mouse, which is another one over text, and from whether the text cursor has moved. GitHub's computers have no mouse to be seen, so only the second is tested there.
 
 **A full disk** was the other thing found. The download went on until the disk was full, and only then took its file away. Now 1 GB has to stay free, or it doesn't begin.
+
+**The log, a day later.** The computer hadn't frozen, the friend then said: it had lost the internet, which had happened to it before without Yeddin. The log (1.7.0) agrees:
+
+| Time | |
+|---|---|
+| 21:03:47 | The large file begins |
+| about 21:04:12 | Nothing arrives any more, after 404 MB, so about 130 Mbit/s until then |
+| 21:04:34 | The camera is turned off |
+| 21:04:42 | Yeddin has waited 30 s and tries again |
+| 21:04:44 | Windows can't look up names. The log ends |
+
+So the pages that stood still in Chrome and Edge were a real fault, but not this one. Whether a fast download is what makes this computer lose its connection, the log can't say.
+
+**Did Yeddin hang when it was quit?** The log would look the same: whatever hangs is ended after 10 s, and it ends 9.6 s after the camera. So this was tried on Linux, with 1.7.0 and with today's code: quitting while a download stands still, 24 times each, and once each while a name is looked up. It ended by itself every time. `test_a_download_that_stands_still_cannot_keep_it` now tries the first on all three systems.
+
+**What the download does then** was right, played again with the same errors: after three more tries it says that there is no connection, keeps what has arrived, and the next download goes on from there.
+
+**Now it waits.** But the user had to press the button again, and until then the number just stood still, for more than half a minute. Now a download that is under way goes on by itself when the internet is back, however long that takes, trying every 15 s at the latest. After 5 s without a byte the settings, the keyboard and the icon's menu say that it waits. Whoever begins a download without internet still hears so at once, and a server that refuses the file is asked three times, not for ever. Stop and quit work while it waits.
+
+**Found in the pictures:** "62 %, no connection" beside the languages ran into the stop button, in French out of the panel. The note is one word now, and the test of all languages looks at a download too, so a note that is too long fails it.
+
+## 2026-12-29 · Three people who flick with the finger (1.9.2)
+
+Three people recorded themselves at home, on their own computers, with a small program that keeps only the points of the hand. Two of them had never used Yeddin. Waking it up worked for all three, three times out of three. Of their 171 quick flicks, Yeddin 1.9.1 understood 20. Their recordings were used for testing only: nothing of them is in the model.
+
+**Why.** Everyone who had recorded swipes for the model moves the wrist or the arm. These three weren't told how, and flick with the finger alone while the palm hardly moves. The model took that for nothing. Two more things came on top:
+
+- Whoever flicks in a row without ever resting has no place that the hand comes back to, and that place was all that told left from right. So the slow swing back counted as a swipe.
+- One of the three doesn't flick at all, but swings the whole arm to and fro, and the way back is the faster one. In half of the pictures of that step no hand is found. No model can read that; only showing how to flick helps.
+
+**What changed.**
+
+- The model has been trained further, with 34,000 drawn flicks of the finger alone, on the hands of the 30 strangers it already knew (`tools/finger_flicks.py`). What looks close to them counts as much as the flicks do: the finger coming back, swinging out, going slowly.
+- To the left and to the right, a stroke with less than 0.6 times the speed of the one the other way just before it isn't a swipe. Up and down had such a rule already.
+- Up and down, the same movement again counts without the model, and each one kept that going for the next. In one stranger's video a single doubtful swipe became eight in a minute. Now it ends 30 seconds after the last one that the model saw.
+- When the tracker lost the hand for one picture during a flick, the flick could count twice.
+
+| | 1.9.1 | Now |
+|---|---|---|
+| Quick flicks understood, three new people | 20 of 171 | 39 of 171 |
+| The same, the author's three recordings | 70 of 110 | 87 of 110 |
+| Read as the opposite, all six | 15 | 14 |
+| Counted without a flick in those steps, all six | 7 | 10 |
+| While they only point, all six | 1 | 0 |
+| Swipes made one at a time (419): found | 411 | 412 |
+| Read as the opposite | 1 | 3 |
+| Others that nobody asked for | 17 | 19 |
+| Quick flicks in the two screen recordings, 79 | 62 | 62 |
+| Swipes nobody made, 20 strangers, 44.6 minutes | 9 | 6 |
+
+**What it costs.** In the recordings made one swipe at a time there are a few more swipes that nobody asked for. In the two that are opposite, the hand went down slowly and came back up faster. A rule for that helped twice and hurt twice, so it isn't there.
+
+**It isn't solved.** Three in four quick flicks of the three people are still missed. Downwards, none of 47 was understood: these flicks are often only half a palm long, and the model gives most of them a chance under 0.1, so a lower bar wouldn't help. The author's recordings helped to find what to draw, and the three people's to choose among eleven trainings, so other new people may do a little worse than this table.
+
+**Tried and dropped:** training from scratch with the drawings (17 swipes nobody made in 11 minutes of strangers; 1.9.1 has 2, this one 1), a stricter bar for the model, drawings without the waving arm (then real flicks down were lost), and counting strangers' other movements once instead of five times (13 instead of 1). The new networks alone understood more (59 of 171), but saw 14 swipes nobody made in the 44.6 minutes. So each weight goes only 80% of the way to them.
+
+## 2026-12-30 · Left counted by itself after a swipe to the right (1.9.2)
+
+**What was reported.** Swiping felt worse, and to the left it was too sensitive.
+
+**Why.** While a hand points or moves freely, the older recordings hold 5 unasked swipes to the left, the same 5 in both versions, and no pattern in them; the six new files hold none. In all of the new ones, though, the hand comes back within 0.7 seconds (one flick of 136 stayed longer, 1.6 s). In use, people look at what the swipe did before they bring the hand back. So the same real flicks were played with a rest added where the hand is furthest: the last picture repeated for 2.5 seconds, trembling a little. Then nearly every way back counted as a swipe. After 2 seconds out there, the hand was taken to live there, so the way back began from home. For flicks to the left it was the same, to the right. Whoever swipes mostly to the right sees swipes to the left.
+
+This was known since 2026-12-25 and left open, because "movement alone can't tell that from a hand that moved on and swipes on purpose". Its speed can, for most people: the author's ways back have about 0.6 times the speed of the flick before them, 48 of 52 less than 0.8.
+
+**What changed.** After a swipe to the side, home stays where it was until the hand has come back, for up to 30 seconds. If the hand has rested out there, a stroke back counts only with 0.7 times the speed of the swipe that took it there. Then home is out there. So everyone is measured by their own last swipe, and nothing waits.
+
+| Real flicks to the side, a rest of 2.5 s added at the far end | 1.9.1 | Before | Now |
+|---|---|---|---|
+| The author, 53 flicks: ways back that counted | 50 | 46 | 7 |
+| Two of the three new people, 66 flicks: ways back that counted | 24 | 40 | 24 |
+| Flicks that counted, of all 119 | 83 | 99 | 97 |
+| A flick back on purpose from out there, 94: counted | | 79 | 68 |
+
+On everything else (the six files as they are, the 419 swipes made one at a time, the screen recordings, the strangers) not one swipe changed.
+
+**What it costs.** Someone who swipes one way, stays there for 2 seconds and then flicks back on purpose, slowly, is taken to be coming back: 11 of 94, four of them the author's.
+
+**It isn't solved** for people who bring the hand back as fast as they flick. Neither speed, length nor the model tells the two apart there. And the rest is made up: no recording of someone just using Yeddin exists yet.
+
+**Tried and dropped:** a pace learned for each side as up and down have it (it found more small flicks, but counted 17 to the left in the steps where the three people flick to the right, instead of 6), a line at 0.8 (in an earlier form: 18 flicks back on purpose lost instead of 11), and home staying without looking at the speed (it lost half of the new people's flicks to the right, because one wrong swipe left home on the wrong side).
+
+## 2026-12-30 · The capsule vanished from the desktop (1.9.2)
+
+**What was reported.** The capsule in the corner of the desktop was gone while the camera ran, perhaps after the computer had stood still for a moment. The log had no error. Stopping and starting the camera didn't bring it back.
+
+**What was tried,** on GitHub's Windows Server 2025, with Yeddin's real windows and pictures of the real screen:
+
+| What happened | The capsule before | Now |
+|---|---|---|
+| The graphics driver starts again, then the mode changes | an old picture that never changes | there |
+| … and the camera stops and starts | not there | there |
+| Another program's window that stays on top lies over it, then the mode changes or the camera starts again | stays covered | there |
+| It loses "always on top", then the mode changes | behind the other windows | there, and on top again |
+| The desktop is shown | there | there |
+| Another resolution, the taskbar starts again, Yeddin doesn't answer for 14 seconds | there | not tried again |
+
+**The graphics driver.** Windows starts it again when it hangs, and when it is updated. Since 6.9, Qt asks the graphics card when to draw next (`QDxgiVSyncService`). After the restart it waits for a card that is no longer there. It says so only in a warning that nobody sees ("Failed to find adapter"), and from then on each window draws one picture at most: 0 or 1 where there were 59. Yeddin's own window can stop in the same way. With `QT_D3D_NO_VBLANK_THREAD=1`, a timer says when to draw, as in older versions of Qt, and every window goes on. It is as smooth: 62 pictures against 59 while the capsule opens, 213 and 172 against 205 and 160 with both windows moving, on a computer without a graphics card.
+
+**Other windows.** Of the windows that stay on top, the last one to come up is the highest. The keyboard already looked after itself, the capsule didn't. Now it comes up whenever it appears and with each new mode, and the keyboard comes up over it. It doesn't do so every second as the keyboard does: it takes no clicks, and it would lie over the menus of the taskbar, which open in the same corner.
+
+**What isn't known:** which of the two it was on the author's computer. The coloured edges are drawn without the graphics card, so they stay when the driver was the reason. The log now says when the capsule comes and goes, and when the main screen changes.
+
+**A test that said nothing.** The first run saw the capsule after every step. It had drawn on Qt's own invisible screen, as the other tests do. The test now fails unless the window that is meant to cover the capsule really does.
+
+## 2026-12-30 · Voice typing with 32 MB a language (1.9.2)
+
+**The idea.** Telegram published TinyASR in December: small speech models, and an engine for them in Rust that needs nothing else, both under Apache 2.0. The question was whether they can replace the two models of 672 and 682 MB, and whether they understand Tunisian.
+
+**Measured in the whole app,** from the microphone's sound to the written text. In percent of the words that are wrong, except for the single words:
+
+| | Before | TinyASR |
+|---|---|---|
+| English, 200 sentences (FLEURS) | **6.5%** | 8.5% |
+| French, 200 sentences (FLEURS) | **6.3%** | 8.6% |
+| Standard Arabic, 40 sentences (FLEURS) | 8.3% | **5.2%** |
+| Classical Arabic, 24 sentences (ClArTTS) | 9.5% | **3.0%** |
+| Tunisian, 40 sentences (AmenyKH) | 72% | **39%** |
+| Tunisian mixed with French, 40 sentences (TunSwitch) | 82% | **54%** |
+| 500 single English words (Speech Commands): right | 412 | **425** |
+| 200 single French words cut out of sentences (Spoken Words): right | 38 | 40 |
+| Download for one language | 672 or 682 MB | 31 to 33 MB |
+| Memory while in use, on top of the hand tracker: Windows | 785 to 960 MB | 52 to 68 MB |
+| 10 s of speech | 0.5 s on three cores | 0.2 s on two |
+
+The Arabic figures of the old model are the earlier ones, for the model alone. The text is there 0.7 to 1.1 s after the last sound, much as before, because most of that is the pause that ends a phrase. The hand is followed as fast while somebody speaks.
+
+**What it costs** is about two more wrong words in a hundred in English and French. The author decided for the small models all the same: more people will download 33 MB than 672, and more computers have the memory.
+
+**Mistakes on the way, and what helped.**
+- **"Stop" gave nothing.** The first version had been measured with sentences only, and there it was fine. Of 200 single words, 113 came out empty; the engine's makers note that the model "goes blank on some short sentences". A very quiet sentence stayed empty too. Half a second of silence before each phrase brings most of them back, and if nothing comes at all, the model hears the phrase twice in a row. Chosen on 200 words, tried on 300 others: 137 right with neither, 227 with the silence, 256 with both. On sentences the silence changes nothing beyond chance. None of 200 recordings of noise gets as far as the model.
+- **The engine looks for speech by itself,** after Yeddin has done so already, and sometimes dropped a phrase. It can't run without a detector, so it gets one that always says yes.
+- **"..."** The English model writes it where a sentence goes on after a pause. It is taken out, and if the next phrase begins with a small word, that loses its capital.
+- **A microphone that is set very low** made most words wrong. Each phrase is brought to the same loudness first. At ordinary loudness that changes nothing.
+- **Four packs know English.** `en-ru-uk` understood it best: 6.6% of the words wrong in the first 40 sentences against 8.4% (`en-es-it-pt`), 8.3% in the other 160 against 9.9% (`en-fa`) and 10.7% (`en-km`), all with the engine alone. Arabic is told to expect Tunisian (`ar-TN`), which was never worse with standard Arabic. Other dialects weren't measured.
+
+**The engine is a library built from source.** There is no official one to download. `installer/speech_engine.py` builds it for all three systems on Linux, always the same to the last byte: the date in Windows' file and the random number in the Mac's are replaced. GitHub builds it again whenever it changes and compares, so that anybody can see that what lies in the repository is what the source gives. It has no code for the network. With it, sherpa-onnx and ONNX Runtime are out of the app.
+
+**Tried and left:** the engine's way of writing while one is still speaking. It takes ten times the work, and in natural speech its text is final only after up to 20 s. A wider search (8 instead of 4) brought nothing.
+
+**What isn't known:** English spoken with an accent, and French spoken freely. Both test sets are read sentences.
+
+## 2026-12-30 · Asleep in the middle of a sentence (1.9.2)
+
+**What went wrong.** In mouse mode, Yeddin sleeps when no hand has been in the picture for 2.5 s. Whoever dictates lowers the hand: after 2.5 s the keyboard went, and with it the microphone and the sentence being said. The author noticed it in use. No test had, because they all spoke to the keyboard without a hand to lower.
+
+**A second way to the same loss.** A hand that comes to rest open and still, but in the picture, changes to swipe mode after 1.2 s, where there is no keyboard either.
+
+**Now:** while the microphone is open or the last phrase is being written, neither counts. The end was there already: after 20 s without speech the microphone closes by itself, and then the usual 2.5 s begin. A hand that still rests open at that moment doesn't act until it has moved.
+
+**Checked** with everything real but the hand and the voice: sentences 10 s apart, with no hand or with one resting open, were all written. Without the change, the same tests lose all of them.

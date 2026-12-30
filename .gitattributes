@@ -2,3 +2,4 @@
 *.npz binary
 *.ttf binary
 *.ico binary
+/src/yeddin/infrastructure/native/* binary

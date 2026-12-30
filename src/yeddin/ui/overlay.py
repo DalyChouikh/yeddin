@@ -13,14 +13,17 @@ card, rather than one transparent full-screen window, which Windows would have t
 
 from __future__ import annotations
 
+import logging
 import sys
 from typing import override
 
-from PySide6.QtCore import QObject, QRect, Qt, Slot
+from PySide6.QtCore import QObject, QRect, Qt, Signal, Slot
 from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPaintEvent, QRasterWindow, QScreen, QWindow
 from PySide6.QtQuick import QQuickWindow
 
 from yeddin.ui.backend import Backend
+
+log = logging.getLogger(__name__)
 
 _FLAGS = (
     Qt.WindowType.Tool
@@ -40,6 +43,10 @@ def float_window(window: QWindow) -> None:
         from yeddin.infrastructure.mac import float_everywhere
 
         float_everywhere(int(window.winId()))
+    elif sys.platform == "win32" and QGuiApplication.platformName() == "windows":
+        from yeddin.infrastructure.win_layers import put_on_top
+
+        put_on_top(int(window.winId()))
     elif sys.platform == "linux":
         window.raise_()
 
@@ -134,27 +141,68 @@ class ScreenEdges(QObject):
 class Overlay(QObject):
     """Shows ``island`` and the edges while the camera runs."""
 
+    raised = Signal()  # the capsule came up over all other windows
+
     def __init__(self, backend: Backend, island: QQuickWindow) -> None:
         super().__init__(backend)
         self._backend, self._island = backend, island
+        self._mode = ""
         self.edges = ScreenEdges(backend.settings.interface.edge_width, self)
         island.setFlags(_FLAGS)
-        island.visibleChanged.connect(lambda shown: float_window(island) if shown else None)
+        island.visibleChanged.connect(self._on_visible)
         for signal in (
             backend.phaseChanged, backend.optionsChanged, backend.practiceChanged,
             island.edgeChanged, island.edgeOpacityChanged,  # type: ignore[attr-defined]
         ):  # fmt: skip
             signal.connect(self._refresh)
-        self._screen = QGuiApplication.primaryScreen()
-        self._screen.availableGeometryChanged.connect(self._place)
+        backend.doing.changed.connect(self._on_doing)
+        self._screen: QScreen | None = None
+        app = QGuiApplication.instance()
+        if isinstance(app, QGuiApplication):
+            app.primaryScreenChanged.connect(self._follow)
         self._island.widthChanged.connect(self._place)  # with the language
-        self._place()
+        self._follow(QGuiApplication.primaryScreen())
         self._refresh()
+
+    @Slot(QScreen)
+    def _follow(self, screen: QScreen | None) -> None:
+        """The main screen can be another one from now on. When a graphics driver starts again, all screens go and new
+        ones come, and for a moment there may be none."""
+        if screen is None or screen is self._screen:
+            return
+        if self._screen is not None:
+            log.info("The main screen is now %s", screen.name())
+        self._screen = screen
+        screen.availableGeometryChanged.connect(self._place)
+        self._place()
 
     @Slot()
     def _place(self) -> None:
-        area = self._screen.availableGeometry()  # beside the taskbar
+        screen = QGuiApplication.primaryScreen()
+        if screen is None:
+            return
+        area = screen.availableGeometry()  # beside the taskbar
         self._island.setPosition(area.right() - self._island.width() + 1, area.bottom() - self._island.height() + 1)
+
+    @Slot(bool)
+    def _on_visible(self, shown: bool) -> None:
+        log.info("The capsule is %s", "shown" if shown else "gone")
+        if shown:
+            self._raise()
+
+    @Slot()
+    def _on_doing(self) -> None:
+        """With each new mode it comes up again: another program may have put a window over it that stays on top too.
+        Not in between, or it would lie over the menus of the taskbar."""
+        mode = str(self._backend.doing.property("mode"))
+        if mode != self._mode:
+            self._mode = mode
+            if self._island.isVisible():
+                self._raise()
+
+    def _raise(self) -> None:
+        float_window(self._island)
+        self.raised.emit()
 
     @Slot()
     def _refresh(self) -> None:

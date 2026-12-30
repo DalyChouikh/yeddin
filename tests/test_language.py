@@ -4,6 +4,7 @@ import ast
 import json
 import logging
 import re
+import threading
 from itertools import product
 from pathlib import Path
 
@@ -256,10 +257,15 @@ def every_state(interface, monkeypatch):
     yield "the start", window
     window.setProperty("sheet", "settings")
     wait(800)
-    yield "settings", window
-    for row in [item for item in items(window.contentItem()) if item.property("tip")]:
-        window.findChild(QQuickItem, "tooltip").setProperty("text", row.property("tip"))
-        yield "tooltip", window
+    for waiting in (None, False, True):  # none, a download, and one without internet
+        for pack in interface.packs.packs if waiting is not None else ():
+            pack._wanted, pack.share, pack._waiting = threading.Event(), 0.99, waiting
+            pack.changed.emit()
+        wait(60)
+        yield "settings", window
+        for row in [item for item in items(window.contentItem()) if item.property("tip")]:
+            window.findChild(QQuickItem, "tooltip").setProperty("text", row.property("tip"))
+            yield "tooltip", window
     window.setProperty("sheet", "guide")
     b.start()
     b.show(packet(ControlStatus(MOUSE, Pose.POINT)))
@@ -290,12 +296,18 @@ def every_state(interface, monkeypatch):
     keyboard.setProperty("wanted", True)
     wait(300)
     yield "keyboard", keyboard
+    for pack in interface.packs.packs:
+        pack._ended()
+        pack.changed.emit()
+    wait(60)
+    yield "keyboard", keyboard
 
 
-@pytest.mark.parametrize("code", OTHERS)
+@pytest.mark.parametrize("code", LANGUAGES)
 def test_everything_shown_is_in_the_language_and_whole(interface_in, monkeypatch, code):
     interface = interface_in(code)
-    ways = [re.compile(re.sub(r"%\d", "(.+)", re.escape(said))) for said in words(code).values()]
+    texts = words("fr") if code == "en" else words(code).values()
+    ways = [re.compile(re.sub(r"%\d", "(.+)", re.escape(said))) for said in texts]
     free = re.compile(r"[\W\d_]*|.|Yeddin.*|" + "|".join([*LANGUAGES.values(), "space", "abc"]))
     for state, window in every_state(interface, monkeypatch):
         for label in labels(window):

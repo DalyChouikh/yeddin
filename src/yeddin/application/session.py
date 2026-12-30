@@ -17,7 +17,7 @@ class SessionFrame:
 
 class Session:
     """Owns the engine and the gesture controller. Same threading rule as the engine: one thread only, except
-    ``set_control_enabled`` and ``go_to``, which may be called from any thread."""
+    ``set_control_enabled``, ``set_speaking`` and ``go_to``, which may be called from any thread."""
 
     def __init__(self, engine: TrackingEngine, control: GestureController) -> None:
         self._engine = engine
@@ -30,12 +30,16 @@ class Session:
     def set_control_enabled(self, enabled: bool) -> None:
         self._control.set_enabled(enabled)
 
+    def set_speaking(self, speaking: bool) -> None:
+        self._control.set_speaking(speaking)
+
     def go_to(self, state: ControlState) -> None:
         self._control.go_to(state)
 
     def replace_control(self, control: GestureController) -> None:
         """Go on with another controller (changed settings), in the mode the user chose: on or off."""
         control.set_enabled(self._control.enabled)
+        control.set_speaking(self._control.speaking)
         self._control.close()
         self._control = control
         self._engine.mouse_hand = control.mouse_hand

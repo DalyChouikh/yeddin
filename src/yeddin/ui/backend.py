@@ -244,6 +244,11 @@ class Backend(QObject):
         )
         self._save()
 
+    def speaks(self, on: bool) -> None:
+        """Somebody speaks to the keyboard, or no longer does."""
+        if self._worker is not None:
+            self._worker.set_speaking(on)
+
     def explained(self) -> None:
         self._settings = replace(self._settings, interface=replace(self._settings.interface, stay_explained=True))
         self._save()

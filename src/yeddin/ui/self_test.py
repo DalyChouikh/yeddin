@@ -110,19 +110,19 @@ def _check_secure_connections() -> None:
 
 
 def _check_voice_typing(step: Callable[[str], None]) -> None:
-    """Its libraries, and its detector on silence. The files of the speech models aren't part of the app, but if one is
-    there, it reads the silence too."""
+    """Its libraries, and its detector on silence. The speech models aren't part of the app, but if one is there, it
+    reads the silence too."""
     import miniaudio
 
     from yeddin.bootstrap import build_speech
-    from yeddin.infrastructure import speech_engine
+    from yeddin.infrastructure import tinyasr
     from yeddin.infrastructure.bundled_models import load_speech_detector
 
-    log.info("ONNX Runtime: %s", speech_engine.library() or "its own")
+    tinyasr.library()
     for language, model in build_speech().items():
         if model.is_there():
             transcriber = model.load()
-            text = transcriber.read(np.zeros(RATE, np.float32), language)
+            text = transcriber.read(np.zeros(RATE, np.float32))
             transcriber.close()
             step(f"silence read in {language}")
             if text:

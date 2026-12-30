@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from test_swipes import FRAME_MS, Hand, ToldModel
+from test_swipes import FRAME_MS, PALM, Hand, ToldModel
 from yeddin.application.swipes import StrokeSwipeDetector
 from yeddin.application.up_down import pace
 
@@ -84,6 +84,21 @@ def test_a_flick_with_a_twitch_on_its_way_counts_once():
     assert hand.labels == ["up"]
 
 
+@pytest.mark.parametrize("way", [UP, DOWN])
+def test_a_flick_the_tracker_loses_for_a_frame_does_not_count_again_at_the_next_run_up(way):
+    hand = Hand(confidence=0.7)
+    for _ in range(4):
+        hand.move(0, -1.2 * way, 0.6)
+        for step in (0.41, -0.21):  # it counts at the first; the second is the tracker's mistake
+            hand.at[1] += step * way * PALM
+            hand.frame()
+        hand.move(0, way, 0.2)
+        hand.rest(0.3)
+    assert hand.labels == [LABELS[way]] * 4
+    hand.move(0, -1.2 * way, 0.6)
+    assert len(hand.labels) == 4
+
+
 class ShortSighted(ToldModel):
     """Sees no swipe any more after a while, as with flicks of the finger alone."""
 
@@ -102,6 +117,19 @@ def test_the_same_flick_again_counts_without_the_model():
         with_run_up(hand, DOWN)
         hand.rest(0.4)
     assert hand.labels == ["down"] * 6
+
+
+def test_a_row_does_not_go_on_by_itself():
+    """Only what the model saw keeps it going: one mistake went on for more than a minute."""
+    model = ShortSighted(0.7)
+    hand = Hand(detector=StrokeSwipeDetector(model, mirrored=True))
+    for flick in range(40):
+        model.blind = flick >= 4
+        with_run_up(hand, DOWN)
+        hand.rest(0.4)
+    seen = hand.found[3].seen_ms
+    assert 20 < len(hand.found) < 36
+    assert hand.found[-1].seen_ms - seen < 31_000
 
 
 def test_without_the_model_nothing_starts_a_row():

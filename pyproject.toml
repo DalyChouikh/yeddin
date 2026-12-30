@@ -14,7 +14,6 @@ authors = [{ name = "Mohamed Ali CHOUIKH" }]
 dependencies = [
     "mediapipe>=1.3,<1.4",  # a new one may report elsewhere: see quiet_mediapipe.py
     "miniaudio>=1.73,<2",
-    "sherpa-onnx>=2.0.4,<2.1",  # before 2.0 it contained eSpeak NG, which is under the GPL
     "numpy>=2.5,<3",
     "PySide6-Essentials>=6.12,<7",
 ]
@@ -34,6 +33,7 @@ where = ["src"]
 [tool.setuptools.package-data]
 yeddin = [
     "models/*.npz", "models/*.json",  # the trained gesture models (yeddin.infrastructure.bundled_models)
+    "infrastructure/native/*",  # voice typing's engine for each system, from installer/speech_engine.py
     "ui/assets/*", "ui/assets/fonts/*", "ui/assets/words/*", "ui/qml/*", "ui/qml/shaders/*.qsb",
 ]
 
@@ -66,5 +66,5 @@ packages = ["yeddin"]
 mypy_path = "src"
 
 [[tool.mypy.overrides]]
-module = ["mediapipe.*", "cv2.*", "keras.*", "miniaudio", "sherpa_onnx"]
+module = ["mediapipe.*", "cv2.*", "keras.*", "miniaudio"]
 ignore_missing_imports = true
