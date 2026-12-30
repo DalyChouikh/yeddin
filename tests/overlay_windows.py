@@ -1,0 +1,140 @@
+"""What other programs and Windows itself can do to the capsule on the desktop, for test_overlay.py.
+
+Prints line by line what happened, and as the last line, as JSON, whether the capsule was seen after each step.
+"""
+
+import ctypes
+import json
+import subprocess
+import sys
+import time
+from ctypes import wintypes
+
+from PySide6.QtCore import QRect
+
+from yeddin.application.gesture_control import ControlState, ControlStatus
+from yeddin.core.settings import InterfaceSettings, Settings
+from yeddin.ui.app import App, Interface, prepare
+from yeddin.ui.backend import Phase
+
+prepare()
+app = App(sys.argv)
+app.setQuitOnLastWindowClosed(False)
+interface = Interface(Settings(interface=InterfaceSettings(stay_explained=True)), lambda _: None)
+backend, capsule = interface.backend, interface.island
+user32 = ctypes.WinDLL("user32")
+user32.SetWindowPos.argtypes = (ctypes.c_void_p, ctypes.c_void_p, *[ctypes.c_int] * 4, ctypes.c_uint)
+user32.PostMessageW.argtypes = (ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p)
+seen = {}
+COVER = """
+import sys
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QGuiApplication, QRasterWindow, QPainter
+class W(QRasterWindow):
+    def paintEvent(self, _): QPainter(self).fillRect(0, 0, 4000, 4000, QColor("#ffffff"))
+app = QGuiApplication(sys.argv); w = W()
+w.setFlags(Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint)
+a = app.primaryScreen().availableGeometry(); w.setGeometry(a.right() - 500, a.bottom() - 300, 501, 301); w.show()
+app.exec()
+"""
+
+
+def wait(seconds):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        app.processEvents()
+        time.sleep(0.005)
+
+
+def look(step):
+    """Is the capsule's dark face on the screen, in the corner where it belongs?"""
+    screen = app.primaryScreen()
+    corner = screen.availableGeometry()
+    area = QRect(corner.right() - 79, corner.bottom() - 71, 40, 40)
+    picture = screen.grabWindow(0, area.x(), area.y(), area.width(), area.height()).toImage()
+    points = [picture.pixelColor(x, y) for x in range(0, picture.width(), 4) for y in range(0, picture.height(), 4)]
+    dark = sum(18 <= c.red() <= 60 and c.red() <= c.green() <= c.blue() <= c.red() + 16 for c in points)
+    seen[step] = dark * 4 > len(points)
+    print(
+        step, "SEEN" if seen[step] else "NOT SEEN", f"dark {dark} of {len(points)}", points[0].name(),
+        "visible", capsule.isVisible(), "wanted", capsule.property("wanted"), "exposed", capsule.isExposed(),
+        "at", capsule.geometry().getRect(), "screen", screen.geometry().getRect(), corner.getRect(),
+        "edges", interface.overlay.edges.shown is not None, flush=True,
+    )  # fmt: skip
+
+
+class Mode(ctypes.Structure):
+    _fields_ = (
+        ("name", wintypes.WCHAR * 32), ("spec", wintypes.WORD), ("driver", wintypes.WORD), ("size", wintypes.WORD),
+        ("extra", wintypes.WORD), ("fields", wintypes.DWORD), ("union", ctypes.c_byte * 16),
+        ("color", ctypes.c_short), ("duplex", ctypes.c_short), ("y", ctypes.c_short), ("tt", ctypes.c_short),
+        ("collate", ctypes.c_short), ("form", wintypes.WCHAR * 32), ("pixels", wintypes.WORD), ("bits", wintypes.DWORD),
+        ("width", wintypes.DWORD), ("height", wintypes.DWORD), ("flags", wintypes.DWORD), ("hz", wintypes.DWORD),
+        ("rest", wintypes.DWORD * 8),
+    )  # fmt: skip
+
+
+def resolution(width, height):
+    mode = Mode(size=ctypes.sizeof(Mode), fields=0x80000 | 0x100000, width=width, height=height)
+    print("  resolution", width, height, "answer", user32.ChangeDisplaySettingsW(ctypes.byref(mode), 0), flush=True)
+
+
+def camera(on):
+    backend._set_phase(Phase.LIVE if on else Phase.IDLE)
+    if on:
+        backend.doing.show(ControlStatus(ControlState.MOUSE))
+    else:
+        backend.doing.clear()
+    wait(1)
+
+
+wait(1)
+camera(True)
+wait(5)  # the list of gestures closes
+look("camera on")
+
+cover = subprocess.Popen([sys.executable, "-c", COVER])  # noqa: S603
+wait(4)
+look("another window that stays on top")
+backend.doing.show(ControlStatus(ControlState.SLEEPING))
+wait(2)
+look("covered, and the mode changes")
+backend.doing.show(ControlStatus(ControlState.MOUSE))
+camera(False)
+camera(True)
+wait(1)
+look("covered, and the camera starts again")
+cover.kill()
+wait(1)
+look("the other window has gone")
+
+was = app.primaryScreen().geometry()
+resolution(800, 600)
+wait(3)
+look("another resolution")
+resolution(was.width(), was.height())
+wait(3)
+look("the resolution as before")
+
+handle = int(capsule.winId())
+user32.SetWindowPos(handle, 1, 0, 0, 0, 0, 0x13)  # HWND_BOTTOM: also takes "always on top" away
+wait(2)
+look("put behind everything")
+user32.SetWindowPos(handle, -1, 0, 0, 0, 0, 0x13)
+wait(1)
+
+subprocess.run(["taskkill", "/f", "/im", "explorer.exe"], check=False, capture_output=True)  # noqa: S607
+wait(3)
+look("the taskbar is gone")
+subprocess.Popen(["explorer.exe"])  # noqa: S607
+wait(6)
+look("the taskbar is back")
+
+user32.PostMessageW(handle, 0x0010, None, None)  # WM_CLOSE
+wait(1)
+look("asked to close")
+camera(False)
+camera(True)
+look("asked to close, and the camera starts again")
+interface.close()
+print(json.dumps(seen))
