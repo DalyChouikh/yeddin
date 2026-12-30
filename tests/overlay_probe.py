@@ -40,13 +40,18 @@ def colours(w, box):
     return len(every), p.pixelColor(p.width() // 2, p.height() // 2).name()
 
 
+spent = [time.process_time(), time.monotonic()]
+
+
 def look(step):
+    share = 100 * (time.process_time() - spent[0]) / (time.monotonic() - spent[1])
     c = capsule.width() - 200, capsule.height() - 76, 190, 66
     print(
         f"{step:45}", "capsule", colours(capsule, c), "seen", frames["capsule"], capsule.isVisible(),
-        "| window", colours(window, (40, 40, 300, 300)), frames["window"], window.isVisible(), flush=True,
+        "| window", colours(window, (40, 40, 300, 300)), frames["window"], window.isVisible(), f"| {share:.0f}% of a core", flush=True,
     )  # fmt: skip
     frames.update(capsule=0, window=0)
+    spent[:] = time.process_time(), time.monotonic()
 
 
 def camera(on):
@@ -61,7 +66,7 @@ def camera(on):
 def restart():
     found = subprocess.run(
         [*shell, "(Get-PnpDevice -Class Display -Status OK).InstanceId"], capture_output=True, text=True, check=False
-    ).stdout  # noqa: E501, S603
+    ).stdout
     for device in filter(None, map(str.strip, found.split("\n"))):
         done = subprocess.run(["pnputil", "/restart-device", device], capture_output=True, text=True, check=False)  # noqa: S603, S607
         print("  driver restarted:", done.returncode, flush=True)
@@ -72,8 +77,19 @@ window.hide()
 wait(1)
 look("nothing")
 camera(True)
+look("camera on, 1.5 s")
 wait(4)
 look("camera on")
+window.show()
+wait(1)
+look("window open")
+for state in (ControlState.SLEEPING, ControlState.SWIPE, ControlState.MOUSE, ControlState.SLEEPING, ControlState.MOUSE):
+    backend.doing.show(ControlStatus(state))
+    wait(0.8)
+look("both draw, 4 s")
+window.hide()
+wait(6)
+look("rest")
 restart()
 look("driver restarted")
 backend.doing.show(ControlStatus(ControlState.SLEEPING))

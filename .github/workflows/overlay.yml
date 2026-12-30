@@ -9,10 +9,16 @@ permissions:
 
 jobs:
   look:
+    strategy:
+      fail-fast: false
+      matrix:
+        without: [0, 1]
+    name: look, without ${{ matrix.without }}
     runs-on: windows-latest
     timeout-minutes: 12
     env:
       YEDDIN_DESKTOP_TESTS: 1
+      QT_D3D_NO_VBLANK_THREAD: ${{ matrix.without }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
