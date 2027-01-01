@@ -2,8 +2,8 @@
 
 Seen from some sides a pinch looks like a fist: the index folds over the thumb in a hand that faces the camera, and with
 the wrist bent the tracker draws the index curled in, although it is stretched out. But the 8 recorded fists that people
-were asked to make began with 0.13 s of pinching at most. So a "fist" that follows a longer pinch, with nothing opened in between, is still that pinch: it doesn't mute
-and it ends nothing (docs/DIFFICULTIES.md, 2027-01-01).
+were asked to make began with 0.13 s of pinching at most. So a "fist" that follows a longer pinch, with nothing opened
+in between, is still that pinch: it doesn't mute and it ends nothing (docs/DIFFICULTIES.md, 2027-01-01).
 """
 
 from __future__ import annotations
