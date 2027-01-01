@@ -1866,17 +1866,17 @@ The hand was often taken for a fist, above all when pinching and pulling to skip
 | The recording, replayed: muted | 2 times | never |
 | Back, held to the left | 3.5 s | 14.9 s, until the hand leaves |
 | Forward, held to the right | never | 5 s |
-| 110 strangers (248 minutes), who weren't asked for a fist: muted | 64 times | 41 |
-| Skips, in runs | 11 | 14 |
-| Previous track | 11 | 12 |
-| Clicks | 399 | 395 |
+| 110 strangers (248 minutes), who weren't asked for a fist: muted | 173 times | 149 |
+| Skips, in runs (single skips) | 23 (44) | 26 (70) |
+| Previous track | 27 | 28 |
+| Scrolled, in steps | 4792 | 4928 |
 | The author's 179 labelled pinches | 148 click | the same 148 |
 
-The strangers' numbers are from the 174 stretches in which the rule changes anything. In the replay, the hand's points on the left were read back from the drawing in the recording and the pose from the status, because the tracker doesn't find the hand in the small picture there. So the replay isn't the day itself, on which it muted six times.
+The strangers were played from start to end in swipe mode: 85 of the 110 recordings are the same in every action, and so are play and pause, the next track and the volume in all of them. In mouse mode, tried only around the moments where the rule does something, 395 clicks are left of 399. In the replay, the hand's points on the left were read back from the drawing in the recording and the pose from the status, because the tracker doesn't find the hand in the small picture there. So the replay isn't the day itself, on which it muted six times.
 
 **What it costs.**
 - The 3 new runs of skips are in 2 of the 110 recordings. Another 3 that had begun by mistake before now last longer, up to seven skips instead of one.
 - A fist made straight out of a pinch, without opening the fingers, no longer mutes. Of recorded fists joined by the computer to an open or pointing hand, 212 still mute of 214, and of those shortly after a pinch, 976 of 998.
 - A pinch that is bent like this from the start, before it was ever seen as one, can still be taken for a fist.
 
-**Tried and left.** Taking every such "fist" for a full pinch gave the strangers 25 runs of skips instead of 11: a hand that rests half closed drifts a little, and that is a pull. Now a pull made while the hand looks like a fist counts only from a whole palm's length. Counting every picture of a pointing hand as open fingers brings back 9 of the 998 fists, but ends the skip to the right after 0.2 s.
+**Tried and left.** Taking every such "fist" for a full pinch gave the strangers 14 new runs of skips instead of 3: a hand that rests half closed drifts a little, and that is a pull. Now a pull made while the hand looks like a fist counts only from a whole palm's length. Counting every picture of a pointing hand as open fingers brings back 9 of the 998 fists, but ends the skip to the right after 0.2 s.
