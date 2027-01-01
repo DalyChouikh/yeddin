@@ -81,13 +81,11 @@ _FLICK_TRAVEL, _FLICK_SIDEWAYS = 0.6, 1.5
 _FLICK_BACK_S = 2.0
 #: A fist starts to count this long after a swipe: a finger that has flicked down looks like one.
 _FIST_AFTER_SWIPE_S = 1.0
-#: A pinch pulled this far to the side (palm lengths) skips through the video once it is held there: the hand stays calm
-#: (palm lengths a second) for a moment. One that was pulled slowly, after it was held for a while, skips at once. Both
-#: tell it from a flick, which is let go while the hand flies. Back in the middle it pauses, and beyond it goes the
-#: other way.
+#: A pinch pulled this far to the side (palm lengths) skips through the video once the hand has been calm for a moment
+#: (palm lengths a second). That tells it from a flick, which is let go while the hand flies. Back in the middle it
+#: pauses, and beyond it goes the other way.
 _SKIP_BEGINS, _SKIP_PAUSES = 0.35, 0.2
 _SKIP_CALM, _SKIP_CALM_S = 1.2, 0.2
-_SKIP_SLOWER, _SKIP_HELD_S = 2.5, 0.4
 #: So long from one step to the next: just beyond the beginning, and as far out as makes it faster (palm lengths).
 _SKIP_EVERY_S, _SKIP_FAST_S, _SKIP_FARTHEST = 0.5, 0.2, 1.2
 #: It goes on when the fingers only seemed to open for this long.
@@ -215,7 +213,6 @@ class _Touch:
     spent: bool = False  # it was part of a swipe that counted: it does nothing itself
     skips: bool = False  # it goes through the video
     skips_at: float = 0.0  # when the next step is due
-    hurried: bool = False  # it was pulled aside too soon or too fast for that, unless it is held there
     calm_since: float = math.inf
     tallest: float = 0.0  # how far up or down it has been, in palm lengths: a page that was scrolled stays one
 
@@ -556,8 +553,7 @@ class GestureController:
                 return False
             if abs(sideways) < max(_SKIP_BEGINS, _FLICK_SIDEWAYS * touch.tallest):
                 return False
-            touch.hurried |= now - touch.began < _SKIP_HELD_S or self._pace.now >= _SKIP_SLOWER
-            if (touch.hurried or touch.scrolling) and now - touch.calm_since < _SKIP_CALM_S:
+            if now - touch.calm_since < _SKIP_CALM_S:
                 return False
             touch.skips, touch.skips_at, touch.scrolling = True, now, False
             self._scroll.stop()

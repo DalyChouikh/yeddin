@@ -513,10 +513,10 @@ def test_a_page_that_was_scrolled_doesnt_become_a_video():
     assert rig.keys.taps == []
 
 
-def test_a_slow_pull_after_a_rest_goes_on_at_once():
-    pressed = pulled((0.5, 0.0), (1.0, 0.13))
+def test_a_very_slow_pull_goes_on_while_it_still_moves():
+    pressed = pulled((0.5, 0.0), (2.0, 0.13))
     assert {*keys(pressed)} == {ON}
-    assert pressed[0][0] < 1.0
+    assert pressed[0][0] < 1.5
 
 
 def test_a_flick_still_changes_the_track():
@@ -524,6 +524,7 @@ def test_a_flick_still_changes_the_track():
     assert keys(pulled((0.1, 0.0), (0.2, 0.15))) == [next_]
     assert keys(pulled((0.1, 0.0), (0.2, -0.15))) == [previous]
     assert keys(pulled((0.5, 0.0), (0.2, 0.15))) == [next_], "after a rest"
+    assert keys(pulled((0.8, 0.0), (0.2, 0.04), (0.15, 0.1))) == [next_], "after a rest, and slow to begin with"
     assert keys(pulled((0.5, 0.0), (0.5, 0.02))) == [], "it hardly moved"
     assert keys(pulled((0.5, 0.0), (1.0, 0.13), swipes_for="slides")) == [SystemKey.NEXT_PAGE], "as before"
 
