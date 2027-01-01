@@ -6,6 +6,8 @@ import logging
 import os
 import struct
 import sys
+import time
+from dataclasses import replace
 from pathlib import Path
 from types import TracebackType
 from typing import cast
@@ -29,6 +31,9 @@ _WHERE_TO_ALLOW = {
     "win32": "allowed in Windows privacy settings",
     "darwin": "allowed under Privacy & Security, Camera",
 }.get(sys.platform, "allowed for your user")
+
+
+_AGAIN_S = 0.0, 0.5  # the waits before a camera that was just closed is opened again
 
 
 class CameraError(FrameSourceError):
@@ -93,18 +98,40 @@ class OpenCVCamera:
         capture.set(cv2.CAP_PROP_FPS, s.fps)
         # Keep only the newest frame, for lower latency. Linux's driver fills one while the other is read.
         capture.set(cv2.CAP_PROP_BUFFERSIZE, 2 if sys.platform == "linux" else 1)
+        self._capture = capture
+        self._describe(capture)
+        log.info("Opened %s", self._description)
+
+    def resize(self, width: int, height: int) -> None:
+        """Opens the camera again: that works everywhere. Changing the size of a running one doesn't. Windows refuses
+        it, and OpenCV doesn't notice (docs/DIFFICULTIES.md, 2027-01-01)."""
+        self._settings = replace(self._settings, width=width, height=height)
+        self.close()
+        for wait_s in _AGAIN_S:
+            time.sleep(wait_s)
+            try:
+                self.open()
+            except CameraError as exc:
+                log.warning("%s", exc)  # it may need a moment after it was closed
+            else:
+                return
+        self.open()
+
+    def _describe(self, capture: cv2.VideoCapture) -> None:
         width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
         height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
-        fps = capture.get(cv2.CAP_PROP_FPS)
+        self._rate = capture.get(cv2.CAP_PROP_FPS)
         backend = capture.getBackendName()
-        self._description = f"Camera {s.index} · {width}×{height} · {fps:.0f} fps · {backend}"
-        self._capture, self._rate = capture, fps
-        log.info("Opened %s", self._description)
+        self._description = f"Camera {self._settings.index} · {width}×{height} · {self._rate:.0f} fps · {backend}"
 
     def read(self) -> ImageArray | None:
         if self._capture is None:
             raise CameraError("Camera is not open")
-        ok, frame = self._capture.read()
+        try:
+            ok, frame = self._capture.read()
+        except cv2.error as exc:  # a picture that OpenCV can't read isn't the end: the next one may be fine
+            log.warning("A picture was lost: %s", " ".join(str(exc).split()))
+            return None
         return cast(ImageArray, frame) if ok else None
 
     def close(self) -> None:

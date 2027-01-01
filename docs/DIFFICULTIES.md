@@ -1791,3 +1791,92 @@ The Arabic figures of the old model are the earlier ones, for the model alone. T
 **Now:** while the microphone is open or the last phrase is being written, neither counts. The end was there already: after 20 s without speech the microphone closes by itself, and then the usual 2.5 s begin. A hand that still rests open at that moment doesn't act until it has moved.
 
 **Checked** with everything real but the hand and the voice: sentences 10 s apart, with no hand or with one resting open, were all written. Without the change, the same tests lose all of them.
+
+## 2027-01-01 · From the sofa, and in front of an audience (1.10.0)
+
+**Far away, the hand is too small.** The hand tracker first looks at the whole picture at 192x192. Two metres away, a hand is a few points there, and it is often missed.
+
+**What helps** is to give the tracker a part of the picture, and a face tells which: it is easier to find than a hand, and its size says how far away somebody is. YuNet (230 KB) finds faces. Near the camera that costs at most 1.5 ms per picture on average, because it looks about three times a second while something moves, every 2 s otherwise, and never while a hand is in use. Within about 1.3 m, nothing is zoomed. While a hand is in use, its own size takes over (below, "The first trial").
+
+**Measured** with the app's real code on videos of strangers (IPN Hand), 30 s each, **made to look far away**: smaller, in a wider room, with noise and JPEG. No real camera at 3 m has been tried here. The rules were set with 12 people, and the numbers are from 20 others. "First" is the version the author tried first. "Now" has what came out of that trial (below). After a first look at these 20, three things were still changed: how large the view around a hand is (chosen with the 12), how small a face may be in a wide picture, and when a pull begins to skip.
+
+| 20 people | Without the zoom | First | Now |
+|---|---|---|---|
+| Hand followed at 2 m | 66% of the pictures | 95% | **96%** |
+| 3 m | 16% | 92% | **93%** |
+| 4 m | 5% | 83% | **87%** |
+| The same clicks as up close (54), at 2 m | 33, and 9 others | 44, and 9 others | **45**, and 7 others |
+| 3 m | 2, and 4 others | 42, and 18 others | **43**, and 11 others |
+| 4 m | 0 | 37, and 19 others | **40**, and 19 others |
+| Swipe mode: the same gestures as up close (44), at 3 m | 2, and 4 others | 30, and 17 others | 28, and 17 others |
+| Woken by the same open hand as up close (15), at 3 m | 0, and 1 other | 9, and 2 others | 9, and 2 others |
+
+**Up close nothing changed:** for all 32 people, in mouse mode, in swipe mode and asleep, every action and every step of the cursor was the same with the zoom as without it. **Far away it is good, not perfect:** at 3 m, 11 of 54 clicks were none up close, and at 4 m one person's hand was followed only 51% of the time. A scroll goes about half as far at 3 m as up close. Part of that is the simulation: a film made smaller keeps the hand much nearer to the camera than the face, which isn't so for somebody who really sits 3 m away. In these measurements the camera already gave its large pictures when the hand came up.
+
+**What it costs the computer:** 11.1 ms of processor time per picture up close instead of 10.4, and 11.4 zoomed in with large pictures, on the development machine (measured with the first version). What the camera's driver needs for larger pictures is not in this.
+
+**What else came out.**
+- **Small pictures aren't enough.** At 3 m a hand is 20 pixels wide at 640x480, and the fingertips can't be told apart. So the camera gives 1280x720 once somebody is far away, and goes back if it is slow with them. Up close they do no harm: of 76 clicks of the 32 people, 71 came out the same with them, and 3 others; with small pictures and the same noise, 68 and 9.
+- **Without a face** (under a blanket, from behind), searching parts of the picture in turn finds an open hand in 93% of photos from beyond 3.2 m (HaGRID), against 7% in the whole picture. In video it helped hardly at all: with the 12 people's faces covered, at 3 m the hand was there 16.7% of the time instead of 14.6%. It stays, because it does no harm.
+- **Two people side by side:** the right one's hand is followed in 96% of the pictures, against 62% before. Up close, where nothing is zoomed, another person's hand can still take over.
+
+**Tried and left: seeing in the dark.** Smoothing and brightening a dark picture finds the hand more often (simulated at a 32nd of the light: 66% of the time instead of 36%). But of 57 clicks made in the light, 24 came out instead of 16, and 12 that nobody made instead of 6; in swipe mode 9 of 27 actions instead of 8, and 14 that nobody made instead of 2. A hand that is found but badly seen does the wrong thing. Instead there is a lamp: if wanted, the screen's edge turns white. What it brings with a real camera hasn't been measured.
+
+**Which window is a presentation?** LibreOffice's slide show was run for real, and a page named like Google Slides in Chrome. PowerPoint's window names are those that others have reported. Keynote, PowerPoint and the readers of PDF files haven't been tried. What isn't noticed is left to the setting "Slides".
+
+**Skipping in a video** was a pinch held for 0.4 s and then pulled sideways slowly, one skip for each third of a palm. It was replaced the same day (below).
+
+### The first trial on the author's PC, the same day
+"It is not zooming by distance, but zooming when it can't detect a hand", skipping in a video "is not accurate enough", and then Yeddin stopped. All three were true.
+
+**It stopped when the camera was asked for larger pictures.** The log shows an OpenCV error while the next picture was read, `_step >= minstep`. OpenCV's source for Windows cameras (`cap_msmf.cpp`, 5.1.0) says why: it writes down the new size before it asks for it. Windows refuses, because the camera is always busy with the next picture (Microsoft documents that `SetCurrentMediaType` fails then), and the small picture is read as a large one. So the size of a running camera can't be changed there at all. Now the camera is closed and opened again, which the same log shows to work, and a picture that can't be read is only one lost. The tests have a camera that behaves the same way.
+
+**The zoom only looked for a distance while there was no hand.** Now the hand in use gives it, in every picture. The tracker knows the hand's points in the picture and in metres, and how the two fit together says how far away the hand is, however it is held. On 110 people near the camera it varies by 4.5% from one picture to the next; the palm's length, which halves when a hand only bends forward, by 8.7%. The view comes closer by at most 1.8 times a second, only as far as every picture of the last half second asks for, and around the hand: its place in the view stays the same, and so does the cursor. 3 of the 110 people would ever have been zoomed in on while they sat near, together for 0.02% of the time.
+
+**Walking away, to 3 m, and back,** always with the hand up (the same 20 people):
+
+| | Without the zoom | First | Now |
+|---|---|---|---|
+| Hand followed on the way there | 83% | 87% | **96%** |
+| At 3 m | 31% | 84% | **94%** |
+| On the way back | 57% | 84% | **93%** |
+| The same clicks as up close (54) | 27, and 4 others | 39, and 11 others | **44**, and 12 others |
+
+This is with a camera that was used from far away before and begins with large pictures. The first time, they come only when the hand is down for a second. Somebody who never lowers it on that first visit gets 41 of the 54 clicks, and 20 others, more than with the first version: fingertips are too small in small pictures. The camera could be opened again while the hand is in use, but then the cursor would stand still for three seconds.
+
+**A face in a wide picture was made too small.** It was searched at 640x360. At 4 m, one person's face was found in none of 60 looks, and in 54 at 853x480, where a 640x480 picture always was.
+
+**Skipping asked for too much care, and gave one skip for each pull.** The hand had to wait before the pull and then go slowly, or nothing happened. Now it works like the wheel of an old video recorder: pinch, pull to the side however fast, and as long as the pinch is held out there it skips, every half second, and up to five times a second farther out. In the middle it pauses, and on the other side it goes back. Fingers that only seem to open for less than 0.3 s don't end it.
+
+What tells it from a flick to the next track is the end: a flick is let go while the hand flies, a pull stays. Tried on 58 pinches of strangers, whose hands were moved to the side by the computer and held there for 2.5 s: 615 of 696 such pulls skip, over and over, beginning 0.1 to 0.3 s after the pull ends (one that takes a second begins on the way). On the 20 pinches that the first version was tried on too, it skipped at all in 43 of 213 pulls, and now in 181. Flicks change the track as often as before (32 of 64). Nobody has been recorded doing it on purpose yet.
+
+**A pull often went nowhere,** because nothing clicks while the hand flies: fingers that met just as the hand set off were a pinch only once it had stopped, and measured from there it hadn't moved. Now a pull counts from where the fingers met. Of 348 pulls that begin as the fingers meet, 308 skip instead of 256.
+
+In the 248 minutes of 110 recordings in which nobody knew of it, it happens 23 times instead of 21, with 44 skips in all and 9 in a row at most. 3 of 57 flicks with a pinch are lost instead of 1; in one of them the hand did stay out there. Of the scrolling, 1.5% is lost, where a page was pulled more sideways than up or down. Play and pause, volume and mute are the same. Two rules were dropped on the way: one that let a pinch held for long skip at once took 10 more flicks, which begin slowly; and a page that was being scrolled first became a skip when the hand drifted aside.
+
+### The second trial: a pinch that looks like a fist
+The hand was often taken for a fist, above all when pinching and pulling to skip, and the author asked whether the camera was the reason. In the 33 seconds of the recording, the sound was muted six times, each time straight out of a pinch.
+
+**It isn't the camera, it is the angle of the hand.** To the left the wrist bends, and the hand tracker draws the index finger curled in, although the picture shows it stretched out. To the right the pinch faces the camera and the index folds over the thumb: the pose model calls it a pinch and a fist by turns, several times a second, and is up to 99% sure of the fist. A recording of 26 December with the best light of all has the same mistake.
+
+**A pinch lasts until the fingers open** (`application/lasting_pinch.py`). People don't seem to close a fist straight out of a pinch: of 8 fists that they were asked to make, 7 began without a picture of a pinch, and one with 0.13 s. So a "fist" that follows 0.3 s of pinching is still the pinch. It doesn't mute, a drag or a skip that is going on goes on, and nothing else begins with it.
+
+| | Before | Now |
+|---|---|---|
+| The recording, replayed: muted | 2 times | never |
+| Back, held to the left | 3.5 s | 14.9 s, until the hand leaves |
+| Forward, held to the right | never | 5 s |
+| 110 strangers (248 minutes), who weren't asked for a fist: muted | 173 times | 149 |
+| Skips, in runs (single skips) | 23 (44) | 26 (70) |
+| Previous track | 27 | 28 |
+| Scrolled, in steps | 4792 | 4928 |
+| The author's 179 labelled pinches | 148 click | the same 148 |
+
+The strangers were played from start to end in swipe mode: 85 of the 110 recordings are the same in every action, and so are play and pause, the next track and the volume in all of them. In mouse mode, tried only around the moments where the rule does something, 395 clicks are left of 399. In the replay, the hand's points on the left were read back from the drawing in the recording and the pose from the status, because the tracker doesn't find the hand in the small picture there. So the replay isn't the day itself, on which it muted six times.
+
+**What it costs.**
+- The 3 new runs of skips are in 2 of the 110 recordings. Another 3 that had begun by mistake before now last longer, up to seven skips instead of one.
+- A fist made straight out of a pinch, without opening the fingers, no longer mutes. Of recorded fists joined by the computer to an open or pointing hand, 212 still mute of 214, and of those shortly after a pinch, 976 of 998.
+- A pinch that is bent like this from the start, before it was ever seen as one, can still be taken for a fist.
+
+**Tried and left.** Taking every such "fist" for a full pinch gave the strangers 14 new runs of skips instead of 3: a hand that rests half closed drifts a little, and that is a pull. Now a pull made while the hand looks like a fist counts only from a whole palm's length. Counting every picture of a pointing hand as open fingers brings back 9 of the 998 fists, but ends the skip to the right after 0.2 s.

@@ -35,15 +35,25 @@ Everything runs locally. No video is stored or sent anywhere.
 |---|---|---|
 | V sign (two fingers up), hand moving up/down | Mouse | Scroll, like a phone: hand up, page down |
 | Index pinch, then pull | Swipe | Scroll with the hand; let go while moving and the page runs on; flick sideways: previous / next track |
+| Index pinch pulled 0.35 palm lengths sideways and held there | Swipe, not for slides | Right arrow / left arrow key, again and again until it is let go: forward / back in a video (2027-01-01). Every 0.5 s, and up to every 0.2 s from 1.2 palm lengths on. Back in the middle it pauses. Let go while the hand flies, it is a flick |
 | Quick index pinch, in one place, the fingertips touching in the picture | Swipe | Play / pause, 0.25 s later, in case it was the start of a swipe |
 | Swipe up / swipe down, made pointing | Swipe | Next / previous video: 3 wheel notches. Of the two ways a finger goes for each, the faster one counts, as learned from the flicks before |
 | Swipe left / right, made pointing | Swipe | Previous / next track |
 | Thumb up / thumb down, held | Both | Volume up / down, repeating while held |
-| Fist, held still for 0.8 s | Both | Mute, or the sound back |
+| Fist, held still for 0.8 s | Both | Mute, or the sound back. Not straight out of a pinch held for 0.3 s: until the fingers open, that is still the pinch (2027-01-01) |
 
-**Swipe mode for slides** (a setting, 2026-12-25): every swipe turns one page with Page Down or Page Up. Right and left are next and previous, as on a keyboard; up and down follow natural scrolling. A quick pinch does nothing there, because people pinch the air while they talk.
+**Swipe mode for slides** (a setting, 2026-12-25; since 2027-01-01 by itself during a presentation): every swipe turns one page with Page Down or Page Up. Right and left are next and previous, as on a keyboard; up and down follow natural scrolling. A quick pinch does nothing there, because people pinch the air while they talk.
 
 Still to come: a dedicated gesture for the modes.
+
+### Presentations (2027-01-01)
+While the camera runs, Yeddin asks the system about the window in front, every 0.7 s: its program, its title, its kind, and whether it fills the screen. A slide show of PowerPoint, Keynote or LibreOffice, a full-screen reader with a document, or a full-screen page of Google Slides, Canva, Prezi or PowerPoint counts as a presentation. Then swipes turn slides, unless the setting says Videos. In mouse mode, 0.3 s of pointing darkens that screen except for a circle around the cursor; 0.7 s without pointing, and it is light again. Clicks go through. On Linux the spotlight needs a desktop that can show see-through windows.
+
+### Far away, and in the dark (2027-01-01)
+- **Automatic zoom** (a setting, on): while no hand is in use, from about 1.3 m, the tracker gets the part of the picture around the person's face. While one is, its size says in every picture how far away it is, and the view comes closer or goes back with it, around the hand, so that the cursor stays where it is. Two pinching hands hold the view still. Nearer, everything is as without it.
+- **Larger pictures** (1280x720) from the camera come with the first moment without a hand (1 s, or 0.5 s asleep) while the view is at least 1.4 times closer, if the camera is fast enough with them. The camera is opened again for that. Once Yeddin was used like this for 3 s, the camera begins with them the next time.
+- **One person is in control** while it is zoomed in: who woke Yeddin. Up close, the whole picture counts, with everybody's hands in it, as before.
+- **Light in the dark** (a setting, off): when the camera sees too little, the edge of the screen turns white. A side steps back from the cursor. It goes out when the room gets bright, and after 30 s without a hand.
 
 ### Practice (2026-12-25)
 On the first start from the window, and from the list of gestures at any time: one gesture after the other, answered by things inside the window (a cursor, a button, a page, a picture, a music player). A gesture with an opposite is followed by it: zoom in and out, next and previous track, more and less volume. It runs the real controller with the user's own settings, but nothing it does reaches the computer. The zoom needs both hands; who shows one for 20 s gets the gesture after it. Where a pose has to be held, a ring around the hand in the panel shows how far it has come. For the way to sleep it is one ring over the 3 s, though the mode changes on it.

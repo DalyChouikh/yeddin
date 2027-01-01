@@ -32,7 +32,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 yeddin = [
-    "models/*.npz", "models/*.json",  # the trained gesture models (yeddin.infrastructure.bundled_models)
+    "models/*.npz", "models/*.json", "models/*.onnx",  # the trained models (yeddin.infrastructure.bundled_models)
     "infrastructure/native/*",  # voice typing's engine for each system, from installer/speech_engine.py
     "ui/assets/*", "ui/assets/fonts/*", "ui/assets/words/*", "ui/qml/*", "ui/qml/shaders/*.qsb",
 ]

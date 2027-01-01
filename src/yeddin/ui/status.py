@@ -31,7 +31,6 @@ class StatusModel(QObject):
         super().__init__(parent)
         self._hint_s = hint_seconds
         self.natural = True  # which way pages scroll: decides what a flick up is called
-        self.slides = False  # what swipes are for
         self._status = _OFF
         self._shown: tuple[Any, ...] = ()
         self._pressed_at = self._light_at = -1e9
@@ -55,6 +54,8 @@ class StatusModel(QObject):
             self._pose = status.pose
         elif status.features is None:
             self._pose = Pose.RELAXED
+        if status.slides != before.slides:
+            self.modeChanged.emit()
         if status.state is not before.state:
             self._expanded = status.state is not ControlState.DISABLED and self._hint_s > 0
             self._shrink.start(round(self._hint_s * 1000))
@@ -117,5 +118,7 @@ class StatusModel(QObject):
     regionMovedX = Property(float, lambda self: self._status.region_moved[0], notify=changed)
     regionMovedY = Property(float, lambda self: self._status.region_moved[1], notify=changed)
     hints = Property(
-        list, lambda self: hints(self._status.state, natural=self.natural, slides=self.slides), notify=modeChanged
+        list,
+        lambda self: hints(self._status.state, natural=self.natural, slides=self._status.slides),
+        notify=modeChanged,
     )

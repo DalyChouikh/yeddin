@@ -135,6 +135,11 @@ class _Contact:
         self._nearest, self._since = math.inf, 0.0
         self.touching = False
 
+    def wait(self, now: float) -> None:
+        """A picture that tells nothing."""
+        if now - self._at <= _LOST_S:
+            self._at = now
+
     def update(self, now: float, seen: float, distance: float, *, closes: bool = False) -> bool:
         if now - self._at > _LOST_S:
             self.reset()
@@ -252,6 +257,12 @@ class PinchDetector:
     def miss(self) -> None:
         """A frame without an answer: no hand, or a pose that never clicks named once. What is held stays held."""
         self._closing.miss()
+
+    def wait(self, now: float) -> None:
+        """A frame in which the fingers can't be made out: what was believed before it still is."""
+        self._closing.miss()
+        self._contact.wait(now)
+        self._seen_at = now
 
     def reset(self) -> None:
         self._closing.reset()

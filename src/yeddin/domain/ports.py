@@ -46,6 +46,29 @@ class FrameSource(Protocol):
         """The pictures a second it offers; 0 when it doesn't say."""
         ...
 
+    def resize(self, width: int, height: int) -> None:
+        """Give pictures of about this size from now on. It may take a moment, and give another size instead. Raises
+        FrameSourceError if none come any more."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class Face:
+    """Where somebody's face is, in fractions of the picture's width and height. Not whose it is."""
+
+    left: float
+    top: float
+    width: float
+    height: float
+
+
+class FaceFinder(Protocol):
+    """Finds the faces in an (H, W, 3) uint8 **BGR** picture."""
+
+    def find(self, bgr: ImageArray, *, closely: bool) -> tuple[Face, ...]:
+        """``closely`` takes three times as long, and finds people far away too."""
+        ...
+
 
 class TouchReader(Protocol):
     """Sees in the picture whether the tips of a hand's thumb and index touch."""
@@ -150,6 +173,8 @@ class SystemKey(StrEnum):
     PREVIOUS_TRACK = "previous_track"
     NEXT_PAGE = "next_page"
     PREVIOUS_PAGE = "previous_page"
+    FORWARD = "forward"  # the arrow keys: a few seconds on or back in most players
+    BACK = "back"
 
 
 class KeyOutput(Protocol):
@@ -250,6 +275,30 @@ class WindowLayers(Protocol):
     def give_back(self) -> None:
         """The window has gone: undo what was done to the windows of others."""
         ...
+
+
+@dataclass(frozen=True, slots=True)
+class FrontWindow:
+    """The window that the keyboard goes to."""
+
+    program: str  # the file that runs on Windows and Linux, the app's name on a Mac
+    title: str
+    full_screen: bool
+    kind: str = ""  # what Windows calls its class
+    framed: bool = False  # known to have a title bar or a button that closes it
+
+
+class WindowInFront(Protocol):
+    @property
+    def see_through(self) -> bool:
+        """Whether windows can be transparent here: a desktop without that shows them black."""
+        ...
+
+    def look(self) -> FrontWindow | None:
+        """None while there is none, or none that can be known."""
+        ...
+
+    def close(self) -> None: ...
 
 
 class TextFields(Protocol):

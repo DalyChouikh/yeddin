@@ -28,10 +28,13 @@ from yeddin.infrastructure.model_store import remove_former_models
 from yeddin.ui.backend import Backend
 from yeddin.ui.hotkey import GlobalHotkey
 from yeddin.ui.keyboard import Keyboard
+from yeddin.ui.lamp import RoomLight
 from yeddin.ui.language import LANGUAGES, Translator, say
 from yeddin.ui.overlay import Overlay
 from yeddin.ui.packs import Packs
+from yeddin.ui.presenting import Presenting
 from yeddin.ui.single import OnlyOne
+from yeddin.ui.spotlight import Spotlight
 from yeddin.ui.title_bar import TitleBar
 from yeddin.ui.tray import Tray, tray_available
 from yeddin.ui.updates import Updates
@@ -113,8 +116,12 @@ class Interface:
         self.island = self._load("Island.qml", status=self.backend.doing)
         self.title_bar = TitleBar(self.window)
         self.overlay = Overlay(self.backend, self.island)
+        self.presenting = Presenting(self.backend)
+        self.spotlight = Spotlight(self.backend, self.presenting, self._load("Spotlight.qml"))
         self.keyboard = Keyboard(self.backend, self.packs, lambda model: self._load("Keyboard.qml", keys=model))
         self.overlay.raised.connect(self.keyboard.stay_above)
+        self.lamp = RoomLight(self.backend)
+        self.lamp.appeared.connect(self.overlay.come_up)
         self._hotkey = GlobalHotkey(settings.control.hotkey, self.backend)
         self._hotkey.activated.connect(self.backend.toggle_control)
         self._hotkey.register()
@@ -189,6 +196,9 @@ class Interface:
         self.tray.close()
         self._hotkey.unregister()
         self.window.hide()
+        self.presenting.end()
+        self.spotlight.close()
+        self.lamp.close()
         self.overlay.close()
         self.keyboard.end()
         stopped = self.backend.close()

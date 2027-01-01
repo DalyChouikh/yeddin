@@ -7,7 +7,9 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from yeddin.application.detail import LARGE, Detail
 from yeddin.application.engine import TrackingEngine
+from yeddin.application.framing import Framing, Still
 from yeddin.application.gesture_control import GestureController
 from yeddin.application.gesture_recognition import ModelPoseClassifier, PoseGate, PoseRecognizer, SwipeDetector
 from yeddin.application.session import Session
@@ -23,12 +25,14 @@ from yeddin.domain.ports import (
     TextFields,
     TextOutput,
     Transcriber,
+    WindowInFront,
     WindowLayers,
 )
 from yeddin.infrastructure.bundled_models import (
     MOTION_MODEL,
     POSE_MODEL,
     load_bundled,
+    load_face_finder,
     load_speech_detector,
     load_touch,
 )
@@ -64,11 +68,17 @@ def build_engine(settings: Settings, progress: ProgressCallback | None = None) -
     from yeddin.infrastructure.camera import OpenCVCamera
 
     tracker = build_tracker(settings, progress)
-    camera = settings.camera
+    camera, hand = settings.camera, settings.control.dominant_hand
+    if camera.auto_zoom:
+        usual, large = (camera.width, camera.height), camera.far_aspect > 0 and camera.width < LARGE[0]
+        source = OpenCVCamera(replace(camera, width=LARGE[0], height=LARGE[1]) if large else camera)
+        framing = Framing(load_face_finder(), mirrored=camera.mirror, aspect=camera.far_aspect if large else 0.0)
+        detail = Detail(source, usual, large=large)
+        return TrackingEngine(source, tracker, mirror=camera.mirror, framing=framing, detail=detail, mouse_hand=hand)
     if camera.zoom > 1.0:
-        camera = replace(camera, width=max(camera.width, 1280), height=max(camera.height, 720))
-    hand = settings.control.dominant_hand
-    return TrackingEngine(OpenCVCamera(camera), tracker, mirror=camera.mirror, zoom=camera.zoom, mouse_hand=hand)
+        camera = replace(camera, width=max(camera.width, LARGE[0]), height=max(camera.height, LARGE[1]))
+    still = Still(camera.zoom)
+    return TrackingEngine(OpenCVCamera(camera), tracker, mirror=camera.mirror, framing=still, mouse_hand=hand)
 
 
 def _system_pointer() -> PointerOutput:
@@ -151,6 +161,21 @@ def build_fields() -> TextFields:
     from yeddin.infrastructure.linux_fields import AtSpiFields
 
     return AtSpiFields()
+
+
+def build_front() -> WindowInFront:
+    """What tells which window is in front. Raises OSError where nothing does."""
+    if sys.platform == "win32":
+        from yeddin.infrastructure.win_front import Win32Front
+
+        return Win32Front()
+    if sys.platform == "darwin":
+        from yeddin.infrastructure.mac_front import MacFront
+
+        return MacFront()
+    from yeddin.infrastructure.x11_front import X11Front
+
+    return X11Front()
 
 
 def build_layers(window: int) -> WindowLayers | None:

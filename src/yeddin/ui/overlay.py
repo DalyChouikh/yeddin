@@ -25,7 +25,7 @@ from yeddin.ui.backend import Backend
 
 log = logging.getLogger(__name__)
 
-_FLAGS = (
+FLAGS = (
     Qt.WindowType.Tool
     | Qt.WindowType.FramelessWindowHint
     | Qt.WindowType.WindowStaysOnTopHint
@@ -34,7 +34,7 @@ _FLAGS = (
     | Qt.WindowType.NoDropShadowWindowHint
 )
 if sys.platform == "linux":  # exactly where they are put, over the desktop's own bars too
-    _FLAGS |= Qt.WindowType.BypassWindowManagerHint
+    FLAGS |= Qt.WindowType.BypassWindowManagerHint
 
 
 def float_window(window: QWindow) -> None:
@@ -54,7 +54,7 @@ def float_window(window: QWindow) -> None:
 class _Strip(QRasterWindow):
     def __init__(self) -> None:
         super().__init__()
-        self.setFlags(_FLAGS)
+        self.setFlags(FLAGS)
         self._color = QColor()
 
     def set_color(self, color: QColor) -> None:
@@ -70,7 +70,8 @@ class _Strip(QRasterWindow):
 class ScreenEdges(QObject):
     """Four strips around each screen; follows screens being added, removed or resized."""
 
-    def __init__(self, width: int, parent: QObject | None = None) -> None:
+    def __init__(self, width: int | float, parent: QObject | None = None) -> None:
+        """``width``: in pixels, or as a share of the screen's height."""
         super().__init__(parent)
         self._width = width
         self._strips: dict[QScreen, tuple[_Strip, ...]] = {}
@@ -84,6 +85,9 @@ class ScreenEdges(QObject):
     def shown(self) -> tuple[QColor, float] | None:
         """The colour and opacity on screen, or None."""
         return self._shown
+
+    def strips(self) -> list[QRasterWindow]:
+        return [strip for strips in self._strips.values() for strip in strips]
 
     def show(self, color: QColor, opacity: float) -> None:
         if (color, opacity) != self._shown:
@@ -116,7 +120,8 @@ class ScreenEdges(QObject):
             if screen not in self._strips:
                 self._strips[screen] = (_Strip(), _Strip(), _Strip(), _Strip())
                 screen.geometryChanged.connect(self._layout)
-            g, w = screen.geometry(), self._width
+            g = screen.geometry()
+            w = self._width if isinstance(self._width, int) else round(self._width * g.height())
             rects = (
                 QRect(g.left(), g.top(), g.width(), w),
                 QRect(g.left(), g.bottom() - w + 1, g.width(), w),
@@ -148,7 +153,7 @@ class Overlay(QObject):
         self._backend, self._island = backend, island
         self._mode = ""
         self.edges = ScreenEdges(backend.settings.interface.edge_width, self)
-        island.setFlags(_FLAGS)
+        island.setFlags(FLAGS)
         island.visibleChanged.connect(self._on_visible)
         for signal in (
             backend.phaseChanged, backend.optionsChanged, backend.practiceChanged,
@@ -214,6 +219,15 @@ class Overlay(QObject):
             self.edges.show(QColor(self._island.property("edge")), round(opacity, 2))
         else:
             self.edges.hide()
+
+    @Slot()
+    def come_up(self) -> None:
+        """Over another window of Yeddin's that has just appeared."""
+        for strip in self.edges.strips():
+            if strip.isVisible():
+                float_window(strip)
+        if self._island.isVisible():
+            self._raise()
 
     def close(self) -> None:
         self.edges.close()

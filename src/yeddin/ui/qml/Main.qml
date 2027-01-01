@@ -70,48 +70,54 @@ Window {
                 Behavior on scale { NumberAnimation { duration: 700; easing.type: Easing.OutCubic } }
 
                 ShaderEffectSource { anchors.fill: parent; sourceItem: stage.accelerated ? frame : null; hideSource: true; smooth: true }
-                HandLines { anchors.fill: parent; feed: root.app; accent: root.accent }
+                Item {          // the part where hands are searched: all of it, except while the view glides
+                    readonly property var part: root.app.searched
+                    x: part[0] * parent.width; y: part[1] * parent.height
+                    width: part[2] * parent.width; height: part[3] * parent.height
 
-                Rectangle {     // where the hand drives the whole screen, while its size is being set
-                    readonly property var r: root.app.options.region
-                    readonly property real k: settings.reachShown / root.app.options.reach
-                    readonly property real cx: (r[0] + r[2]) / 2 + root.status.regionMovedX
-                    readonly property real cy: (r[1] + r[3]) / 2 + root.status.regionMovedY
-                    width: (r[2] - r[0]) * k * parent.width
-                    height: (r[3] - r[1]) * k * parent.height
-                    x: Math.max(0, Math.min(parent.width - width, cx * parent.width - width / 2))
-                    y: Math.max(0, Math.min(parent.height - height, cy * parent.height - height / 2))
-                    radius: 18
-                    color: "#14ffffff"
-                    border { width: 2; color: Theme.ink }
-                    opacity: settings.aiming ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: 200 } }
-                }
-                Item {          // the point that drives the cursor
-                    id: anchor
-                    x: root.status.anchorX * parent.width
-                    y: root.status.anchorY * parent.height
-                    visible: root.status.mode === "mouse" && root.status.anchorX >= 0
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: root.status.button ? 20 : 30; height: width; radius: width / 2
-                        color: root.status.button ? root.accent : "transparent"
-                        border { width: 2.5; color: root.accent }
-                        Behavior on width { SpringAnimation { spring: 6; damping: 0.3 } }
+                    HandLines { anchors.fill: parent; feed: root.app; accent: root.accent }
+
+                    Rectangle {     // where the hand drives the whole screen, while its size is being set
+                        readonly property var r: root.app.options.region
+                        readonly property real k: settings.reachShown / root.app.options.reach
+                        readonly property real cx: (r[0] + r[2]) / 2 + root.status.regionMovedX
+                        readonly property real cy: (r[1] + r[3]) / 2 + root.status.regionMovedY
+                        width: (r[2] - r[0]) * k * parent.width
+                        height: (r[3] - r[1]) * k * parent.height
+                        x: Math.max(0, Math.min(parent.width - width, cx * parent.width - width / 2))
+                        y: Math.max(0, Math.min(parent.height - height, cy * parent.height - height / 2))
+                        radius: 18
+                        color: "#14ffffff"
+                        border { width: 2; color: Theme.ink }
+                        opacity: settings.aiming ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: 200 } }
                     }
-                    Rectangle {
-                        id: ripple
-                        anchors.centerIn: parent
-                        width: 30; height: 30; radius: 15
-                        color: "transparent"
-                        border { width: 2.5; color: root.accent }
-                        opacity: 0
-                        ParallelAnimation {
-                            id: rippling
-                            NumberAnimation { target: ripple; property: "scale"; from: 0.8; to: 3.2; duration: 460; easing.type: Easing.OutCubic }
-                            NumberAnimation { target: ripple; property: "opacity"; from: 0.9; to: 0; duration: 460; easing.type: Easing.OutQuad }
+                    Item {          // the point that drives the cursor
+                        id: anchor
+                        x: root.status.anchorX * parent.width
+                        y: root.status.anchorY * parent.height
+                        visible: root.status.mode === "mouse" && root.status.anchorX >= 0
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: root.status.button ? 20 : 30; height: width; radius: width / 2
+                            color: root.status.button ? root.accent : "transparent"
+                            border { width: 2.5; color: root.accent }
+                            Behavior on width { SpringAnimation { spring: 6; damping: 0.3 } }
                         }
-                        Connections { target: root.status; function onPressed() { rippling.restart() } }
+                        Rectangle {
+                            id: ripple
+                            anchors.centerIn: parent
+                            width: 30; height: 30; radius: 15
+                            color: "transparent"
+                            border { width: 2.5; color: root.accent }
+                            opacity: 0
+                            ParallelAnimation {
+                                id: rippling
+                                NumberAnimation { target: ripple; property: "scale"; from: 0.8; to: 3.2; duration: 460; easing.type: Easing.OutCubic }
+                                NumberAnimation { target: ripple; property: "opacity"; from: 0.9; to: 0; duration: 460; easing.type: Easing.OutQuad }
+                            }
+                            Connections { target: root.status; function onPressed() { rippling.restart() } }
+                        }
                     }
                 }
             }

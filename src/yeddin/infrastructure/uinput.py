@@ -58,6 +58,8 @@ _KEYS = {
     SystemKey.PREVIOUS_TRACK: 165,
     SystemKey.PREVIOUS_PAGE: 104,
     SystemKey.NEXT_PAGE: 109,
+    SystemKey.FORWARD: 106,
+    SystemKey.BACK: 105,
 }
 _EDIT_KEYS = {EditKey.BACKSPACE: 14, EditKey.ENTER: 28, EditKey.LEFT: 105, EditKey.RIGHT: 106}
 _SHIFT, _ALTGR, _CTRL = 42, 100, 29

@@ -27,7 +27,7 @@ One cold evening I wanted to use my computer without taking my hands out from un
 | | Your hand | In mouse mode | In swipe mode |
 |:-:|---|---|---|
 | <img src="docs/images/hands/point.png" width="56" alt=""> | **Point** | Moves the cursor | **Flick** up or down: next, previous video<br>**Flick** left or right: changes the track |
-| <img src="docs/images/hands/pinch_index.png" width="56" alt=""> | **Pinch** with the index finger | Clicks. Twice for a double click, hold on to drag | Quickly: plays or pauses<br>And pull: scrolls. Throw the page to keep it rolling |
+| <img src="docs/images/hands/pinch_index.png" width="56" alt=""> | **Pinch** with the index finger | Clicks. Twice for a double click, hold on to drag | Quickly: plays or pauses<br>And pull: scrolls. Throw the page to keep it rolling<br>Pull sideways and hold it there: forward and back in a video |
 | <img src="docs/images/hands/pinch_both.png" width="56" alt=""> | **Pinch** with both hands | Pull them apart or bring them together: zooms | The same |
 | <img src="docs/images/hands/pinch_middle.png" width="56" alt=""> | **Tap** the middle finger with the thumb | Right-clicks |  |
 | <img src="docs/images/hands/two_fingers.png" width="56" alt=""> | **V sign**, up or down | Scrolls |  |
@@ -37,7 +37,7 @@ One cold evening I wanted to use my computer without taking my hands out from un
 
 Yeddin starts asleep. Holding up an open hand wakes it.
 
-**Presenting, or reading a score?** Choose **Slides** under Swipe mode in the settings. Every flick then turns one page.
+**Presenting?** Yeddin notices a slide show that fills the screen, and every flick turns one slide. Point in mouse mode, and the screen goes darker except around your finger. It knows PowerPoint, LibreOffice, Google Slides and others. If yours isn't noticed, or to read a score, choose **Slides** under Swipe mode in the settings.
 
 ## Who it is for
 
@@ -57,7 +57,7 @@ Yeddin starts asleep. Holding up an open hand wakes it.
 
 To practise again, press **Practice** in the list of gestures. Yeddin speaks English, French and Arabic, and takes your computer's language by itself; the first line of the settings changes it.
 
-The setup isn't signed with a paid certificate, so Windows may say *Windows protected your PC*. Choose **More info**, then **Run anyway**. The Store's Yeddin starts without that. To check first that the file was built by this repository, run `gh attestation verify Yeddin-1.9.2-setup.exe --repo DalyChouikh/yeddin`.
+The setup isn't signed with a paid certificate, so Windows may say *Windows protected your PC*. Choose **More info**, then **Run anyway**. The Store's Yeddin starts without that. To check first that the file was built by this repository, run `gh attestation verify Yeddin-1.10.0-setup.exe --repo DalyChouikh/yeddin`.
 
 **Ctrl+Alt+G** switches control off and on from any app. **Closing the window** leaves Yeddin running beside the clock: click its icon to open it, right-click it to quit. If you'd rather have the X quit, choose that in the settings, under Close button.
 
@@ -65,7 +65,7 @@ The setup isn't signed with a paid certificate, so Windows may say *Windows prot
 
 **When a new version is out,** Yeddin tells you. You can also right-click its icon beside the clock and choose **Check for updates**. Run the new setup without removing anything: it takes the old version's place, and your settings stay.
 
-**It works best** with light on your hand rather than behind it, and your whole hand in the picture. Sitting far from the camera? Raise **Zoom** in the settings. Rest your arm wherever you like, the cursor adapts to where your hand is. If it still gets tired, lower **Reach**, and smaller movements will cross the screen.
+**It works best** with light on your hand rather than behind it, and your whole hand in the picture. When you sit far from the camera, Yeddin comes closer by itself. In a dark room, **Light in the dark** in the settings lights your hand with the edge of the screen. Rest your arm wherever you like, the cursor adapts to where your hand is. If it still gets tired, lower **Reach**, and smaller movements will cross the screen.
 
 | ![The start screen: a hand of glass over the ridges of a palm print](docs/images/start.jpg) | ![The practice: two fingers move up, and a page inside the window scrolls](docs/images/practice.jpg) |
 |---|---|

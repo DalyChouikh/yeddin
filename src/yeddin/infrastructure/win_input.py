@@ -48,6 +48,8 @@ _KEY_CODES = {
     SystemKey.PREVIOUS_TRACK: 0xB1,
     SystemKey.NEXT_PAGE: 0x22,
     SystemKey.PREVIOUS_PAGE: 0x21,
+    SystemKey.FORWARD: 0x27,
+    SystemKey.BACK: 0x25,
 }
 
 _CTRL = (0x11, 0x1D)  # virtual-key code, and where it is on the keyboard

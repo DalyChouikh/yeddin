@@ -27,10 +27,11 @@ import numpy as np
 from _overlay import draw_banner, draw_cue, draw_hands, draw_region, draw_warning
 
 from yeddin.application.engine import FrameResult, TrackingEngine
-from yeddin.application.mouse_control import knuckle_centre, region_in_image
+from yeddin.application.mouse_control import region_in_image
 from yeddin.bootstrap import build_engine
 from yeddin.core.paths import settings_file
 from yeddin.core.settings import Settings
+from yeddin.domain.geometry import knuckle_centre
 from yeddin.domain.hand import Hand, Handedness
 from yeddin.domain.ports import FrameSourceError
 from yeddin.infrastructure.recordings import NO_SEGMENT, Recording, RecordingWriter, Segment, summarize
@@ -84,8 +85,10 @@ def screen_size() -> tuple[int, int]:
 
 
 def load_settings(hand: Handedness | None = None) -> Settings:
-    """The user's settings, with ``hand`` if given."""
+    """The user's settings, with ``hand`` if given. Without the automatic zoom: recordings are in the coordinates of one
+    picture."""
     settings = Settings.load(settings_file())
+    settings = dataclasses.replace(settings, camera=dataclasses.replace(settings.camera, auto_zoom=False))
     if hand is not None:
         settings = dataclasses.replace(settings, control=dataclasses.replace(settings.control, dominant_hand=hand))
     return settings

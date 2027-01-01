@@ -61,7 +61,7 @@ class Listener:
         x.XCreateSimpleWindow.argtypes = (ctypes.c_void_p, ctypes.c_ulong, *(ctypes.c_int,) * 2, *(ctypes.c_uint,) * 3,
                                           *(ctypes.c_ulong,) * 2)  # fmt: skip
         x.XCreateSimpleWindow.restype = ctypes.c_ulong
-        window = x.XCreateSimpleWindow(self.c.display, self.c.root, 0, 0, WIDTH, HEIGHT, 0, 0, 0)
+        self.window = window = x.XCreateSimpleWindow(self.c.display, self.c.root, 0, 0, WIDTH, HEIGHT, 0, 0, 0)
         x.XSelectInput.argtypes = (ctypes.c_void_p, ctypes.c_ulong, ctypes.c_long)
         x.XSelectInput(self.c.display, window, 0b1001111)  # keys, buttons, motion
         x.XMapWindow.argtypes = (ctypes.c_void_p, ctypes.c_ulong)
@@ -252,6 +252,45 @@ def test_the_shortcut_works_in_any_program_and_with_caps_lock(program):
 
 
 # ------------------------------------------------------------------------------------------------ the kernel's device
+def test_the_window_in_front_is_known(program):
+    import ctypes
+
+    from yeddin.infrastructure.x11_front import X11Front
+
+    x, display = program.c.x, program.c.display
+    x.XInternAtom.argtypes, x.XInternAtom.restype = (ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int), ctypes.c_ulong
+    x.XChangeProperty.argtypes = (ctypes.c_void_p, *(ctypes.c_ulong,) * 3, *(ctypes.c_int,) * 2, ctypes.c_void_p,
+                                  ctypes.c_int)  # fmt: skip
+    atom = {name: x.XInternAtom(display, name.encode(), 0) for name in (
+        "_NET_ACTIVE_WINDOW", "_NET_WM_NAME", "_NET_WM_STATE", "_NET_WM_STATE_FULLSCREEN", "_NET_WM_PID", "UTF8_STRING",
+    )}  # fmt: skip
+
+    def tell(window, name, kind, value):  # as a window manager and the program itself do
+        text = isinstance(value, bytes)
+        data = value if text else (ctypes.c_ulong * len(value))(*value)
+        x.XChangeProperty(display, window, atom[name], kind, 8 if text else 32, 0, data, len(value))
+        x.XSync(display, 0)
+
+    front = X11Front()
+    try:
+        assert front.look() is None, "no window manager"
+        tell(program.c.root, "_NET_ACTIVE_WINDOW", 33, [program.window])
+        tell(program.window, "_NET_WM_NAME", atom["UTF8_STRING"], "Présentation : plans".encode())
+        tell(program.window, "_NET_WM_PID", 6, [os.getpid()])
+        seen = front.look()
+        assert (seen.title, seen.full_screen) == ("Présentation : plans", False)
+        assert seen.program == Path("/proc/self/comm").read_text().strip()
+        tell(program.window, "_NET_WM_STATE", 4, [atom["_NET_WM_STATE_FULLSCREEN"]])
+        assert front.look().full_screen
+        assert not front.see_through, "nothing here mixes the windows"
+        tell(program.c.root, "_NET_ACTIVE_WINDOW", 33, [0x7FFFFFF])
+        assert not front.look().title, "it has closed in between"
+    finally:
+        front.close()
+        x.XDeleteProperty.argtypes = (ctypes.c_void_p, *(ctypes.c_ulong,) * 2)
+        x.XDeleteProperty(display, program.c.root, atom["_NET_ACTIVE_WINDOW"])
+
+
 def test_without_access_the_user_is_asked(monkeypatch, tmp_path):
     monkeypatch.setattr(uinput, "PATH", str(tmp_path / "missing"))
     monkeypatch.setattr(uinput.shutil, "which", lambda _: "/usr/bin/pkexec")

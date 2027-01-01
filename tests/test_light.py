@@ -7,7 +7,7 @@ import pytest
 
 from test_engine import FakeSource, FakeTracker
 from yeddin.application.engine import TrackingEngine
-from yeddin.application.light import LightWatch
+from yeddin.application.light import Lamp, LightWatch
 
 BRIGHT, DARK = (np.full((48, 64, 3), v, np.uint8) for v in (110, 20))
 
@@ -79,3 +79,41 @@ def test_the_engine_measures_how_long_it_waits_for_the_camera():
     clock = iter(range(0, 1_000_000, 58))
     engine = TrackingEngine(Slow([BRIGHT] * 75), FakeTracker(), clock_ms=lambda: next(clock))
     assert [engine.step().needs_light for _ in range(75)][-1]
+
+
+def lit(*parts):
+    """How many seconds each part lasts, whether more light is needed, and how bright the picture is; whether the lamp
+    is on at the end of each."""
+    lamp, now, on = Lamp(), 0.0, []
+    for lasts, needed, brightness in parts:
+        for _ in range(round(lasts * 10)):
+            now += 0.1
+            lamp.update(now, hand=True, needed=needed, brightness=brightness)
+        on.append(lamp.on)
+    return on
+
+
+def test_the_lamp_isnt_put_out_by_its_own_light():
+    assert lit((5, False, 120)) == [False]
+    assert lit((5, True, 30), (60, False, 60)) == [True, True], "it is brighter because of the lamp"
+    assert lit((5, True, 30), (5, False, 130)) == [True, False], "somebody has switched a real one on"
+    assert lit((5, True, 30), (1, False, 130), (5, True, 30), (60, False, 130)) == [True, False, True, True], (
+        "it was the lamp after all: no flicker"
+    )
+    assert lit((5, True, 30), (30, False, 130), (5, True, 30), (5, False, 130)) == [True, False, True, False]
+
+
+def test_the_lamp_goes_out_without_a_hand_and_is_back_with_the_next():
+    lamp = Lamp()
+    seen = {t: lamp.update(float(t), hand=t in (40, 41), needed=True, brightness=20.0) for t in range(90)}
+    assert all(seen[t] for t in range(30)), "somebody is about to raise a hand"
+    assert not any(seen[t] for t in range(31, 40))
+    assert all(seen[t] for t in range(40, 70))
+    assert not seen[89]
+
+
+def test_the_brightness_of_the_last_seconds_is_told():
+    watch = LightWatch()
+    for start, picture, told in ((0, BRIGHT, 110), (10_000, DARK, 20)):
+        watched(8, picture, watch=watch, start=start)
+        assert watch.brightness == pytest.approx(told, abs=1)

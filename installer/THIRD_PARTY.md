@@ -5,7 +5,8 @@ Yeddin itself is free to use for everyone, and under the PolyForm Noncommercial 
 | Part | Used for | Licence |
 |---|---|---|
 | [MediaPipe](https://github.com/google-ai-edge/mediapipe) and its Hand Landmarker model, Google | Finding the hand's 21 points | Apache 2.0 |
-| [OpenCV](https://opencv.org) | Reading the camera | Apache 2.0 |
+| [OpenCV](https://opencv.org) | Reading the camera, running YuNet | Apache 2.0 |
+| [YuNet](https://huggingface.co/opencv/face_detection_yunet), Shiqi Yu and others | Finding where a face is, for the automatic zoom | MIT; `hand/yunet.txt` |
 | [Qt 6 / PySide6](https://doc.qt.io/qtforpython-6/), The Qt Company | The interface | LGPL 3.0 |
 | [IPN Hand](https://gibranbenitez.github.io/IPN_Hand/), Gibran Benitez-Garcia and others | Hand points of 30 people, changed and used to train both gesture models. Pictures from its videos, changed, are the backgrounds that the model for touching fingertips learned from. Some of both are in the models' files, to check them | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [generic-hand](https://github.com/immersive-web/webxr-input-profiles) of the WebXR Input Profiles, Amazon | The 3-D hand in the pictures that the model for touching fingertips learned from. Some of them are in the model's file | MIT; `hand/generic-hand.txt` |

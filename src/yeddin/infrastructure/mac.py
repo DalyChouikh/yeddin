@@ -72,7 +72,9 @@ NOTCHES_TO_DOUBLE = 5
 DOUBLE_CLICK_S, DOUBLE_CLICK_NEAR = 0.5, 5.0
 
 #: Virtual key codes (Events.h) and media keys (ev_keymap.h).
-_PAGE_KEYS = {SystemKey.PREVIOUS_PAGE: 0x74, SystemKey.NEXT_PAGE: 0x79}
+_PLAIN_KEYS = {
+    SystemKey.PREVIOUS_PAGE: 0x74, SystemKey.NEXT_PAGE: 0x79, SystemKey.BACK: 0x7B, SystemKey.FORWARD: 0x7C,
+}  # fmt: skip
 _EDIT_KEYS = {EditKey.BACKSPACE: 0x33, EditKey.ENTER: 0x24, EditKey.LEFT: 0x7B, EditKey.RIGHT: 0x7C}
 _ON_SCREEN = 1 | 1 << 4  # kCGWindowListOptionOnScreenOnly, kCGWindowListExcludeDesktopElements
 _NON_ACTIVATING = 1 << 7  # NSWindowStyleMaskNonactivatingPanel
@@ -436,9 +438,9 @@ class QuartzKeys:
     """Implements the ``KeyOutput`` port on a Mac."""
 
     def tap(self, key: SystemKey) -> None:
-        if key in _PAGE_KEYS:
+        if key in _PLAIN_KEYS:
             for down in (True, False):
-                _post(_quartz().CGEventCreateKeyboardEvent(None, _PAGE_KEYS[key], down))
+                _post(_quartz().CGEventCreateKeyboardEvent(None, _PLAIN_KEYS[key], down))
             return
         pool = _objc().objc_autoreleasePoolPush()
         for state in (_KEY_DOWN, _KEY_UP):

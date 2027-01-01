@@ -58,6 +58,7 @@ class TrackingWorker(QObject):
     status_changed = Signal(str)
     failed = Signal(str)
     refused = Signal(object)  # ControlNotAllowedError
+    used_from_afar = Signal(float)  # ``CameraSettings.far_aspect``
     finished = Signal()
 
     def __init__(self, settings: Settings, control_enabled: bool, practice: PracticeOutput | None = None) -> None:
@@ -85,6 +86,10 @@ class TrackingWorker(QObject):
     def set_speaking(self, speaking: bool) -> None:
         if (session := self._session) is not None:
             session.set_speaking(speaking)
+
+    def set_presenting(self, presenting: bool) -> None:
+        if (session := self._session) is not None:
+            session.set_presenting(presenting)
 
     def set_control(
         self, settings: Settings, practice: PracticeOutput | None = None, state: ControlState | None = None
@@ -122,9 +127,13 @@ class TrackingWorker(QObject):
             self.status_changed.emit("Opening the camera")
             with session:
                 log.info("Tracking from %s", session.source_description)
+                told = False
                 while not self._stop.is_set():
                     self._replace_control(session)
                     frame = session.step()
+                    if not told and session.far_aspect > 0:
+                        told = True
+                        self.used_from_afar.emit(session.far_aspect)
                     if frame is not None and self._gui_ready.is_set():
                         self._gui_ready.clear()
                         self.frame_ready.emit(FramePacket(to_qimage(frame.frame.frame_rgb), frame))

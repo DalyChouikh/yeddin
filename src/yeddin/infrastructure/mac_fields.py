@@ -48,6 +48,44 @@ def _name(text: str) -> int:
     return int(_ax().CFStringCreateWithCString(None, text.encode(), _UTF8))
 
 
+def release(element: int) -> None:
+    _ax().CFRelease(element)
+
+
+def _app(process: int) -> int:
+    app = _ax().AXUIElementCreateApplication(process)
+    _ax().AXUIElementSetMessagingTimeout(app, _PATIENCE_S)
+    return int(app)
+
+
+def attribute(element: int, name: str) -> int | None:
+    """What ``element`` says about itself, to be released."""
+    value = c_void_p()
+    failed = _ax().AXUIElementCopyAttributeValue(element, _name(name), byref(value))
+    if failed or not value.value:
+        log.debug("No %s (%d)", name, failed)
+        return None
+    return value.value
+
+
+def attribute_text(element: int, name: str) -> str:
+    value = attribute(element, name)
+    if value is None:
+        return ""
+    text = ctypes.create_string_buffer(1024)
+    _ax().CFStringGetCString(value, text, len(text), _UTF8)
+    release(value)
+    return text.value.decode("utf-8", "replace")
+
+
+def focused_window(process: int) -> int | None:
+    """The window of this program that has the keyboard, to be released."""
+    app = _app(process)
+    window = attribute(app, "AXFocusedWindow")
+    release(app)
+    return window
+
+
 class AccessibilityFields:
     """Implements the ``TextFields`` port on a Mac."""
 
@@ -66,22 +104,22 @@ class AccessibilityFields:
         if front in (0, self._prepared, os.getpid()):
             return
         self._prepared = front
-        app = self._app(front)
-        self._text(app, "AXRole")  # Chrome and its relatives take this as a sign that somebody will ask for more
-        _ax().CFRelease(app)
+        app = _app(front)
+        attribute_text(app, "AXRole")  # Chrome and its relatives take this as a sign that somebody will ask for more
+        release(app)
 
     def focused(self) -> TextField | None:
         self.prepare()
         front = mac.app_in_front()
         if front in (0, os.getpid()):  # Yeddin has no text fields, and would have to answer from this thread
             return None
-        app = self._app(front)  # not the whole system: asking that fails on macOS 15 (-25204)
-        element = self._get(app, "AXFocusedUIElement")
-        _ax().CFRelease(app)
+        app = _app(front)  # not the whole system: asking that fails on macOS 15 (-25204)
+        element = attribute(app, "AXFocusedUIElement")
+        release(app)
         if element is None:
             return None
         try:
-            role = self._text(element, "AXRole")
+            role = attribute_text(element, "AXRole")
             settable = ctypes.c_ubyte()
             _ax().AXUIElementIsAttributeSettable(element, _name("AXValue"), byref(settable))
             log.debug("The keyboard is in a control of kind %s, writable: %s", role, bool(settable))
@@ -89,39 +127,17 @@ class AccessibilityFields:
                 return None
             return self._place(element)
         finally:
-            _ax().CFRelease(element)
-
-    def _app(self, process: int) -> int:
-        app = _ax().AXUIElementCreateApplication(process)
-        _ax().AXUIElementSetMessagingTimeout(app, _PATIENCE_S)
-        return int(app)
-
-    def _get(self, element: int, attribute: str) -> int | None:
-        value = c_void_p()
-        failed = _ax().AXUIElementCopyAttributeValue(element, _name(attribute), byref(value))
-        if failed or not value.value:
-            log.debug("No %s (%d)", attribute, failed)
-            return None
-        return value.value
-
-    def _text(self, element: int, attribute: str) -> str:
-        value = self._get(element, attribute)
-        if value is None:
-            return ""
-        text = ctypes.create_string_buffer(128)
-        _ax().CFStringGetCString(value, text, len(text), _UTF8)
-        _ax().CFRelease(value)
-        return text.value.decode()
+            release(element)
 
     def _place(self, element: int) -> TextField:
         numbers = []
-        for attribute, kind in (("AXPosition", _POINT), ("AXSize", _SIZE)):
-            value = self._get(element, attribute)
+        for name, kind in (("AXPosition", _POINT), ("AXSize", _SIZE)):
+            value = attribute(element, name)
             if value is None:
                 return TextField()
             pair = (ctypes.c_double * 2)()
             _ax().AXValueGetValue(value, kind, pair)
-            _ax().CFRelease(value)
+            release(value)
             numbers += [int(n) for n in pair]
         x, y, width, height = numbers
         return TextField(x, y, x + width, y + height)

@@ -14,12 +14,11 @@ from __future__ import annotations
 import math
 from collections import deque
 
-from yeddin.application.mouse_control import knuckle_centre
 from yeddin.application.pinch import PinchDetector
 from yeddin.application.speed import PACE_FRAMES, PACE_S, Speed, palm_in_image
 from yeddin.core.settings import ControlSettings
 from yeddin.domain.filters import OneEuroFilter
-from yeddin.domain.geometry import hand_features
+from yeddin.domain.geometry import hand_features, knuckle_centre
 from yeddin.domain.gestures import STILL, Pose
 from yeddin.domain.hand import Hand, Landmark
 from yeddin.domain.ports import PointerOutput, PoseClassifier

@@ -69,6 +69,12 @@ Sheet {
                 }
             }
             SettingRow {
+                name: Words.say("Automatic zoom")
+                tip: Words.say("Comes closer by itself when you are far from the camera.")
+                Toggle { anchors.verticalCenter: parent.verticalCenter; name: Words.say("Automatic zoom"); checked: sheet.o.autoZoom; onToggled: on => sheet.app.setOption("autoZoom", on) }
+            }
+            SettingRow {
+                visible: !sheet.o.autoZoom
                 name: Words.say("Zoom")
                 tip: Words.say("Brings the picture closer, for a hand far from the camera.")
                 note: zoom.shown.toFixed(1).replace(".", Words.language === "fr" ? "," : ".") + "×"
@@ -106,14 +112,20 @@ Sheet {
             }
             SettingRow {
                 name: Words.say("Swipe mode")
-                tip: Words.say("Videos: flick for the next video or track, pinch to pause. Slides: every flick turns a slide.")
+                tip: Words.say("Flick for the next video, track or slide. Auto: slides during a presentation.")
                 Choice {
                     anchors.verticalCenter: parent.verticalCenter
                     name: Words.say("Swipe mode")
-                    labels: [Words.say("Videos"), Words.say("Slides")]
-                    current: sheet.o.slides ? 1 : 0
-                    onChosen: index => sheet.app.setOption("slides", index === 1)
+                    readonly property var all: ["auto", "videos", "slides"]
+                    labels: [Words.say("Auto"), Words.say("Videos"), Words.say("Slides")]
+                    current: all.indexOf(sheet.o.swipesFor)
+                    onChosen: index => sheet.app.setOption("swipesFor", all[index])
                 }
+            }
+            SettingRow {
+                name: Words.say("Spotlight")
+                tip: Words.say("During a presentation, darkens the screen except where you point in mouse mode.")
+                Toggle { anchors.verticalCenter: parent.verticalCenter; name: Words.say("Spotlight"); checked: sheet.o.spotlight; onToggled: on => sheet.app.setOption("spotlight", on) }
             }
             SettingRow {
                 name: Words.say("Natural scrolling")
@@ -129,6 +141,11 @@ Sheet {
                 name: Words.say("Show status on the desktop")
                 tip: Words.say("The coloured edge, and the small panel in the corner, while the camera is on.")
                 Toggle { anchors.verticalCenter: parent.verticalCenter; name: Words.say("Show status on the desktop"); checked: sheet.o.overlay; onToggled: on => sheet.app.setOption("overlay", on) }
+            }
+            SettingRow {
+                name: Words.say("Light in the dark")
+                tip: Words.say("When the camera sees too little, the edge of the screen turns white and lights your hand.")
+                Toggle { anchors.verticalCenter: parent.verticalCenter; name: Words.say("Light in the dark"); checked: sheet.o.lamp; onToggled: on => sheet.app.setOption("lamp", on) }
             }
             SettingRow {
                 name: Words.say("Keyboard on the screen")

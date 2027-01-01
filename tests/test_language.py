@@ -71,7 +71,7 @@ def test_the_languages_have_the_same_texts_with_the_same_values():
 
 def test_no_text_is_left_in_english():
     same = {code: {english for english, said in words(code).items() if said == english} for code in OTHERS}
-    assert same["fr"] <= {"Zoom", "Volume", "Mode", "Services"}
+    assert same["fr"] <= {"Auto", "Zoom", "Volume", "Mode", "Services"}
     assert same["ar"] == set()
     assert {said for said in words("ar").values() if not re.search("[\u0600-\u06ff]", said)} == {"%1%"}
 
@@ -274,7 +274,7 @@ def every_state(interface, monkeypatch):
         ((MOUSE, "Double click"), (SWIPE, "Previous track")), (True, False), (True, False)
     ):
         b.setOption("natural", natural)
-        b.setOption("slides", slides)
+        b.setOption("swipesFor", "slides" if slides else "videos")
         b.show(packet(ControlStatus(state, Pose.POINT, action=action, button=MouseButton.LEFT)))
         wait(150)
         yield "guide", window

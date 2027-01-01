@@ -2,6 +2,18 @@
 
 What changed in each version, for the people who use Yeddin. The section of a version becomes its release page.
 
+## 1.10.0
+
+**Use it from the sofa.** The farther away you are, the closer Yeddin comes, also while you use it. Up close, nothing changes. It is **Automatic zoom** in the settings. If you had set the zoom by hand, yours stays until you switch this on.
+
+- **The first time you are far away,** lower your hand for a second. The camera pauses for about three seconds, then gives sharper pictures, and starts with them from then on.
+- **Other people's hands** rarely take over while it is closer, because it looks at you.
+- **Slides by themselves.** Yeddin notices when a presentation fills the screen, and a flick turns one slide. Afterwards, flicks are for videos again. If yours isn't noticed, choose **Slides** in the settings.
+- **Spotlight.** During a presentation, point in mouse mode, and the screen goes darker except around your finger.
+- **Forward and back in a video.** In swipe mode, pinch, pull it to one side, and hold it there. The video goes on, or back, until you let go, and faster the farther out you pull.
+- **A pinch stays a pinch** when you turn it to the camera or bend your wrist. It was often taken for a fist, which muted the sound and ended a drag.
+- **Light in the dark.** If you switch it on in the settings, the edge of the screen turns white when the camera sees too little, and lights your hand.
+
 ## 1.9.2
 
 **Voice typing is 20 times smaller.** It now uses TinyASR, the open speech model that Telegram published in December. Each language is a download of 31 to 33 MB instead of 672 or 682, and needs under 100 MB of memory while you speak, instead of about 1 GB.

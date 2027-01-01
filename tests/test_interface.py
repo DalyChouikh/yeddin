@@ -120,9 +120,9 @@ def backend(app, saved):
     return Backend(Settings(), saved.append)
 
 
-def packet(status, *, size=(64, 48)):
+def packet(status, *, size=(64, 48), **more):
     rgb = np.zeros((size[1], size[0], 3), np.uint8)
-    frame = FrameResult(rgb, TrackingResult(0, (), 12.0), 30.0, 12.0)
+    frame = FrameResult(rgb, TrackingResult(0, (), 12.0), 30.0, 12.0, **more)
     return FramePacket(to_qimage(rgb), SessionFrame(frame, status))
 
 
@@ -263,7 +263,7 @@ def test_an_unchanged_option_is_not_saved(backend, saved):
 
 
 class FakeSession:
-    source_description = "nothing"
+    source_description, far_aspect = "nothing", 0.0
 
     def __enter__(self):
         return self
@@ -284,6 +284,21 @@ def test_closing_while_the_camera_runs_does_not_hang(backend, monkeypatch):
     backend.close()
     assert time.monotonic() - began < 1.0
     assert thread.isFinished()
+
+
+def test_a_camera_used_from_far_away_is_remembered_without_a_restart(backend, saved, monkeypatch):
+    class Far(FakeSession):
+        far_aspect = 4 / 3
+
+    built = []
+    monkeypatch.setattr(worker_module, "build_session", lambda *_, **__: built.append(1) or Far())
+    backend.toggle()
+    wait(150)
+    assert [s.camera.far_aspect for s in saved] == [4 / 3]
+    assert built == [1]
+    backend.setOption("camera", 1)
+    assert saved[-1].camera.far_aspect == 0, "another camera"
+    backend.close()
 
 
 def refuse(error):
@@ -555,7 +570,7 @@ def test_a_rows_tooltip_shows_when_the_mouse_rests_on_it(interface):
     window.setProperty("sheet", "settings")
     wait(900)
     rows = [i for i in items(window.contentItem()) if i.property("tip")]
-    assert len(rows) == 16
+    assert len(rows) == 19
     (row,) = (r for r in rows if r.property("name") == "Reach")
     tooltip = window.findChild(QQuickItem, "tooltip")
     QTest.mouseMove(window, row.mapToScene(QPointF(30, 20)).toPoint())
