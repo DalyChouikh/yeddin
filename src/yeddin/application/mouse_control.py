@@ -40,7 +40,7 @@ from yeddin.core.settings import ControlSettings
 from yeddin.domain.filters import PointFilter
 from yeddin.domain.geometry import HandFeatures
 from yeddin.domain.gestures import PoseReading
-from yeddin.domain.hand import Hand, Handedness, Landmark
+from yeddin.domain.hand import Handedness
 from yeddin.domain.ports import MouseButton, PointerOutput
 
 #: The cursor closes the gap to the hand at this fraction of the hand's own movement.
@@ -51,7 +51,6 @@ SLOW, NORMAL = 0.10, 0.80
 #: (Windows allows 500 ms between the two by default).
 DOUBLE_CLICK_S = 0.5
 TAP_STAYS = 0.1  # screen heights: a hand that moves farther while the thumb taps the middle finger isn't clicking
-_KNUCKLES = (Landmark.INDEX_MCP, Landmark.MIDDLE_MCP, Landmark.RING_MCP, Landmark.PINKY_MCP)
 _HISTORY = 64  # frames kept for click rollback (~2 s at 30 fps, more than any sensible rollback window)
 
 
@@ -64,12 +63,6 @@ class _Sample:
 
     def touch(self, button: MouseButton) -> float:
         return self.touch_index if button is MouseButton.LEFT else self.touch_middle
-
-
-def knuckle_centre(hand: Hand) -> Point:
-    """The steadiest point of the hand during pinches (image coordinates)."""
-    x, y = hand.landmarks[list(_KNUCKLES), :2].mean(axis=0)
-    return float(x), float(y)
 
 
 def view_region(s: ControlSettings) -> Region:

@@ -32,6 +32,7 @@ _FINGERS = (  # (tip, pip) for index, middle, ring, pinky
     (L.RING_TIP, L.RING_PIP),
     (L.PINKY_TIP, L.PINKY_PIP),
 )
+_KNUCKLES = [L.INDEX_MCP, L.MIDDLE_MCP, L.RING_MCP, L.PINKY_MCP]
 _INDEX_TO_THUMB = [L.INDEX_MCP, L.INDEX_PIP, L.INDEX_DIP, L.INDEX_TIP, L.THUMB_TIP]
 #: A finger counts as extended when its tip is this much farther from the wrist than its middle joint.
 EXTENDED_RATIO = 1.15
@@ -82,6 +83,20 @@ def _index_height(points: FloatArray) -> float:
 
 def palm_length(points: FloatArray) -> float:
     return max(_dist(points, L.WRIST, L.MIDDLE_MCP), _MIN_PALM)
+
+
+def knuckle_centre(hand: Hand) -> tuple[float, float]:
+    """The steadiest point of the hand during pinches (image coordinates). It moves the cursor."""
+    x, y = hand.landmarks[_KNUCKLES, :2].mean(axis=0)
+    return float(x), float(y)
+
+
+def seen_size(hand: Hand) -> float:
+    """How large the hand is in the picture, whatever its shape: image heights per metre of it. So it says how far away
+    it is. The palm's length alone also halves when the hand only bends towards the camera."""
+    image, metres = hand.image_points()[:, :2], hand.world[:, :2]
+    image, metres = image - image.mean(axis=0), metres - metres.mean(axis=0)
+    return float((image * metres).sum() / max(float((metres * metres).sum()), 1e-9))
 
 
 def hand_features(hand: Hand) -> HandFeatures:

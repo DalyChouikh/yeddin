@@ -442,31 +442,90 @@ def test_slides_turn_by_themselves_during_a_presentation():
     assert taps(presenting=False, swipes_for="slides") == ([SystemKey.NEXT_PAGE], True)
 
 
-def test_a_pinch_held_and_pulled_sideways_skips_through_the_video():
-    def pulled(*moves, **settings):
-        """(seconds, image heights to the right) of each part of the pull; what was pressed."""
-        rig = Rig(**settings)
-        rig.to_swipe()
-        for seconds, dx in moves:
-            rig.hold(Pose.PINCH_INDEX, seconds, dx=dx, pinch="index")
-        rig.hold(Pose.POINT, 0.5)
-        assert rig.scrolls() == []
-        return rig.keys.taps
+def pulled(*moves, **settings):
+    """(seconds, image heights to the right) of each part of the pull; what was pressed, and when."""
+    rig = Rig(**settings)
+    rig.to_swipe()
+    pressed, began = [], rig.t_ms
+    rig.after = lambda _: pressed.extend(((rig.t_ms - began) / 1000, key) for key in rig.keys.taps[len(pressed) :])
+    for seconds, dx in moves:
+        rig.hold(Pose.PINCH_INDEX, seconds, dx=dx, pinch="index")
+    rig.hold(Pose.POINT, 0.5)
+    assert rig.scrolls() == []
+    return pressed
 
-    on, back = SystemKey.FORWARD, SystemKey.BACK
-    steps = pulled((0.5, 0.0), (1.0, 0.13))
-    assert set(steps) == {on}
-    assert len(steps) in (4, 5), "one for each third of a palm"
-    assert pulled((0.5, 0.0), (1.0, -0.13)) == [back] * len(steps)
-    there_and_back = pulled((0.5, 0.0), (0.8, 0.1), (0.8, -0.1))
-    assert (there_and_back[0], there_and_back[-1]) == (on, back)
-    assert abs(there_and_back.count(on) - there_and_back.count(back)) <= 1
-    assert pulled((0.1, 0.0), (0.2, 0.15)) == [SystemKey.NEXT_TRACK], "a flick"
-    assert pulled((0.1, 0.0), (0.2, 0.15), (0.6, 0.02)) == [SystemKey.NEXT_TRACK], "let go later"
-    assert pulled((0.5, 0.0), (0.2, 0.15)) == [SystemKey.NEXT_TRACK], "flicked after a rest"
-    assert pulled((0.5, 0.0), (0.5, 0.05), (0.2, 0.15))[-1] == SystemKey.NEXT_TRACK, "slow at first, then a flick"
-    assert pulled((0.5, 0.0), (0.5, 0.02)) == [], "it hardly moved"
-    assert pulled((0.5, 0.0), (1.0, 0.13), swipes_for="slides") == [SystemKey.NEXT_PAGE], "as before"
+
+def keys(pressed):
+    return [key for _, key in pressed]
+
+
+ON, BACK = SystemKey.FORWARD, SystemKey.BACK
+
+
+@pytest.mark.parametrize("pull_s", [0.15, 0.3, 1.0])
+def test_a_pinch_pulled_sideways_and_held_there_goes_on_through_the_video(pull_s):
+    """However fast it was pulled. It stops when the fingers open."""
+    for dx, key in ((0.07, ON), (-0.07, BACK)):
+        pressed = pulled((0.1, 0.0), (pull_s, dx), (4.0, 0.0))
+        assert {*keys(pressed)} == {key}
+        assert pressed[0][0] < 0.1 + pull_s + 0.4, "it begins soon after the hand has stopped"
+        assert 7 <= len(pressed) <= 14
+        assert 3.5 < pressed[-1][0] < 0.1 + pull_s + 4.05, "up to the end"
+
+
+def test_the_farther_out_the_faster():
+    a_little, far = (len(pulled((0.1, 0.0), (0.5, dx), (4.0, 0.0))) for dx in (0.045, 0.2))
+    assert far > 1.5 * a_little
+
+
+def test_back_in_the_middle_it_pauses_and_beyond_it_goes_the_other_way():
+    out, middle, over = (0.5, 0.08), (0.5, -0.08), (0.5, -0.08)
+    stay = (2.0, 0.0)
+    assert {*keys(pulled((0.1, 0.0), out, stay, middle, stay))} == {ON}
+    pressed = pulled((0.1, 0.0), out, stay, middle, stay, over, stay)
+    assert keys(pressed) == sorted(keys(pressed), key=[ON, BACK].index), "first on, then back"
+    assert {*keys(pressed)} == {ON, BACK}
+    last, first = max(t for t, key in pressed if key is ON), min(t for t, key in pressed if key is BACK)
+    assert first - last > 1.8, "nothing meanwhile"
+
+
+def test_it_goes_on_when_the_fingers_only_seemed_to_open():
+    rig = Rig()
+    rig.to_swipe()
+    rig.hold(Pose.PINCH_INDEX, 0.1, pinch="index")
+    rig.hold(Pose.PINCH_INDEX, 0.3, dx=0.08, pinch="index")
+    rig.hold(Pose.PINCH_INDEX, 1.5, pinch="index")
+    for apart, goes_on in ((0.15, True), (0.8, False)):
+        rig.hold(Pose.POINT, apart)
+        rig.keys.taps.clear()
+        rig.hold(Pose.PINCH_INDEX, 1.5, pinch="index")
+        assert ({*rig.keys.taps} == {ON}) is goes_on, apart
+
+
+def test_a_page_that_was_scrolled_doesnt_become_a_video():
+    rig = Rig()
+    rig.to_swipe()
+    rig.hold(Pose.PINCH_INDEX, 0.1, pinch="index")
+    rig.hold(Pose.PINCH_INDEX, 0.5, dy=-0.1, pinch="index")
+    rig.hold(Pose.PINCH_INDEX, 0.5, dy=0.1, dx=0.06, pinch="index")
+    rig.hold(Pose.PINCH_INDEX, 1.0, pinch="index")
+    assert rig.scrolls()
+    assert rig.keys.taps == []
+
+
+def test_a_slow_pull_after_a_rest_goes_on_at_once():
+    pressed = pulled((0.5, 0.0), (1.0, 0.13))
+    assert {*keys(pressed)} == {ON}
+    assert pressed[0][0] < 1.0
+
+
+def test_a_flick_still_changes_the_track():
+    next_, previous = SystemKey.NEXT_TRACK, SystemKey.PREVIOUS_TRACK
+    assert keys(pulled((0.1, 0.0), (0.2, 0.15))) == [next_]
+    assert keys(pulled((0.1, 0.0), (0.2, -0.15))) == [previous]
+    assert keys(pulled((0.5, 0.0), (0.2, 0.15))) == [next_], "after a rest"
+    assert keys(pulled((0.5, 0.0), (0.5, 0.02))) == [], "it hardly moved"
+    assert keys(pulled((0.5, 0.0), (1.0, 0.13), swipes_for="slides")) == [SystemKey.NEXT_PAGE], "as before"
 
 
 def test_thumbs_change_the_volume_while_held_in_both_modes():

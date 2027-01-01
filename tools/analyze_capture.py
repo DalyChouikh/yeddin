@@ -21,14 +21,13 @@ import numpy as np
 
 from yeddin.application.gesture_control import ControlState, GestureController
 from yeddin.application.mouse_control import (
-    knuckle_centre,
     map_to_region,
     view_region,
 )
 from yeddin.core.paths import data_dir
 from yeddin.core.settings import ControlSettings
 from yeddin.domain.filters import OneEuroFilter
-from yeddin.domain.geometry import HandFeatures, hand_features
+from yeddin.domain.geometry import HandFeatures, hand_features, knuckle_centre
 from yeddin.domain.gestures import Pose, RulePoseClassifier
 from yeddin.domain.hand import Hand, Landmark, TrackingResult
 from yeddin.domain.ports import MouseButton, SystemKey

@@ -27,10 +27,11 @@ import numpy as np
 from _overlay import draw_banner, draw_cue, draw_hands, draw_region, draw_warning
 
 from yeddin.application.engine import FrameResult, TrackingEngine
-from yeddin.application.mouse_control import knuckle_centre, region_in_image
+from yeddin.application.mouse_control import region_in_image
 from yeddin.bootstrap import build_engine
 from yeddin.core.paths import settings_file
 from yeddin.core.settings import Settings
+from yeddin.domain.geometry import knuckle_centre
 from yeddin.domain.hand import Hand, Handedness
 from yeddin.domain.ports import FrameSourceError
 from yeddin.infrastructure.recordings import NO_SEGMENT, Recording, RecordingWriter, Segment, summarize

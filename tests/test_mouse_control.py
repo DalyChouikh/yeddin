@@ -1,14 +1,17 @@
+from dataclasses import replace
+
+import numpy as np
 import pytest
 
 from handmaker import FIST, OPEN, POINT, make_hand
 from yeddin.application.gesture_control import ControlState, GestureController
 from yeddin.application.mouse_control import (
-    knuckle_centre,
     map_to_region,
     region_in_image,
     view_region,
 )
 from yeddin.core.settings import ControlSettings
+from yeddin.domain.geometry import knuckle_centre, seen_size
 from yeddin.domain.gestures import RulePoseClassifier
 from yeddin.domain.hand import Handedness, TrackingResult
 from yeddin.domain.ports import MouseButton, SystemKey
@@ -306,6 +309,22 @@ def test_region_mapping_mirrors_for_the_left_hand():
     assert view_region(left)[::2] == pytest.approx((0.1, 0.5))
     assert region_in_image(s, mirrored=True) == (0.5, 0.1, 0.9, 0.6)
     assert region_in_image(s, mirrored=False) == pytest.approx((0.1, 0.1, 0.5, 0.6))
+
+
+def test_the_seen_size_says_how_far_away_a_hand_is_however_it_is_held():
+    """A hand that points at the camera, or turns its edge to it, is as far away as before."""
+    flat = make_hand()
+    flat = replace(flat, world=flat.world * np.array((1, -1, 1), np.float32))  # y down, as the tracker gives it
+    assert seen_size(flat) == pytest.approx(1, rel=0.01), "the test's hands are as large in the image as in metres"
+    far = replace(flat, landmarks=flat.landmarks * 0.25)
+    assert seen_size(far) == pytest.approx(0.25, rel=0.01)
+    for axis in (0, 1):
+        turned = np.deg2rad(70)
+        world, image = flat.world.copy(), flat.landmarks.copy()
+        world[:, 2] = flat.world[:, axis] * np.sin(turned)
+        world[:, axis] *= np.cos(turned)
+        image[:, axis] = 0.5 + (image[:, axis] - 0.5) * np.cos(turned)
+        assert seen_size(replace(flat, world=world, landmarks=image)) == pytest.approx(1, rel=0.05)
 
 
 def test_knuckle_centre_is_the_mean_of_the_four_knuckles():

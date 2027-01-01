@@ -27,7 +27,7 @@ One cold evening I wanted to use my computer without taking my hands out from un
 | | Your hand | In mouse mode | In swipe mode |
 |:-:|---|---|---|
 | <img src="docs/images/hands/point.png" width="56" alt=""> | **Point** | Moves the cursor | **Flick** up or down: next, previous video<br>**Flick** left or right: changes the track |
-| <img src="docs/images/hands/pinch_index.png" width="56" alt=""> | **Pinch** with the index finger | Clicks. Twice for a double click, hold on to drag | Quickly: plays or pauses<br>And pull: scrolls. Throw the page to keep it rolling<br>Hold, then pull sideways: forward and back in a video |
+| <img src="docs/images/hands/pinch_index.png" width="56" alt=""> | **Pinch** with the index finger | Clicks. Twice for a double click, hold on to drag | Quickly: plays or pauses<br>And pull: scrolls. Throw the page to keep it rolling<br>Pull sideways and hold it there: forward and back in a video |
 | <img src="docs/images/hands/pinch_both.png" width="56" alt=""> | **Pinch** with both hands | Pull them apart or bring them together: zooms | The same |
 | <img src="docs/images/hands/pinch_middle.png" width="56" alt=""> | **Tap** the middle finger with the thumb | Right-clicks |  |
 | <img src="docs/images/hands/two_fingers.png" width="56" alt=""> | **V sign**, up or down | Scrolls |  |

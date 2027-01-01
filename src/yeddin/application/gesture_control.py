@@ -8,9 +8,10 @@ States
   Yeddin to sleep. Neither happens while somebody speaks to the keyboard (``set_speaking``): it needs mouse mode, and
   whoever speaks lowers the hand or lets it rest.
 - SWIPE: the cursor stays where it is. Pinching takes hold of the page, as a finger on a phone: it follows the hand,
-  a flick keeps it going, and a pinch flicked sideways changes track. A pinch that is held and then pulled sideways goes
-  on or back in the video, a few seconds at a time (the arrow keys). A swipe made pointing goes to the next or the
-  previous video (up/down: ``swipe_notches`` wheel notches) or track (left/right), and a quick pinch in one place plays
+  a flick keeps it going, and a pinch flicked sideways changes track. A pinch pulled sideways and held there goes on or
+  back in the video for as long as it is held, faster the farther out it is (the arrow keys, again and again). A swipe
+  made pointing goes to the next or the previous video (up/down: ``swipe_notches`` wheel notches) or track (left/right),
+  and a quick pinch in one place plays
   or pauses. For slides (``swipes_for``, ``set_presenting``), every swipe turns one page instead (Page Down and Page Up,
   what a presenter's clicker sends), and neither a quick pinch nor one pulled sideways does anything: people pinch the
   air while they talk. Holding an open palm still goes back to mouse mode.
@@ -51,14 +52,14 @@ from enum import StrEnum
 from typing import Protocol
 
 from yeddin.application.gesture_recognition import Recognition
-from yeddin.application.mouse_control import CursorControl, knuckle_centre
+from yeddin.application.mouse_control import CursorControl
 from yeddin.application.pinch import PinchDetector
 from yeddin.application.reach import Point
 from yeddin.application.scrolling import NOTCH, DragScroll
 from yeddin.application.speed import PACE_FRAMES, PACE_S, Speed, palm_in_image
 from yeddin.application.zoom import OtherHand, Zoom
 from yeddin.core.settings import ControlSettings
-from yeddin.domain.geometry import HandFeatures, hand_features
+from yeddin.domain.geometry import HandFeatures, hand_features, knuckle_centre
 from yeddin.domain.gestures import STILL, Pose, PoseReading, fingers_meet
 from yeddin.domain.hand import Hand, Handedness, TrackingResult
 from yeddin.domain.ports import KeyOutput, MouseButton, PointerOutput, PoseClassifier, SystemKey
@@ -80,10 +81,17 @@ _FLICK_TRAVEL, _FLICK_SIDEWAYS = 0.6, 1.5
 _FLICK_BACK_S = 2.0
 #: A fist starts to count this long after a swipe: a finger that has flicked down looks like one.
 _FIST_AFTER_SWIPE_S = 1.0
-#: A pinch skips through the video once it was held this long and is pulled this far to the side (palm lengths), by a
-#: hand slower than a flick (palm lengths a second). Then one step for each ``_SKIP_STEP``, in either direction.
-_SKIP_HELD_S, _SKIP_BEGINS, _SKIP_SLOWER = 0.4, 0.35, 2.5
-_SKIP_STEP = 0.3
+#: A pinch pulled this far to the side (palm lengths) skips through the video once it is held there: the hand stays calm
+#: (palm lengths a second) for a moment. One that was pulled slowly, after it was held for a while, skips at once. Both
+#: tell it from a flick, which is let go while the hand flies. Back in the middle it pauses, and beyond it goes the
+#: other way.
+_SKIP_BEGINS, _SKIP_PAUSES = 0.35, 0.2
+_SKIP_CALM, _SKIP_CALM_S = 1.2, 0.2
+_SKIP_SLOWER, _SKIP_HELD_S = 2.5, 0.4
+#: So long from one step to the next: just beyond the beginning, and as far out as makes it faster (palm lengths).
+_SKIP_EVERY_S, _SKIP_FAST_S, _SKIP_FARTHEST = 0.5, 0.2, 1.2
+#: It goes on when the fingers only seemed to open for this long.
+_SKIP_MISSED_S = 0.3
 _TOUCH_SLOP = 0.12  # palm lengths a pinch moves before the page follows, so a sideways flick doesn't scroll
 #: A quick pinch: at most this long, hardly moving (palm lengths), and named an index pinch by the model in at least two
 #: frames and half of them. A pointing hand rests its thumb near the index finger, so the fingertips must have met
@@ -205,8 +213,11 @@ class _Touch:
     opened: bool = False  # the fingers were open just before
     nearest: float = math.inf  # thumb to index, in palm lengths
     spent: bool = False  # it was part of a swipe that counted: it does nothing itself
-    flew: bool = False  # it was pulled aside too soon or too fast to skip through the video: a flick
-    skipped: float | None = None  # where it was at the last step through the video, in palm lengths to the side
+    skips: bool = False  # it goes through the video
+    skips_at: float = 0.0  # when the next step is due
+    hurried: bool = False  # it was pulled aside too soon or too fast for that, unless it is held there
+    calm_since: float = math.inf
+    tallest: float = 0.0  # how far up or down it has been, in palm lengths: a page that was scrolled stays one
 
     def travel(self) -> tuple[float, float]:
         return (self.now[0] - self.start[0]) / self.palm, (self.now[1] - self.start[1]) / self.palm
@@ -216,7 +227,7 @@ class _Touch:
             not self.scrolling
             and not self.caught
             and not self.spent
-            and self.skipped is None
+            and not self.skips
             and now - self.began <= _TAP_S
             and self.farthest <= _TAP_TRAVEL
             and self.sure >= max(2, _TAP_SURE * self.frames)
@@ -264,6 +275,7 @@ class GestureController:
         )
         self._pinch = PinchDetector(settings)  # swipe mode's; mouse mode has its own
         self._touch: _Touch | None = None
+        self._skipped: _Touch | None = None  # a pinch that went through the video until the fingers opened
         self._touch_began = -math.inf  # when the last pinch began
         self._touched_at = -math.inf  # when a pinch that did something let go
         self._tap: _Tap | None = None
@@ -512,7 +524,10 @@ class GestureController:
             return
         if self._touch is None:
             opened = now - self._open_at <= _TAP_OPEN_S
-            self._touch = _Touch(where, palm_in_image(hand), where, now, caught=self._scroll.coasting, opened=opened)
+            again = self._skipped if self._skipped and now - self._touched_at <= _SKIP_MISSED_S else None
+            self._touch = again or _Touch(
+                where, palm_in_image(hand), where, now, caught=self._scroll.coasting, opened=opened
+            )
             self._touch_began = now
             self._scroll.stop()
         touch = self._touch
@@ -534,20 +549,24 @@ class GestureController:
     def _skip(self, now: float, touch: _Touch) -> bool:
         """Whether the pinch is pulled sideways to go on or back in the video."""
         sideways, up_down = touch.travel()
-        if touch.skipped is not None and self._pace.now >= _SKIP_SLOWER:
-            touch.flew, touch.skipped = True, None  # it began slowly, but it is a flick after all
-        if touch.skipped is None:
-            if self._for_slides or touch.flew or touch.scrolling or touch.caught:
+        touch.tallest = max(touch.tallest, abs(up_down))
+        touch.calm_since = min(touch.calm_since, now) if self._pace.now <= _SKIP_CALM else math.inf
+        if not touch.skips:
+            if self._for_slides or touch.caught:
                 return False
-            if abs(sideways) < max(_SKIP_BEGINS, _FLICK_SIDEWAYS * abs(up_down)):
+            if abs(sideways) < max(_SKIP_BEGINS, _FLICK_SIDEWAYS * touch.tallest):
                 return False
-            if now - touch.began < _SKIP_HELD_S or self._pace.now >= _SKIP_SLOWER:
-                touch.flew = True
+            touch.hurried |= now - touch.began < _SKIP_HELD_S or self._pace.now >= _SKIP_SLOWER
+            if (touch.hurried or touch.scrolling) and now - touch.calm_since < _SKIP_CALM_S:
                 return False
-            touch.skipped = sideways - math.copysign(_SKIP_STEP, sideways)
-        if abs(pulled := sideways - touch.skipped) >= _SKIP_STEP:
-            touch.skipped += math.copysign(_SKIP_STEP, pulled)
-            self._press(now, SystemKey.FORWARD if pulled > 0 else SystemKey.BACK)
+            touch.skips, touch.skips_at, touch.scrolling = True, now, False
+            self._scroll.stop()
+        if abs(sideways) < _SKIP_PAUSES:
+            touch.skips_at = now
+        elif now >= touch.skips_at:
+            out = min(max((abs(sideways) - _SKIP_BEGINS) / (_SKIP_FARTHEST - _SKIP_BEGINS), 0.0), 1.0)
+            touch.skips_at = now + _SKIP_EVERY_S + (_SKIP_FAST_S - _SKIP_EVERY_S) * out
+            self._press(now, SystemKey.FORWARD if sideways > 0 else SystemKey.BACK)
         return True
 
     def _zoom_on(self, now: float, hand: Hand, features: HandFeatures, reading: PoseReading) -> None:
@@ -584,17 +603,18 @@ class GestureController:
         if self._touch is None:
             return
         touch, self._touch = self._touch, None
+        self._skipped = touch if touch.skips else None
         sideways, up_down = touch.travel()
         label = "swipe_right" if sideways > 0 else "swipe_left"
         goes_back = touch.began - self._swiped_at <= _FLICK_BACK_S and self._swiped in _TRACKS and label != self._swiped
         flicked = (
             not touch.scrolling
             and not touch.spent
-            and touch.skipped is None
+            and not touch.skips
             and not goes_back
             and abs(sideways) > max(_FLICK_TRAVEL, _FLICK_SIDEWAYS * abs(up_down))
         )
-        if flicked or touch.scrolling or touch.caught or touch.skipped is not None:
+        if flicked or touch.scrolling or touch.caught or touch.skips:
             # A pinch that did nothing, as when the thumb brushes the finger, holds no swipe back.
             self._touched_at = now
         if flicked:
@@ -623,7 +643,7 @@ class GestureController:
                 self._scroll.stop()
             return first or now - self._touched_at > _AFTER_TOUCH_S
         if swipe.label in _TRACKS:
-            brushed = not touch.scrolling and not touch.caught and touch.skipped is None
+            brushed = not touch.scrolling and not touch.caught and not touch.skips
             brushed = brushed and seen - touch.began <= _BRUSH_S
         else:
             brushed = seen - touch.began <= _BRUSH_UP_DOWN_S
@@ -681,7 +701,7 @@ class GestureController:
         self._zoom.end(self._last_seen)
         self._cursor.reset()
         self._pinch.reset()
-        self._touch = self._tap = None
+        self._touch = self._skipped = self._tap = None
         self._touched_at = self._swiped_at = self._flew_at = -math.inf
         self._scroll.stop()
         self._volume_at = None
