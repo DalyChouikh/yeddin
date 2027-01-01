@@ -1853,3 +1853,30 @@ What tells it from a flick to the next track is the end: a flick is let go while
 **A pull often went nowhere,** because nothing clicks while the hand flies: fingers that met just as the hand set off were a pinch only once it had stopped, and measured from there it hadn't moved. Now a pull counts from where the fingers met. Of 348 pulls that begin as the fingers meet, 308 skip instead of 256.
 
 In the 248 minutes of 110 recordings in which nobody knew of it, it happens 23 times instead of 21, with 44 skips in all and 9 in a row at most. 3 of 57 flicks with a pinch are lost instead of 1; in one of them the hand did stay out there. Of the scrolling, 1.5% is lost, where a page was pulled more sideways than up or down. Play and pause, volume and mute are the same. Two rules were dropped on the way: one that let a pinch held for long skip at once took 10 more flicks, which begin slowly; and a page that was being scrolled first became a skip when the hand drifted aside.
+
+### The second trial: a pinch that looks like a fist
+The hand was often taken for a fist, above all when pinching and pulling to skip, and the author asked whether the camera was the reason. In the 33 seconds of the recording, the sound was muted six times, each time straight out of a pinch.
+
+**It isn't the camera, it is the angle of the hand.** To the left the wrist bends, and the hand tracker draws the index finger curled in, although the picture shows it stretched out. To the right the pinch faces the camera and the index folds over the thumb: the pose model calls it a pinch and a fist by turns, several times a second, and is up to 99% sure of the fist. A recording of 26 December with the best light of all has the same mistake.
+
+**A pinch lasts until the fingers open** (`application/lasting_pinch.py`). People don't seem to close a fist straight out of a pinch: of 8 fists that they were asked to make, 7 began without a picture of a pinch, and one with 0.13 s. So a "fist" that follows 0.3 s of pinching is still the pinch. It doesn't mute, a drag or a skip that is going on goes on, and nothing else begins with it.
+
+| | Before | Now |
+|---|---|---|
+| The recording, replayed: muted | 2 times | never |
+| Back, held to the left | 3.5 s | 14.9 s, until the hand leaves |
+| Forward, held to the right | never | 5 s |
+| 110 strangers (248 minutes), who weren't asked for a fist: muted | 64 times | 41 |
+| Skips, in runs | 11 | 14 |
+| Previous track | 11 | 12 |
+| Clicks | 399 | 395 |
+| The author's 179 labelled pinches | 148 click | the same 148 |
+
+The strangers' numbers are from the 174 stretches in which the rule changes anything. In the replay, the hand's points on the left were read back from the drawing in the recording and the pose from the status, because the tracker doesn't find the hand in the small picture there. So the replay isn't the day itself, on which it muted six times.
+
+**What it costs.**
+- The 3 new runs of skips are in 2 of the 110 recordings. Another 3 that had begun by mistake before now last longer, up to seven skips instead of one.
+- A fist made straight out of a pinch, without opening the fingers, no longer mutes. Of recorded fists joined by the computer to an open or pointing hand, 212 still mute of 214, and of those shortly after a pinch, 976 of 998.
+- A pinch that is bent like this from the start, before it was ever seen as one, can still be taken for a fist.
+
+**Tried and left.** Taking every such "fist" for a full pinch gave the strangers 25 runs of skips instead of 11: a hand that rests half closed drifts a little, and that is a pull. Now a pull made while the hand looks like a fist counts only from a whole palm's length. Counting every picture of a pointing hand as open fingers brings back 9 of the 998 fists, but ends the skip to the right after 0.2 s.

@@ -40,7 +40,7 @@ Everything runs locally. No video is stored or sent anywhere.
 | Swipe up / swipe down, made pointing | Swipe | Next / previous video: 3 wheel notches. Of the two ways a finger goes for each, the faster one counts, as learned from the flicks before |
 | Swipe left / right, made pointing | Swipe | Previous / next track |
 | Thumb up / thumb down, held | Both | Volume up / down, repeating while held |
-| Fist, held still for 0.8 s | Both | Mute, or the sound back |
+| Fist, held still for 0.8 s | Both | Mute, or the sound back. Not straight out of a pinch held for 0.3 s: until the fingers open, that is still the pinch (2027-01-01) |
 
 **Swipe mode for slides** (a setting, 2026-12-25; since 2027-01-01 by itself during a presentation): every swipe turns one page with Page Down or Page Up. Right and left are next and previous, as on a keyboard; up and down follow natural scrolling. A quick pinch does nothing there, because people pinch the air while they talk.
 

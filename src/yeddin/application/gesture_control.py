@@ -52,6 +52,7 @@ from enum import StrEnum
 from typing import Protocol
 
 from yeddin.application.gesture_recognition import Recognition
+from yeddin.application.lasting_pinch import LastingPinch, still_pinched
 from yeddin.application.mouse_control import CursorControl
 from yeddin.application.pinch import PinchDetector
 from yeddin.application.reach import Point
@@ -85,6 +86,9 @@ _FIST_AFTER_SWIPE_S = 1.0
 #: (palm lengths a second). That tells it from a flick, which is let go while the hand flies. Back in the middle it
 #: pauses, and beyond it goes the other way.
 _SKIP_BEGINS, _SKIP_PAUSES = 0.35, 0.2
+#: A pinch that looked like a fist for a while counts on from where it began only if it was pulled as far as this: a
+#: resting hand also drifts a little.
+_SKIP_BEGINS_DOUBTFUL = 1.0
 _SKIP_CALM, _SKIP_CALM_S = 1.2, 0.2
 #: Fingers that meet while the hand already flies are a pinch only once it is calmer. The pull still counts from where
 #: they met, if that was so short a time ago and no swipe was made meanwhile.
@@ -206,7 +210,7 @@ class _Touch:
     palm: float
     now: Point
     began: float
-    met: Point  # where the fingers met, if that was before it began
+    met: Point  # where the fingers met, if that was before it began: a pull counts from there
     caught: bool  # it stopped a page that was still scrolling, as a finger does
     scrolling: bool = False
     farthest: float = 0.0  # from the start, in palm lengths
@@ -219,6 +223,7 @@ class _Touch:
     skips_at: float = 0.0  # when the next step is due
     calm_since: float = math.inf
     tallest: float = 0.0  # how far up or down it has been, in palm lengths: a page that was scrolled stays one
+    seen_again: Point | None = None  # where it stopped looking like a fist
 
     def travel(self) -> tuple[float, float]:
         return self._way(self.start)
@@ -226,6 +231,11 @@ class _Touch:
     def pull(self) -> tuple[float, float]:
         """As ``travel``, with what it went before it was calm enough for a pinch."""
         return self._way(self.met)
+
+    def goes_on_from(self, where: Point) -> None:
+        """What it did while the fingers couldn't be made out counts for nothing, but for a pull that went far."""
+        self.start = self.now = self.seen_again = where
+        self.tallest = 0.0
 
     def _way(self, start: Point) -> tuple[float, float]:
         return (self.now[0] - start[0]) / self.palm, (self.now[1] - start[1]) / self.palm
@@ -282,6 +292,7 @@ class GestureController:
             may_wait=lambda now, pinch: self._zoom.waits(now, pinch, self._other_hand),
         )
         self._pinch = PinchDetector(settings)  # swipe mode's; mouse mode has its own
+        self._lasting = LastingPinch(settings.hold_grace_s)
         self._touch: _Touch | None = None
         self._met: Point = (0.0, 0.0)  # where the fingers last met
         self._skipped: _Touch | None = None  # a pinch that went through the video until the fingers opened
@@ -372,15 +383,15 @@ class GestureController:
         if now - self._last_seen > _LOST_CURSOR_S:
             self._cursor.pause()
         self._last_seen = now
-        features = hand_features(hand)
-        reading = self._classifier.read(hand, features)
+        features, reading = self._read(now, hand)
         anchor = knuckle_centre(hand)
         if _TAP_FLEW < self._pace.update(now, hand, anchor) < math.inf:
             self._flew_at = now
         if self._zoom.active:
             self._zoom_on(now, hand, features, reading)
             return self._status(now, pose=reading.pose, features=features, anchor=anchor)
-        self._hold_pose(now, reading.pose, still=self._speed.update(now, hand, anchor) <= self._s.switch_max_speed)
+        seen = Pose.PINCH_INDEX if self._lasting.now else reading.pose
+        self._hold_pose(now, seen, still=self._speed.update(now, hand, anchor) <= self._s.switch_max_speed)
         pose, held = self._hold.pose, self._hold.seconds(now)
 
         goal, progress = self._goal(now, pose)
@@ -406,6 +417,13 @@ class GestureController:
         return self._state in (ControlState.MOUSE, ControlState.SWIPE)
 
     @property
+    def _pinch_at_work(self) -> bool:
+        """A drag, or going through a video: it ends when the fingers open, and not before."""
+        if self._state is ControlState.MOUSE:
+            return self._cursor.button is not None
+        return self._touch is not None and self._touch.skips
+
+    @property
     def _for_slides(self) -> bool:
         return self._s.swipes_for == "slides" or (self._s.swipes_for == "auto" and self.presenting)
 
@@ -421,6 +439,13 @@ class GestureController:
         if state is not None and state is not self._state:
             self._enter(state)
             self._hold.used, self._hold.switched_at = True, None
+
+    def _read(self, now: float, hand: Hand) -> tuple[HandFeatures, PoseReading]:
+        features = hand_features(hand)
+        reading = self._classifier.read(hand, features)
+        if self._lasting.update(now, reading) and self._pinch_at_work:
+            return still_pinched(features, reading)
+        return features, reading
 
     def _hold_pose(self, now: float, seen: Pose, *, still: bool) -> None:
         if not still:
@@ -484,7 +509,7 @@ class GestureController:
         self, now: float, pose: Pose, held: float, *, reading: PoseReading, features: HandFeatures, anchor: Point
     ) -> None:
         seen = reading.pose
-        if pose in STILL and seen in STILL:
+        if seen in STILL and (pose in STILL or self._lasting.long):
             self._cursor.hold_still(now, features, reading)  # a fist ends a drag; no click until the fingers open again
         elif seen in STILL or pose is Pose.TWO_FINGERS:
             self._cursor.miss()  # one frame named a still pose only pauses the cursor: the button stays
@@ -510,13 +535,8 @@ class GestureController:
         looked = features.contact is not None
         if not fingers_meet(features) if looked else features.touch_index >= _TAP_OPEN:
             self._open_at = now
-        if reading.pose in STILL and self._hold.pose not in STILL:
-            self._pinch.miss()  # one frame named a still pose, as in mouse mode
-            self._wait_for_tap(now, where)
-            return
         if reading.pose in STILL:
-            self._pinch.watch(now, features, reading)
-            self._let_go(now)
+            self._holds_still(now, where, features, reading)
             self._wait_for_tap(now, where)
             return
         held = self._pinch.update(now, features, reading, self._pace.now)
@@ -564,8 +584,23 @@ class GestureController:
         if touch.scrolling and self._scroll.drag(now, anchor[1]):
             self._show("Scrolling", now)
 
+    def _holds_still(self, now: float, where: Point, features: HandFeatures, reading: PoseReading) -> None:
+        """Swipe mode, in a picture with a pose that holds no page, or with a pinch that looks like a fist."""
+        long = self._lasting.long or self._hold.pose in STILL
+        if self._lasting.now and self._pinch.touching and not self._scroll.dragging:
+            self._pinch.wait(now)
+            if long and self._touch is not None:
+                self._touch.goes_on_from(where)
+        elif long:
+            self._pinch.watch(now, features, reading)
+            self._let_go(now)
+        else:
+            self._pinch.miss()  # one frame named a still pose, as in mouse mode
+
     def _skip(self, now: float, touch: _Touch) -> bool:
         """Whether the pinch is pulled sideways to go on or back in the video."""
+        if touch.seen_again is not None and not touch.skips and abs(touch.pull()[0]) < _SKIP_BEGINS_DOUBTFUL:
+            touch.met, touch.seen_again = touch.seen_again, None
         sideways, up_down = touch.pull()
         touch.tallest = max(touch.tallest, abs(up_down))
         touch.calm_since = min(touch.calm_since, now) if self._pace.now <= _SKIP_CALM else math.inf

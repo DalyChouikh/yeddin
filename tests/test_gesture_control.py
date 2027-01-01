@@ -517,6 +517,104 @@ def test_it_goes_on_when_the_fingers_only_seemed_to_open():
         assert ({*rig.keys.taps} == {ON}) is goes_on, apart
 
 
+@pytest.mark.parametrize("sure", [False, True])
+@pytest.mark.parametrize(("touch", "doubt"), [(None, None), (0.95, 0.3)])
+def test_a_pinch_that_comes_to_look_like_a_fist_is_still_a_pinch(sure, touch, doubt):
+    """Turned to the camera or bent at the wrist, it does. What it holds stays held, and nothing mutes."""
+    rig = Rig()
+    rig.poses.sure = sure
+    rig.to_swipe()
+    rig.hold(Pose.POINT, 0.3, pinch="index", gap=0.05, touch=touch and 0.05)
+    rig.hold(Pose.PINCH_INDEX, 0.1, pinch="index", touch=touch)
+    rig.hold(Pose.PINCH_INDEX, 0.3, dx=0.08, pinch="index", touch=touch)
+    rig.hold(Pose.PINCH_INDEX, 1.0, pinch="index", touch=touch)
+    rig.keys.taps.clear()
+    assert rig.hold(Pose.FIST, 3.0, touch=doubt).pose is Pose.PINCH_INDEX
+    assert {*rig.keys.taps} == {ON}
+    assert len(rig.keys.taps) >= 5, "up to the end"
+    rig.hold(Pose.POINT, 0.5, touch=touch and 0.05)
+    rig.keys.taps.clear()
+    rig.hold(Pose.FIST, 0.8, touch=doubt)
+    assert rig.keys.taps == [SystemKey.MUTE], "the fingers have opened: now it is a fist"
+
+
+def test_a_drag_goes_on_while_its_pinch_looks_like_a_fist():
+    rig = Rig()
+    rig.to_mouse()
+    rig.hold(Pose.POINT, 0.3, pinch="index", gap=0.05, touch=0.05)
+    button = rig.hold(Pose.PINCH_INDEX, 0.5, pinch="index", touch=0.95).button
+    assert button is not None
+    assert rig.hold(Pose.FIST, 1.5, dx=0.1, touch=0.3).button is button
+    assert rig.hold(Pose.POINT, 0.5, touch=0.05).button is None
+    assert rig.keys.taps == []
+    assert [e[0] for e in rig.pointer.events if e[0] in ("press", "release")] == ["press", "release"]
+
+
+@pytest.mark.parametrize("enter", ["to_mouse", "to_swipe"])
+@pytest.mark.parametrize("before", [[(Pose.PINCH_INDEX, 0.2)], [(Pose.PINCH_INDEX, 1.0), (Pose.POINT, 0.15)]])
+def test_a_fist_mutes_after_a_moment_of_pinching_or_once_the_fingers_opened(enter, before):
+    """Closing the hand passes through something like a pinch."""
+    rig = Rig()
+    getattr(rig, enter)()
+    for pose, seconds in before:
+        rig.hold(pose, seconds)
+    rig.hold(Pose.FIST, 0.8)
+    assert rig.keys.taps == [SystemKey.MUTE]
+
+
+def test_a_hand_that_was_away_can_come_back_as_a_fist():
+    rig = Rig()
+    rig.to_swipe()
+    rig.hold(Pose.PINCH_INDEX, 1.0)
+    rig.gone(0.5)
+    rig.hold(Pose.FIST, 0.8)
+    assert rig.keys.taps == [SystemKey.MUTE]
+
+
+def test_one_odd_picture_of_a_fist_ends_nothing_in_a_pinch_that_scrolled():
+    """It is skipped over, and the page moves on with the hand."""
+    rig = Rig()
+    rig.to_swipe()
+    rig.hold(Pose.PINCH_INDEX, 0.5, pinch="index")
+    rig.hold(Pose.PINCH_INDEX, 0.3, dy=-0.05, pinch="index")
+    rig.hold(Pose.FIST, 0.03, pinch="index")
+    before = sum(rig.scrolls())
+    rig.hold(Pose.PINCH_INDEX, 0.5, dy=-0.1, pinch="index")
+    assert sum(rig.scrolls()) < before - 50
+
+
+@pytest.mark.parametrize(("pulled", "expected"), [(0.03, set()), (0.2, {SystemKey.FORWARD})])
+def test_a_pull_seen_only_as_a_fist_counts_if_it_went_far(pulled, expected):
+    """A hand at rest also drifts a little while it looks like one."""
+    rig = Rig()
+    rig.to_swipe()
+    rig.hold(Pose.POINT, 0.3, pinch="index", gap=0.05, touch=0.05)
+    rig.hold(Pose.PINCH_INDEX, 0.5, pinch="index", touch=0.95)
+    rig.hold(Pose.FIST, 0.5, dx=pulled, pinch="index", touch=0.4)
+    rig.hold(Pose.PINCH_INDEX, 1.5, pinch="index", touch=0.95)
+    assert {*rig.keys.taps} == expected
+
+
+def test_a_hand_that_leaves_while_it_looks_like_a_fist_changes_no_track():
+    rig = Rig()
+    rig.to_swipe()
+    rig.hold(Pose.POINT, 0.3, pinch="index", gap=0.05, touch=0.05)
+    rig.hold(Pose.PINCH_INDEX, 0.5, pinch="index", touch=0.95)
+    rig.hold(Pose.FIST, 0.3, dx=-0.1, pinch="index", touch=0.4)
+    rig.hold(Pose.PINCH_INDEX, 0.07, dx=-0.03, pinch="index", touch=0.95)
+    rig.hold(Pose.POINT, 1.0, touch=0.05)
+    assert rig.keys.taps == []
+
+
+def test_what_is_taken_for_a_pinch_never_begins_one():
+    """Named a pinch, but the fingers never touched."""
+    rig = Rig()
+    rig.to_mouse()
+    rig.hold(Pose.PINCH_INDEX, 0.5, pinch="index", gap=0.05, touch=0.05)
+    assert rig.hold(Pose.FIST, 1.5, pinch="index", gap=0.05, touch=0.05).button is None
+    assert not [e for e in rig.pointer.events if e[0] == "press"]
+
+
 def test_a_page_that_was_scrolled_doesnt_become_a_video():
     rig = Rig()
     rig.to_swipe()
