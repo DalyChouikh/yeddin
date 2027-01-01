@@ -71,7 +71,8 @@ def _wait_until_open(panel: QObject | None) -> None:
 
 def _track(settings: Settings) -> FramePacket:
     """A frame through the whole chain: the hand model, the trained models, the controller (which finds no hand)."""
-    from yeddin.bootstrap import build_controller, build_tracker
+    from yeddin.bootstrap import build_controller, build_front, build_tracker
+    from yeddin.infrastructure.bundled_models import load_face_finder
     from yeddin.infrastructure.no_output import NullKeys, NullPointer
 
     yy, xx = np.mgrid[0:720, 0:1280]
@@ -81,6 +82,12 @@ def _track(settings: Settings) -> FramePacket:
         hands = tracker.detect(image, 1, settings.control.dominant_hand)
     finally:
         tracker.close()
+    finder = load_face_finder()
+    for closely in (False, True):
+        finder.find(image, closely=closely)
+    front = build_front()
+    front.look()
+    front.close()
     controller = build_controller(settings, NullPointer(), NullKeys())
     controller.update(TrackingResult(1, hands, 0.0))
     controller.close()
