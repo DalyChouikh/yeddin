@@ -4,7 +4,7 @@ What changed in each version, for the people who use Yeddin. The section of a ve
 
 ## 1.10.0
 
-**Use it from the sofa.** When you are far from the camera, Yeddin comes closer by itself. Up close, nothing changes. You can switch it off: **Automatic zoom** in the settings.
+**Use it from the sofa.** When you are far from the camera, Yeddin comes closer by itself. Up close, nothing changes. It is **Automatic zoom** in the settings. If you had set the zoom by hand, yours stays until you switch this on.
 
 - **Only you.** While it is closer, it looks at you, so the hands of people further away from you don't take over.
 - **Slides by themselves.** Yeddin notices when a presentation fills the screen, and a flick turns one slide. Afterwards, flicks are for videos again. If yours isn't noticed, choose **Slides** in the settings.

@@ -220,7 +220,7 @@ def _up_to_date(data: Mapping[str, Any]) -> Mapping[str, Any]:
     if version == 0:
         data = _without_old_defaults(data)
     camera = data.get("camera")
-    if version in (0, 1) and isinstance(camera, Mapping) and "zoom" in camera:
+    if version in (0, 1) and isinstance(camera, Mapping) and camera.get("zoom", 1.0) != 1.0:
         data = {**data, "camera": {"auto_zoom": False, **camera}}  # chosen by hand, before Yeddin could do it itself
     return data
 

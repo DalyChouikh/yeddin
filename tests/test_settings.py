@@ -138,8 +138,9 @@ def test_a_zoom_set_by_hand_stays_as_it_was(tmp_path, version):
 
 def test_everybody_else_gets_the_automatic_one(tmp_path):
     path = tmp_path / "settings.json"
-    path.write_text(json.dumps({"version": 1, "camera": {"index": 1}}))
-    assert Settings.load(path).camera.auto_zoom
+    for file in ({"version": 1, "camera": {"index": 1}}, {"camera": {"index": 1, "zoom": 1.0}}):
+        path.write_text(json.dumps(file))
+        assert Settings.load(path).camera.auto_zoom
 
 
 def test_a_zoom_set_by_hand_once_doesnt_come_back(tmp_path):
