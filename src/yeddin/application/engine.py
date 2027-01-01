@@ -6,9 +6,10 @@ the unit tests (with fake sources and trackers).
 
 from __future__ import annotations
 
+import logging
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import TracebackType
 
 import numpy as np
@@ -20,12 +21,16 @@ from yeddin.core.metrics import Ema, RateMeter
 from yeddin.domain.hand import Hand, Handedness, TrackingResult
 from yeddin.domain.ports import FrameSource, FrameSourceError, HandTracker, ImageArray
 
+log = logging.getLogger(__name__)
+
 #: Consecutive empty reads tolerated before the source is considered lost (~1 s at 30 fps).
 MAX_CONSECUTIVE_MISSES = 30
 #: Looking for a hand is nearly all of the work (8.6 ms of processor time per picture, everything else 1 ms, measured
 #: 2026-12-25), and most of the day there is none. After this long without one, only every third picture is searched: a
 #: hand is then noticed at most 0.07 s later, and from there on every picture counts again.
 IDLE_AFTER_MS = 2000
+#: The log says how close the view is when it has changed by this much, and not more often than this.
+_TELLS, _TELLS_MS = 1.25, 5000
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -76,10 +81,16 @@ class TrackingEngine:
         self._light = LightWatch()
         self._misses = 0
         self._hand_at: int | None = None  # when one was last seen, or when it began to look
+        self._told = (1.0, -_TELLS_MS)  # how close the view was, and when
 
     @property
     def source_description(self) -> str:
         return self._source.description
+
+    @property
+    def far_aspect(self) -> float:
+        """Above 0 once Yeddin was used from far away: see ``CameraSettings``."""
+        return self._framing.aspect if self._detail is not None and self._detail.from_afar else 0.0
 
     def start(self) -> None:
         self._source.open()
@@ -110,17 +121,22 @@ class TrackingEngine:
             seen = to_rgb(view.cut(frame), mirror=self._mirror)
             started = time.perf_counter()
             hands = self._tracker.detect(seen, now, self.mouse_hand, both=self.both_hands)
+            hands = self._placed(hands, frame, view)
             inference_ms = (time.perf_counter() - started) * 1000.0
             self._latency.update(inference_ms)
             self._framing.saw(now, view, hands, self.mouse_hand, awake=self.awake)
         if hands:
             self._hand_at = now
 
+        closeness, (told, told_at) = self._framing.closeness, self._told
+        if max(closeness / told, told / closeness) > _TELLS and now - told_at >= _TELLS_MS:
+            self._told = closeness, now
+            log.info("Zoom: %.1f", closeness)
         shown = self._framing.show(now)
         picture = seen if seen is not None and shown == view else to_rgb(shown.cut(frame), mirror=self._mirror)
         searched = WHOLE if view is None or shown == view else view.within(shown)
         if self._detail is not None:
-            self._detail.update(now, self._framing.closeness, alone_ms=now - self._hand_at)
+            self._detail.update(now, closeness, alone_ms=now - self._hand_at, awake=self.awake)
         return FrameResult(
             frame_rgb=picture,
             tracking=TrackingResult(timestamp_ms=now, hands=hands, inference_ms=inference_ms),
@@ -130,6 +146,17 @@ class TrackingEngine:
             brightness=self._light.brightness,
             searched=searched.flipped() if self._mirror else searched,
         )
+
+    def _placed(self, hands: tuple[Hand, ...], frame: ImageArray, view: View) -> tuple[Hand, ...]:
+        """In fractions of ``view``. The tracker saw whole pixels of it, and only what is in the picture."""
+        seen = view.cut_of(frame)
+        if seen == view or not hands:
+            return hands
+        aspect = view.width * frame.shape[1] / (view.height * frame.shape[0])
+        part = (seen.flipped() if self._mirror else seen).within(view.flipped() if self._mirror else view)
+        size = np.array((part.width, part.height, part.width), np.float32)
+        place = np.array((part.left, part.top, 0.0), np.float32)
+        return tuple(replace(hand, landmarks=hand.landmarks * size + place, aspect=aspect) for hand in hands)
 
     def close(self) -> None:
         try:

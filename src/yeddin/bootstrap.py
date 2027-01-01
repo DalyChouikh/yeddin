@@ -70,9 +70,10 @@ def build_engine(settings: Settings, progress: ProgressCallback | None = None) -
     tracker = build_tracker(settings, progress)
     camera, hand = settings.camera, settings.control.dominant_hand
     if camera.auto_zoom:
-        source = OpenCVCamera(camera)
-        framing = Framing(load_face_finder(), mirrored=camera.mirror)
-        detail = Detail(source, (camera.width, camera.height))
+        usual, large = (camera.width, camera.height), camera.far_aspect > 0 and camera.width < LARGE[0]
+        source = OpenCVCamera(replace(camera, width=LARGE[0], height=LARGE[1]) if large else camera)
+        framing = Framing(load_face_finder(), mirrored=camera.mirror, aspect=camera.far_aspect if large else 0.0)
+        detail = Detail(source, usual, large=large)
         return TrackingEngine(source, tracker, mirror=camera.mirror, framing=framing, detail=detail, mouse_hand=hand)
     if camera.zoom > 1.0:
         camera = replace(camera, width=max(camera.width, LARGE[0]), height=max(camera.height, LARGE[1]))

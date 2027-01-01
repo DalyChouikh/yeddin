@@ -33,7 +33,7 @@ _WHERE_TO_ALLOW = {
 }.get(sys.platform, "allowed for your user")
 
 
-_PATIENCE_S = 3.0  # without a picture, and the camera counts as silent
+_AGAIN_S = 0.0, 0.5  # the waits before a camera that was just closed is opened again
 
 
 class CameraError(FrameSourceError):
@@ -103,22 +103,18 @@ class OpenCVCamera:
         log.info("Opened %s", self._description)
 
     def resize(self, width: int, height: int) -> None:
-        """Without opening the camera again, which takes three seconds on some computers. Only if the camera stops
-        sending pictures because of it, it is opened again."""
+        """Opens the camera again: that works everywhere. Changing the size of a running one doesn't. Windows refuses
+        it, and OpenCV doesn't notice (docs/DIFFICULTIES.md, 2027-01-01)."""
         self._settings = replace(self._settings, width=width, height=height)
-        capture = self._capture
-        if capture is None:
-            return
-        capture.set(cv2.CAP_PROP_FRAME_WIDTH, width)
-        capture.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
-        capture.set(cv2.CAP_PROP_FPS, self._settings.fps)
-        began = time.monotonic()
-        while time.monotonic() - began < _PATIENCE_S:
-            if capture.read()[0]:
-                self._describe(capture)
-                return
-        log.warning("The camera sends nothing at %dx%d, so it is opened again", width, height)
         self.close()
+        for wait_s in _AGAIN_S:
+            time.sleep(wait_s)
+            try:
+                self.open()
+            except CameraError as exc:
+                log.warning("%s", exc)  # it may need a moment after it was closed
+            else:
+                return
         self.open()
 
     def _describe(self, capture: cv2.VideoCapture) -> None:
@@ -131,7 +127,11 @@ class OpenCVCamera:
     def read(self) -> ImageArray | None:
         if self._capture is None:
             raise CameraError("Camera is not open")
-        ok, frame = self._capture.read()
+        try:
+            ok, frame = self._capture.read()
+        except cv2.error as exc:  # a picture that OpenCV can't read isn't the end: the next one may be fine
+            log.warning("A picture was lost: %s", " ".join(str(exc).split()))
+            return None
         return cast(ImageArray, frame) if ok else None
 
     def close(self) -> None:

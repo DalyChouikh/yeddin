@@ -226,7 +226,7 @@ class Backend(QObject):
         s = self._settings
         match name:
             case "camera":
-                s = replace(s, camera=replace(s.camera, index=int(value)))
+                s = replace(s, camera=replace(s.camera, index=int(value), far_aspect=0.0))
             case "zoom":
                 s = replace(s, camera=replace(s.camera, zoom=round(float(value), 1)))
             case "leftHand":
@@ -441,6 +441,7 @@ class Backend(QObject):
         self._worker.status_changed.connect(self._on_status)
         self._worker.failed.connect(self._on_failed)
         self._worker.refused.connect(self._on_refused)
+        self._worker.used_from_afar.connect(self._on_used_from_afar)
         self._worker.finished.connect(self._thread.quit)
         self._thread.finished.connect(self._on_thread_finished)
         self._thread.start()
@@ -505,6 +506,13 @@ class Backend(QObject):
     def _on_failed(self, message: str) -> None:
         self._restart = False
         self._set_phase(Phase.ERROR, message)
+
+    @Slot(float)
+    def _on_used_from_afar(self, aspect: float) -> None:
+        """The next time, the camera begins with large pictures."""
+        if self._settings.camera.far_aspect == 0:
+            self._settings = replace(self._settings, camera=replace(self._settings.camera, far_aspect=aspect))
+            self._save()
 
     @Slot(object)
     def _on_refused(self, refusal: ControlNotAllowedError) -> None:

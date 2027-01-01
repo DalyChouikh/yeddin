@@ -27,6 +27,10 @@ class Session:
     def source_description(self) -> str:
         return self._engine.source_description
 
+    @property
+    def far_aspect(self) -> float:
+        return self._engine.far_aspect
+
     def set_control_enabled(self, enabled: bool) -> None:
         self._control.set_enabled(enabled)
 

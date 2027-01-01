@@ -1,99 +1,37 @@
-"""What helps somebody far from the camera beside the zoom itself: larger pictures, and where a face is."""
+"""What helps somebody far from the camera beside the zoom itself: a camera that can give larger pictures, and where a
+face is."""
 
 import numpy as np
 import pytest
 
-from yeddin.application.detail import LARGE, Detail
-from yeddin.core.settings import CameraSettings
-from yeddin.domain.ports import FrameSourceError
+from yeddin import bootstrap
+from yeddin.application.detail import LARGE
+from yeddin.application.framing import WHOLE, View
+from yeddin.core.settings import CameraSettings, Settings
 from yeddin.infrastructure import camera as camera_module
 from yeddin.infrastructure.bundled_models import load_face_finder
-from yeddin.infrastructure.camera import OpenCVCamera
-
-SMALL = 640, 480
-
-
-class Source:
-    """A camera that needs ``large_ms`` for a large picture and 33 ms for a small one."""
-
-    description, rate = "a camera", 30.0
-
-    def __init__(self, large_ms=33, refuses=False):
-        self.size, self.sizes = SMALL, []
-        self.large_ms, self.refuses = large_ms, refuses
-
-    def resize(self, width, height):
-        self.sizes.append((width, height))
-        if self.refuses and (width, height) == LARGE:
-            raise FrameSourceError("no such size")
-        self.size = width, height
-
-    def every(self):
-        return self.large_ms if self.size == LARGE else 33
-
-
-class Watched:
-    def __init__(self, source, small=SMALL):
-        self.source, self.detail, self.now = source, Detail(source, small), 0
-
-    def for_(self, seconds, closeness, alone_ms=5000):
-        end = self.now + seconds * 1000
-        while self.now < end:
-            self.now += self.source.every()
-            self.detail.update(self.now, closeness, alone_ms=alone_ms)
-        return self.detail.large
-
-
-def test_large_pictures_come_for_somebody_far_away_and_go_with_them():
-    camera = Watched(Source())
-    assert not camera.for_(20, 1.0)
-    assert not camera.for_(20, 1.2), "near enough for the small ones"
-    assert not camera.for_(5, 3.0, alone_ms=0), "not while a hand is in use"
-    assert camera.for_(1, 3.0)
-    assert camera.for_(60, 3.0)
-    assert camera.for_(9, 1.0), "maybe only a step forward"
-    assert camera.for_(20, 1.0, alone_ms=0)
-    assert not camera.for_(1, 1.0)
-    assert camera.source.sizes == [LARGE, SMALL]
-
-
-@pytest.mark.parametrize(("source", "sizes"), [(Source(large_ms=100), 2), (Source(refuses=True), 2)])
-def test_a_camera_that_is_slow_with_them_or_has_none_keeps_the_small_ones(source, sizes):
-    camera = Watched(source)
-    assert not camera.for_(30, 3.0)
-    assert camera.source.sizes == [LARGE, SMALL]
-    assert len(camera.source.sizes) == sizes, "it tries only once"
-
-
-def test_a_camera_that_is_slow_anyway_may_be_large():
-    """In the dark, a camera takes 15 pictures a second whatever their size."""
-    source = Source(large_ms=66)
-    source.every = lambda: 66
-    assert Watched(source).for_(30, 3.0)
-
-
-def test_who_has_chosen_large_pictures_keeps_them():
-    camera = Watched(Source(), small=(1920, 1080))
-    assert not camera.for_(30, 3.0)
-    assert camera.source.sizes == []
+from yeddin.infrastructure.camera import CameraError, OpenCVCamera
 
 
 # ------------------------------------------------------------------------------------------------- the camera
 class Capture:
-    """OpenCV's camera: ``stops`` sending once its size is changed."""
+    """OpenCV's camera on Windows: it says yes to another size while it runs, and then can't read the next picture."""
 
     opened = 0
-    stops = False
+    busy = 0  # so many times it can't be opened
 
     def __init__(self, *_args):
         type(self).opened += 1
-        self.values, self.changed = {}, False
+        self.works = type(self).busy == 0
+        type(self).busy = max(type(self).busy - 1, 0)
+        self.values, self.runs, self.broken = {}, False, False
 
     def isOpened(self):
-        return True
+        return self.works
 
     def set(self, what, value):
-        self.changed = self.values.get(what, value) != value
+        size = what in (camera_module.cv2.CAP_PROP_FRAME_WIDTH, camera_module.cv2.CAP_PROP_FRAME_HEIGHT)
+        self.broken |= size and self.runs and self.values.get(what) != value
         self.values[what] = value
         return True
 
@@ -101,11 +39,12 @@ class Capture:
         return float(self.values.get(what, 0))
 
     def getBackendName(self):
-        return "TEST"
+        return "MSMF"
 
     def read(self):
-        if self.stops and self.changed:
-            return False, None
+        self.runs = True
+        if self.broken:
+            raise camera_module.cv2.error("(-215:Assertion failed) _step >= minstep in function 'cv::Mat::Mat'")
         return True, np.zeros((4, 4, 3), np.uint8)
 
     def release(self): ...
@@ -113,29 +52,55 @@ class Capture:
 
 @pytest.fixture
 def capture(monkeypatch):
-    Capture.opened, Capture.stops = 0, False
+    Capture.opened = Capture.busy = 0
     monkeypatch.setattr(camera_module.cv2, "VideoCapture", Capture)
-    monkeypatch.setattr(camera_module, "_PATIENCE_S", 0.05)
+    monkeypatch.setattr(camera_module, "_AGAIN_S", (0.0, 0.01))
     return Capture
 
 
-def test_the_size_changes_without_opening_the_camera_again(capture):
+def test_another_size_opens_the_camera_again(capture):
+    """Version 1.10.0 stopped here on a real PC: the size was changed while the camera ran."""
     with OpenCVCamera(CameraSettings()) as camera:
+        assert camera.read() is not None
         before = capture.opened
         camera.resize(*LARGE)
-        assert capture.opened == before
+        assert capture.opened == before + 1
         assert "1280×720" in camera.description
+        assert all(camera.read() is not None for _ in range(5))
+
+
+def test_a_camera_that_was_just_closed_may_need_a_moment(capture):
+    with OpenCVCamera(CameraSettings()) as camera:
+        capture.busy = 2
+        camera.resize(*LARGE)
+        assert camera.read() is not None
+        capture.busy = 9
+        with pytest.raises(CameraError):
+            camera.resize(640, 480)
+
+
+def test_a_picture_that_cant_be_read_is_only_one_lost(capture, caplog):
+    with OpenCVCamera(CameraSettings()) as camera:
+        camera._capture.broken = True
+        assert camera.read() is None
+        assert "A picture was lost" in caplog.text
+        camera._capture.broken = False
         assert camera.read() is not None
 
 
-def test_a_camera_that_stops_because_of_it_is_opened_again(capture):
-    with OpenCVCamera(CameraSettings()) as camera:
-        before = capture.opened
-        capture.stops = True
-        camera._capture.values[camera_module.cv2.CAP_PROP_FPS] = 1  # so that the last change counts
-        camera.resize(*LARGE)
-        assert capture.opened > before
-        assert "1280×720" in camera.description
+def test_a_camera_that_was_used_from_far_away_begins_with_large_pictures(capture, monkeypatch):
+    """And with the part of them that its small ones show, so that near the camera everything is as before."""
+    monkeypatch.setattr(bootstrap, "build_tracker", lambda *_: None)
+    views = {}
+    for far_aspect in (0.0, 4 / 3):
+        settings = Settings(camera=CameraSettings(far_aspect=far_aspect))
+        engine = bootstrap.build_engine(settings, None)
+        engine.start()
+        size = engine._source._capture.values
+        wide, high = size[camera_module.cv2.CAP_PROP_FRAME_WIDTH], size[camera_module.cv2.CAP_PROP_FRAME_HEIGHT]
+        frame = np.zeros((high, wide, 3), np.uint8)
+        views[wide, high] = engine._framing.look(0, frame, idle=False, awake=False)
+    assert views == {(640, 480): WHOLE, LARGE: View(0.125, 0, 0.75, 1)}
 
 
 # ------------------------------------------------------------------------------------------------- the faces

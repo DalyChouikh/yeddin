@@ -46,10 +46,14 @@ class CameraSettings:
     #: Without that: how much closer the middle of the image is brought. The tracker finds a hand only when it covers
     #: enough of the image. Above 1, the camera is asked for 1280x720, so the enlarged part keeps its detail.
     zoom: float = 1.0
+    #: Not a choice: once Yeddin was used from far away, width by height of this camera's usual pictures. From then on
+    #: it gives large ones (yeddin.application.detail), and the same part of them is used.
+    far_aspect: float = 0.0
 
     def __post_init__(self) -> None:
         _require(1.0 <= self.zoom <= 4.0, "camera.zoom must be in [1, 4]")
         _require(self.index >= 0, "camera.index must be >= 0")
+        _require(self.far_aspect == 0 or 0.3 <= self.far_aspect <= 4, "camera.far_aspect must be 0 or in [0.3, 4]")
         _require(self.width > 0 and self.height > 0, "camera resolution must be positive")
         _require(1 <= self.fps <= 240, "camera.fps must be in [1, 240]")
 

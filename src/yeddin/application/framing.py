@@ -5,7 +5,8 @@ missed. A face is easier to find than a hand, and it says how far away somebody 
 looks for faces, and gives the tracker the part of the picture around the person.
 
 - **Near the camera nothing changes:** within about 1.3 m the whole picture is used, exactly as without this.
-- **While a hand is in use the view stands still**, or the cursor would jump.
+- **While a hand is in use, the view follows its distance:** the farther away, the closer the view, a little with each
+  picture. It closes in around the hand, which stays where it is in the view, and so does the cursor.
 - **Only the person who woke Yeddin counts.** Of several far away, each is looked at in turn until one of them does.
 - **The whole picture is still searched now and then**, for a hand close to the camera whose owner isn't in it.
 - **Without a face** (under a blanket, seen from behind), parts of the picture are searched in turn while something
@@ -18,12 +19,13 @@ from __future__ import annotations
 
 import itertools
 import math
+from collections import deque
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
 
-from yeddin.domain.geometry import palm_length
+from yeddin.domain.geometry import knuckle_centre, palm_length, seen_size
 from yeddin.domain.hand import Hand, Handedness
 from yeddin.domain.ports import Face, FaceFinder, ImageArray
 
@@ -50,6 +52,17 @@ _FORGETS_MS = 3000  # after this long without a hand, a view set around one is g
 _PALM, _HAND_AT = 0.105, (0.325, 0.44)  # the palm's share of the view's height; where a right hand is, not in a mirror
 _LARGE_HAND = 0.085  # this much of the whole picture's height is near enough
 _GLIDE_MS = 160.0
+#: Around a hand in use, the view shows this many metres of the room's height, as it does for somebody a metre away.
+#: That begins and ends at these shares of the whole picture: 3 of 110 people who sat near ever had a hand that far.
+_METRES, _USED_BEGINS, _USED_ENDS = 0.85, 0.8, 0.95
+#: Only as far as the hand's distance asked for it all through this long, and no faster than this (it is a logarithm).
+_AGREE_MS, _PER_S, _PICTURE_MS = 500, 0.6, 70
+_STARTS, _STOPS = 0.05, 0.01  # not for less than this, and then until it is there
+#: A hand this near to the view's edge takes the view along.
+_EDGE = 0.07
+#: Somebody who comes nearer may end up with a view that reaches beyond the picture. It gets back as a small share of
+#: what the hand moves: the cursor then goes a little less or more far than the hand, and never by itself.
+_BACK = 0.15
 #: While there has been no hand for a while, one picture of so many is searched.
 IDLE_EVERY = 3
 
@@ -64,9 +77,21 @@ class View:
     height: float = 1.0
 
     def cut(self, frame: ImageArray) -> ImageArray:
+        left, top, right, bottom = self._pixels(frame)
+        return frame[top:bottom, left:right]
+
+    def cut_of(self, frame: ImageArray) -> View:
+        """What ``cut`` really gives: whole pixels, and only what is in the picture."""
+        (height, width), (left, top, right, bottom) = frame.shape[:2], self._pixels(frame)
+        return View(left / width, top / height, (right - left) / width, (bottom - top) / height)
+
+    def _pixels(self, frame: ImageArray) -> tuple[int, int, int, int]:
         height, width = frame.shape[:2]
-        x, y = round(self.left * width), round(self.top * height)
-        return frame[y : y + max(round(self.height * height), 1), x : x + max(round(self.width * width), 1)]
+        left = min(max(round(self.left * width), 0), width - 1)
+        top = min(max(round(self.top * height), 0), height - 1)
+        right = min(max(round((self.left + self.width) * width), left + 1), width)
+        bottom = min(max(round((self.top + self.height) * height), top + 1), height)
+        return left, top, right, bottom
 
     def within(self, other: View) -> View:
         """The same view, in fractions of ``other``."""
@@ -142,6 +167,8 @@ class _Person:
 class Still:
     """The middle of the picture, ``zoom`` times closer, whatever happens. Used like ``Framing``."""
 
+    aspect = 0.0
+
     def __init__(self, zoom: float = 1.0) -> None:
         self._view = View((1 - 1 / zoom) / 2, (1 - 1 / zoom) / 2, 1 / zoom, 1 / zoom) if zoom > 1 else WHOLE
         self._pictures = 0
@@ -190,11 +217,11 @@ class Framing:
     ``wanted`` is the hand that moves the mouse, ``awake`` whether a hand must not be disturbed: Yeddin is awake, or the
     hand is waking it. ``idle``: there has been no hand for a while, and only some pictures are worth a search."""
 
-    def __init__(self, finder: FaceFinder, *, mirrored: bool) -> None:
+    def __init__(self, finder: FaceFinder, *, mirrored: bool, aspect: float = 0.0) -> None:
         self._finder, self._mirrored = finder, mirrored
         self._motion = _Motion()
         self._size = (0, 0)
-        self._aspect = 0.0  # the whole view's: it stays the same when the camera gives other pictures
+        self.aspect = aspect  # the whole view's: it stays the same when the camera gives other pictures
         self.whole = self.shown = WHOLE
         self._shown_at: int | None = None
         self._people: list[_Person] = []
@@ -203,6 +230,9 @@ class Framing:
         self._kept: tuple[View, int] | None = None  # the last one that wasn't the whole, and until when it lasts
         self._held: View | None = None  # where a hand is
         self._held_at = -_FORGETS_MS
+        self._asked: deque[tuple[int, float]] = deque()  # by the distance of the hand in use: shares of the whole view
+        self._closing = False  # whether the view is on its way to that
+        self._hand_was: tuple[float, float] | None = None
         self._looked_at: int | None = None  # for faces
         self._turn, self._turn_at = 0, 0
         self._pictures = 0
@@ -239,7 +269,11 @@ class Framing:
             return
         self._held, self._held_at = view, now
         if awake:
+            # two hands zoom with the distance between them, so nothing else may change it
+            used = [h for h in hands if h.handedness is wanted] if len(hands) == 1 else []
+            self._held = self._follow(now, view, used[0]) if used else self._rest(view)
             return
+        self._held = self._rest(self._inside(view))
         hand = next((h for h in hands if h.handedness is wanted), hands[0])
         x, y, palm = self._place(hand, view)
         self._owner = self._nearest(x, y)
@@ -251,7 +285,7 @@ class Framing:
 
     def show(self, now: int) -> View:
         """What the preview shows of this picture: on its way to what matters."""
-        aim = self._held or self._main
+        aim = self._inside(self._held or self._main)
         if self._held is None and self._owner is None and len(people := self._in_turn()) > 1:
             aim = self._together([self._window(p) or self.whole for p in people])
         before, self._shown_at = self._shown_at, now
@@ -270,8 +304,8 @@ class Framing:
         if (width, height) == self._size:
             return
         self._size = width, height
-        self._aspect = self._aspect or width / height
-        across, down = min(self._aspect * height / width, 1.0), min(width / height / self._aspect, 1.0)
+        self.aspect = self.aspect or width / height
+        across, down = min(self.aspect * height / width, 1.0), min(width / height / self.aspect, 1.0)
         before, self.whole = self.whole, View((1 - across) / 2, (1 - down) / 2, across, down)
 
         def moved(view: View) -> View:
@@ -281,6 +315,66 @@ class Framing:
         self.shown, self._main = moved(self.shown), moved(self._main)
         if self._kept is not None:
             self._kept = moved(self._kept[0]), self._kept[1]
+
+    def _rest(self, view: View) -> View:
+        """No hand to follow: the view stays."""
+        self._asked.clear()
+        self._closing, self._hand_was = False, None
+        return view
+
+    def _follow(self, now: int, view: View, hand: Hand) -> View:
+        """The view for the next picture, as the distance of the hand in use asks for."""
+        x, y = knuckle_centre(hand)
+        x = 1 - x if self._mirrored else x
+        here = view.left + x * view.width, view.top + y * view.height
+        before, self._hand_was = self._hand_was or here, here
+        share = self._share(now, view, hand)
+        clear = self._inside(view) is view and min(x, y) >= _EDGE and max(x, y) <= 1 - _EDGE
+        if share == view.width / self.whole.width and (clear or view == self.whole):
+            return view
+        width, height = self.whole.width * share, self.whole.height * share
+        moved = _BACK * math.hypot(here[0] - before[0], here[1] - before[1])
+        at = (x, y), (width, height), (self.whole.left, self.whole.top)
+        left, top = (self._edge(here[k], at[0][k], at[1][k], at[2][k], moved, whole=share == 1) for k in (0, 1))
+        nearly = share == 1 and max(abs(left - self.whole.left), abs(top - self.whole.top)) < 1e-4
+        return self.whole if nearly else View(left, top, width, height)
+
+    def _edge(self, here: float, at: float, size: float, whole_at: float, moved: float, *, whole: bool) -> float:
+        """Where the view begins, along one axis: the hand stays ``at`` the same place in it."""
+        least, most = (whole_at, whole_at) if whole else (0.0, 1 - size)
+        begins = here - at * size
+        along = here - min(max(at, _EDGE), 1 - _EDGE) * size  # the hand takes it along, as far as the picture goes
+        if least <= begins <= most:
+            return min(max(along, least), most)
+        allowed = min(max(begins, least), most)
+        return begins + math.copysign(min(abs(allowed - begins), moved), allowed - begins)
+
+    def _share(self, now: int, view: View, hand: Hand) -> float:
+        """How much of the whole picture the next view shows, 0 to 1."""
+        share = view.width / self.whole.width
+        before = self._asked[-1][0] if self._asked else now
+        self._asked.append((now, max(seen_size(hand) * _METRES * view.height / self.whole.height, _TOO_FAR)))
+        if now - self._asked[0][0] < _AGREE_MS:
+            return share
+        while now - self._asked[0][0] > _AGREE_MS and now - self._asked[1][0] >= _AGREE_MS:
+            self._asked.popleft()
+        least, most = min(a for _, a in self._asked), max(a for _, a in self._asked)
+        if share >= 1 and most >= _USED_BEGINS:
+            return share
+        to = min(max(share, least), most)
+        to = 1.0 if to >= _USED_ENDS else to
+        away = math.log(to / share)
+        self._closing = abs(away) > (0.0 if to == 1 else _STOPS if self._closing else _STARTS)
+        step = _PER_S * min(now - before, _PICTURE_MS) / 1000
+        if not self._closing or step <= 0:
+            return share
+        return to if abs(away) <= step else share * math.exp(math.copysign(step, away))
+
+    def _inside(self, view: View) -> View:
+        """As much of it as the picture has."""
+        if view.left >= 0 and view.top >= 0 and view.left + view.width <= 1 and view.top + view.height <= 1:
+            return view
+        return self.whole if view.width >= self.whole.width else _around(*view.middle, view.width, view.height)
 
     def _shape(self, width: float) -> tuple[float, float]:
         """A view this wide, with its height."""
@@ -365,7 +459,8 @@ class Framing:
     def _lose_hand(self, now: int) -> None:
         """It has gone. Meanwhile, nobody has looked where the people are."""
         if self._held is not None and self._held != self.whole:
-            self._kept = self._held, now + (_KEEPS_MS if self._people else _FORGETS_MS)
+            self._kept = self._inside(self._held), now + (_KEEPS_MS if self._people else _FORGETS_MS)
+        self._rest(self.whole)
         self._held, self._looked_at, self._turn_at = None, None, now
         for person in self._people:
             person.looks = person.looks[-1:]

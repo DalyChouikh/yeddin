@@ -263,7 +263,7 @@ def test_an_unchanged_option_is_not_saved(backend, saved):
 
 
 class FakeSession:
-    source_description = "nothing"
+    source_description, far_aspect = "nothing", 0.0
 
     def __enter__(self):
         return self
@@ -284,6 +284,21 @@ def test_closing_while_the_camera_runs_does_not_hang(backend, monkeypatch):
     backend.close()
     assert time.monotonic() - began < 1.0
     assert thread.isFinished()
+
+
+def test_a_camera_used_from_far_away_is_remembered_without_a_restart(backend, saved, monkeypatch):
+    class Far(FakeSession):
+        far_aspect = 4 / 3
+
+    built = []
+    monkeypatch.setattr(worker_module, "build_session", lambda *_, **__: built.append(1) or Far())
+    backend.toggle()
+    wait(150)
+    assert [s.camera.far_aspect for s in saved] == [4 / 3]
+    assert built == [1]
+    backend.setOption("camera", 1)
+    assert saved[-1].camera.far_aspect == 0, "another camera"
+    backend.close()
 
 
 def refuse(error):

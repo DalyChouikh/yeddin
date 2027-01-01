@@ -62,7 +62,7 @@ def test_corrupt_file_gives_defaults(tmp_path, content):
 
 @pytest.mark.parametrize(
     "kwargs",
-    [{"index": -1}, {"width": 0}, {"fps": 0}],
+    [{"index": -1}, {"width": 0}, {"fps": 0}, {"far_aspect": 0.1}, {"far_aspect": -1}],
 )
 def test_camera_validation(kwargs):
     with pytest.raises(ValueError):
