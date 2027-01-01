@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, override
 
 import numpy as np
 from PySide6.QtCore import Property, QObject, QPointF, QRectF, QSizeF, Qt, Signal, Slot
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtGui import QColor, QPainter, QPen, QRadialGradient
 from PySide6.QtQml import QmlElement
 from PySide6.QtQuick import QQuickItem, QQuickPaintedItem
 
@@ -207,3 +207,35 @@ class PaintedHand(QQuickPaintedItem):
     def paint(self, painter: QPainter) -> None:
         box = QRectF(0, 0, self.width(), self.height())
         draw_hand(painter, self._shape(), box, self._color, scale=self._palm or None)
+
+
+@QmlElement
+class SpotHole(QQuickPaintedItem):
+    """A square of one colour with a round hole that has a soft edge."""
+
+    shadeChanged = Signal()
+
+    def __init__(self, parent: QQuickItem | None = None) -> None:
+        super().__init__(parent)
+        self._shade = QColor("black")
+
+    def _get_shade(self) -> QColor:
+        return self._shade
+
+    def _set_shade(self, shade: QColor) -> None:
+        if shade != self._shade:
+            self._shade = shade
+            self.shadeChanged.emit()
+            self.update()
+
+    shade = Property(QColor, _get_shade, _set_shade, notify=shadeChanged)
+
+    @override
+    def paint(self, painter: QPainter) -> None:
+        box = QRectF(0, 0, self.width(), self.height())
+        light = QRadialGradient(box.center(), box.width() / 2)
+        color, full = QColor(self._shade), self._shade.alphaF()
+        for at, share in ((0.0, 0.0), (0.82, 0.0), (0.88, 0.2), (0.94, 0.8), (1.0, 1.0)):
+            color.setAlphaF(full * share)
+            light.setColorAt(at, color)
+        painter.fillRect(box, light)

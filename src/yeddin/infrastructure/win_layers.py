@@ -40,6 +40,28 @@ def put_on_top(window: int) -> None:
     user32.SetWindowPos(window, _TOPMOST, 0, 0, 0, 0, _KEEP_SIZE | _KEEP_PLACE | _STAY_INACTIVE)
 
 
+def _process_of(window: int) -> int:
+    user32, process = ctypes.WinDLL("user32"), wintypes.DWORD()
+    user32.GetWindowThreadProcessId.argtypes = (c_void_p, c_void_p)
+    user32.GetWindowThreadProcessId(window, byref(process))
+    return process.value
+
+
+def program_of(window: int) -> str:
+    """The file of the program that a window belongs to, like "chrome.exe"; empty if Windows doesn't tell."""
+    k = ctypes.WinDLL("kernel32")
+    k.OpenProcess.restype = c_void_p
+    k.CloseHandle.argtypes = (c_void_p,)
+    k.QueryFullProcessImageNameW.argtypes = (c_void_p, c_uint, ctypes.c_wchar_p, c_void_p)
+    handle = k.OpenProcess(_LIMITED_INFORMATION, False, _process_of(window))
+    if not handle:
+        return ""
+    name, size = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
+    k.QueryFullProcessImageNameW(handle, 0, name, byref(size))
+    k.CloseHandle(handle)
+    return name.value.rpartition("\\")[2]
+
+
 class Layers:
     """Implements the ``WindowLayers`` port for one window."""
 
@@ -51,12 +73,7 @@ class Layers:
         u.GetAncestor.argtypes, u.GetAncestor.restype = (c_void_p, c_uint), c_void_p
         u.GetWindowRect.argtypes = (c_void_p, c_void_p)
         u.IsWindowVisible.argtypes = (c_void_p,)
-        u.GetWindowThreadProcessId.argtypes = (c_void_p, c_void_p)
         u.SetWindowPos.argtypes = _SET_WINDOW_POS
-        k = self._kernel32 = ctypes.WinDLL("kernel32")
-        k.OpenProcess.restype = c_void_p
-        k.CloseHandle.argtypes = (c_void_p,)
-        k.QueryFullProcessImageNameW.argtypes = (c_void_p, c_uint, ctypes.c_wchar_p, c_void_p)
 
     def keep_in_sight(self) -> None:
         """Bring the window up if others cover it. It never takes the keyboard from the program in front."""
@@ -66,7 +83,7 @@ class Layers:
             self._user32.SetWindowPos(self._window, _TOPMOST, 0, 0, 0, 0, flags)
             above = self._above()
         for window in set(above):
-            if self._program(window) == _SEARCH:
+            if program_of(window) == _SEARCH:
                 self._lower(window)
 
     def give_back(self) -> None:
@@ -111,19 +128,5 @@ class Layers:
         self._user32.GetWindowRect(window, byref(r))
         return r.left, r.top, r.right, r.bottom
 
-    def _process(self, window: int) -> int:
-        process = wintypes.DWORD()
-        self._user32.GetWindowThreadProcessId(window, byref(process))
-        return process.value
-
     def _is_ours(self, window: int) -> bool:
-        return self._process(window) == os.getpid()
-
-    def _program(self, window: int) -> str:
-        handle = self._kernel32.OpenProcess(_LIMITED_INFORMATION, False, self._process(window))
-        if not handle:
-            return ""
-        name, size = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
-        self._kernel32.QueryFullProcessImageNameW(handle, 0, name, byref(size))
-        self._kernel32.CloseHandle(handle)
-        return name.value.rpartition("\\")[2]
+        return _process_of(window) == os.getpid()

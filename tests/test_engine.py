@@ -3,7 +3,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from yeddin.application.engine import IDLE_AFTER_MS, IDLE_EVERY, MAX_CONSECUTIVE_MISSES, TrackingEngine, to_rgb, zoomed
+from yeddin.application.engine import IDLE_AFTER_MS, MAX_CONSECUTIVE_MISSES, TrackingEngine, to_rgb
+from yeddin.application.framing import IDLE_EVERY
 from yeddin.application.gesture_control import ControlState, ControlStatus
 from yeddin.application.session import Session
 from yeddin.domain.hand import NUM_LANDMARKS, Hand, Handedness
@@ -62,12 +63,6 @@ def test_to_rgb_converts_and_mirrors():
     assert mirrored.flags["C_CONTIGUOUS"]
 
 
-def test_zoomed_keeps_the_middle():
-    frame = np.arange(8 * 12 * 3, dtype=np.uint8).reshape(8, 12, 3)
-    assert zoomed(frame, 1.0) is frame
-    assert (zoomed(frame, 2.0) == frame[2:6, 3:9]).all()
-
-
 def test_step_runs_tracker_and_lifecycle():
     source, tracker = FakeSource([_bgr_frame(), _bgr_frame()]), FakeTracker()
     clock = iter([100, 133])
@@ -119,6 +114,8 @@ def test_other_settings_change_which_hand_is_looked_for():
             speaking=False,
             set_enabled=lambda _: None,
             set_speaking=lambda _: None,
+            presenting=False,
+            set_presenting=lambda _: None,
             close=lambda: None,
             update=lambda _: ControlStatus(ControlState.MOUSE),
         )

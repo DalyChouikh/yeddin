@@ -120,9 +120,9 @@ def backend(app, saved):
     return Backend(Settings(), saved.append)
 
 
-def packet(status, *, size=(64, 48)):
+def packet(status, *, size=(64, 48), **more):
     rgb = np.zeros((size[1], size[0], 3), np.uint8)
-    frame = FrameResult(rgb, TrackingResult(0, (), 12.0), 30.0, 12.0)
+    frame = FrameResult(rgb, TrackingResult(0, (), 12.0), 30.0, 12.0, **more)
     return FramePacket(to_qimage(rgb), SessionFrame(frame, status))
 
 
@@ -555,7 +555,7 @@ def test_a_rows_tooltip_shows_when_the_mouse_rests_on_it(interface):
     window.setProperty("sheet", "settings")
     wait(900)
     rows = [i for i in items(window.contentItem()) if i.property("tip")]
-    assert len(rows) == 16
+    assert len(rows) == 19
     (row,) = (r for r in rows if r.property("name") == "Reach")
     tooltip = window.findChild(QQuickItem, "tooltip")
     QTest.mouseMove(window, row.mapToScene(QPointF(30, 20)).toPoint())

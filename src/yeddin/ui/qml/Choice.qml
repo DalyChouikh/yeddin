@@ -11,7 +11,7 @@ Item {
     LayoutMirroring.childrenInherit: true
     signal chosen(int index)
     implicitHeight: 34
-    implicitWidth: 72 * labels.length
+    implicitWidth: (labels.length > 2 ? 66 : 72) * labels.length
 
     Rectangle { anchors.fill: parent; radius: height / 2; color: Theme.fill }
     Rectangle {

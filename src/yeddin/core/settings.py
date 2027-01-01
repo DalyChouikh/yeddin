@@ -41,8 +41,10 @@ class CameraSettings:
     fps: int = 30
     backend: CameraBackend = CameraBackend.AUTO
     mirror: bool = True
-    #: How much closer the middle of the image is brought, for a hand far away (the tracker finds a hand only when it
-    #: covers enough of the image). Above 1, the camera is asked for 1280x720, so the enlarged part keeps its detail.
+    #: Zoom in by itself on somebody far from the camera (yeddin.application.framing).
+    auto_zoom: bool = True
+    #: Without that: how much closer the middle of the image is brought. The tracker finds a hand only when it covers
+    #: enough of the image. Above 1, the camera is asked for 1280x720, so the enlarged part keeps its detail.
     zoom: float = 1.0
 
     def __post_init__(self) -> None:
@@ -103,8 +105,9 @@ class ControlSettings:
     swipe_rule: str = "stroke"  # "stroke": the movement counts too (yeddin.application.swipes); "model": the first rule
     #: What swipes are for. "videos": up and down turn the wheel by ``swipe_notches`` (many feeds ignore Page Down),
     #: left and right change track, a quick pinch plays or pauses. "slides": every swipe turns one page with Page Down
-    #: or Page Up, what a presenter's clicker sends; the wheel's three notches can be three slides.
-    swipes_for: str = "videos"
+    #: or Page Up, what a presenter's clicker sends; the wheel's three notches can be three slides. "auto": slides while
+    #: a presentation is running (``yeddin.application.presentation``), videos otherwise.
+    swipes_for: str = "auto"
     swipe_notches: int = 3
     natural_scroll: bool = True  # like a phone: the content follows the hand (hand or swipe up = scroll down)
 
@@ -127,7 +130,9 @@ class ControlSettings:
             "gesture timings must not be negative (volume_repeat_s and switch_max_speed > 0)",
         )
         _require(self.scroll_gain > 0 and self.swipe_notches > 0, "scroll_gain and swipe_notches must be positive")
-        _require(self.swipes_for in ("videos", "slides"), 'control.swipes_for must be "videos" or "slides"')
+        _require(
+            self.swipes_for in ("auto", "videos", "slides"), 'control.swipes_for must be "auto", "videos" or "slides"'
+        )
         _require(self.swipe_rule in ("stroke", "model"), 'control.swipe_rule must be "stroke" or "model"')
 
 
@@ -138,6 +143,8 @@ class InterfaceSettings:
     screen_overlay: bool = True
     hint_seconds: float = 4.0  # the card lists the gestures this long after a mode change, then shrinks to a pill
     edge_width: int = 3  # pixels
+    spotlight: bool = True  # during a presentation, darkens the screen except where the hand points
+    lamp: bool = False  # in the dark, a white edge around the screen lights the hand
     #: Closing the window leaves Yeddin beside the clock, where there is such a place. Otherwise it quits.
     stay_when_closed: bool = True
     stay_explained: bool = False  # it was said once
@@ -183,7 +190,7 @@ class Settings:
         if not isinstance(data, Mapping):
             log.warning("Ignoring settings file %s: top level is not an object", path)
             return cls()
-        return _from_mapping(cls, data if "version" in data else _without_old_defaults(data))
+        return _from_mapping(cls, _up_to_date(data))
 
     def save(self, path: Path) -> None:
         """Write atomically (temp file + rename) so a crash never leaves a half-written file."""
@@ -201,11 +208,21 @@ class Settings:
 
 
 # ----------------------------------------------------------------------------------------------- helpers
-_VERSION = 1
+_VERSION = 2
 #: Files from before versions held every value. These are defaults of that time, since improved: not anyone's choice.
 _OLD_DEFAULTS: dict[str, dict[str, object]] = {
     "control": {"enabled_on_start": False, "smoothing_min_cutoff": 1.0, "smoothing_beta": 10.0},
 }
+
+
+def _up_to_date(data: Mapping[str, Any]) -> Mapping[str, Any]:
+    version = data.get("version", 0)
+    if version == 0:
+        data = _without_old_defaults(data)
+    camera = data.get("camera")
+    if version in (0, 1) and isinstance(camera, Mapping) and "zoom" in camera:
+        data = {**data, "camera": {"auto_zoom": False, **camera}}  # chosen by hand, before Yeddin could do it itself
+    return data
 
 
 def _without_old_defaults(data: Mapping[str, Any]) -> dict[str, Any]:

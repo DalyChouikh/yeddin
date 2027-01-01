@@ -72,9 +72,9 @@ def test_camera_validation(kwargs):
 def test_the_file_holds_only_what_was_changed(tmp_path):
     path = tmp_path / "settings.json"
     Settings().save(path)
-    assert json.loads(path.read_text()) == {"version": 1}
+    assert json.loads(path.read_text()) == {"version": 2}
     Settings(control=ControlSettings(precision=0.5)).save(path)
-    assert json.loads(path.read_text()) == {"version": 1, "control": {"precision": 0.5}}
+    assert json.loads(path.read_text()) == {"version": 2, "control": {"precision": 0.5}}
 
 
 def test_a_file_from_before_versions_gives_way_to_better_defaults(tmp_path):
@@ -126,3 +126,23 @@ def test_but_only_once(home):
     _used_gestura(home)
     assert Settings.load(paths.settings_file()).camera.zoom == 1.0
     assert (home / "Gestura").exists()
+
+
+@pytest.mark.parametrize("version", [{}, {"version": 1}])
+def test_a_zoom_set_by_hand_stays_as_it_was(tmp_path, version):
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({**version, "camera": {"zoom": 2.5}}))
+    camera = Settings.load(path).camera
+    assert (camera.auto_zoom, camera.zoom) == (False, 2.5)
+
+
+def test_everybody_else_gets_the_automatic_one(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"version": 1, "camera": {"index": 1}}))
+    assert Settings.load(path).camera.auto_zoom
+
+
+def test_a_zoom_set_by_hand_once_doesnt_come_back(tmp_path):
+    path = tmp_path / "settings.json"
+    Settings(camera=CameraSettings(zoom=2.5, auto_zoom=True)).save(path)
+    assert Settings.load(path).camera == CameraSettings(zoom=2.5, auto_zoom=True)

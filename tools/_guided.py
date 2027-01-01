@@ -84,8 +84,10 @@ def screen_size() -> tuple[int, int]:
 
 
 def load_settings(hand: Handedness | None = None) -> Settings:
-    """The user's settings, with ``hand`` if given."""
+    """The user's settings, with ``hand`` if given. Without the automatic zoom: recordings are in the coordinates of one
+    picture."""
     settings = Settings.load(settings_file())
+    settings = dataclasses.replace(settings, camera=dataclasses.replace(settings.camera, auto_zoom=False))
     if hand is not None:
         settings = dataclasses.replace(settings, control=dataclasses.replace(settings.control, dominant_hand=hand))
     return settings

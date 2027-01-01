@@ -6,6 +6,8 @@ import logging
 import os
 import struct
 import sys
+import time
+from dataclasses import replace
 from pathlib import Path
 from types import TracebackType
 from typing import cast
@@ -29,6 +31,9 @@ _WHERE_TO_ALLOW = {
     "win32": "allowed in Windows privacy settings",
     "darwin": "allowed under Privacy & Security, Camera",
 }.get(sys.platform, "allowed for your user")
+
+
+_PATIENCE_S = 3.0  # without a picture, and the camera counts as silent
 
 
 class CameraError(FrameSourceError):
@@ -93,13 +98,35 @@ class OpenCVCamera:
         capture.set(cv2.CAP_PROP_FPS, s.fps)
         # Keep only the newest frame, for lower latency. Linux's driver fills one while the other is read.
         capture.set(cv2.CAP_PROP_BUFFERSIZE, 2 if sys.platform == "linux" else 1)
+        self._capture = capture
+        self._describe(capture)
+        log.info("Opened %s", self._description)
+
+    def resize(self, width: int, height: int) -> None:
+        """Without opening the camera again, which takes three seconds on some computers. Only if the camera stops
+        sending pictures because of it, it is opened again."""
+        self._settings = replace(self._settings, width=width, height=height)
+        capture = self._capture
+        if capture is None:
+            return
+        capture.set(cv2.CAP_PROP_FRAME_WIDTH, width)
+        capture.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
+        capture.set(cv2.CAP_PROP_FPS, self._settings.fps)
+        began = time.monotonic()
+        while time.monotonic() - began < _PATIENCE_S:
+            if capture.read()[0]:
+                self._describe(capture)
+                return
+        log.warning("The camera sends nothing at %dx%d, so it is opened again", width, height)
+        self.close()
+        self.open()
+
+    def _describe(self, capture: cv2.VideoCapture) -> None:
         width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
         height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
-        fps = capture.get(cv2.CAP_PROP_FPS)
+        self._rate = capture.get(cv2.CAP_PROP_FPS)
         backend = capture.getBackendName()
-        self._description = f"Camera {s.index} · {width}×{height} · {fps:.0f} fps · {backend}"
-        self._capture, self._rate = capture, fps
-        log.info("Opened %s", self._description)
+        self._description = f"Camera {self._settings.index} · {width}×{height} · {self._rate:.0f} fps · {backend}"
 
     def read(self) -> ImageArray | None:
         if self._capture is None:

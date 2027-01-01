@@ -38,6 +38,7 @@ HINTS: dict[ControlState, tuple[Hint, ...]] = {
         Hint(Pose.POINT, "Flick left or right", "Change track", "horizontal"),
         Hint(Pose.PINCH_INDEX, "Pinch quickly", "Play, pause", "pinch"),
         Hint(Pose.PINCH_INDEX, "Pinch and pull", "Scroll", "vertical"),
+        Hint(Pose.PINCH_INDEX, "Pull it sideways", "Forward, back", "horizontal"),
         _ZOOM,
         *_ALWAYS,
     ),

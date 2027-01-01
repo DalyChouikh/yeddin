@@ -68,3 +68,18 @@ def test_the_capsule_comes_back_whatever_happened_to_it():
     assert ended.returncode == 0
     seen = json.loads(ended.stdout.splitlines()[-1])
     assert [step for step, there in seen.items() if not there] == []
+
+
+@pytest.mark.skipif(sys.platform == "linux", reason="Xvfb has no window manager; test_linux_io.py does it there")
+def test_the_window_in_front_is_known():
+    if not os.environ.get("YEDDIN_DESKTOP_TESTS"):
+        pytest.skip("opens windows; set YEDDIN_DESKTOP_TESTS=1 to run it")
+    script = [sys.executable, str(Path(__file__).with_name("front_desktop.py"))]
+    env = _of_the_desktop()
+    ended = subprocess.run(script, capture_output=True, text=True, env=env, timeout=60, check=False)  # noqa: S603
+    print(ended.stdout, ended.stderr[-3000:])
+    assert ended.returncode == 0
+    seen = json.loads(ended.stdout.splitlines()[-1])
+    assert [seen[name]["full_screen"] for name in ("ordinary", "whole screen")] == [False, True]
+    assert "python" in seen["whole screen"]["program"].casefold()
+    assert seen["whole screen"]["title"] == "Plans, whole screen"

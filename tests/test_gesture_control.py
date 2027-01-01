@@ -427,6 +427,47 @@ def test_with_slides_every_swipe_turns_one_page():
     assert rig.keys.taps[4:] == [SystemKey.NEXT_PAGE]
 
 
+def test_slides_turn_by_themselves_during_a_presentation():
+    def taps(presenting, **settings):
+        rig = Rig(**settings)
+        rig.ctrl.set_presenting(presenting)
+        rig.to_swipe()
+        rig.swipes.queue.append(Recognition("swipe_right", 0.99))
+        status = rig.hold(Pose.POINT, 0.1)
+        return rig.keys.taps, status.slides
+
+    assert taps(presenting=True) == ([SystemKey.NEXT_PAGE], True)
+    assert taps(presenting=False) == ([SystemKey.NEXT_TRACK], False)
+    assert taps(presenting=True, swipes_for="videos") == ([SystemKey.NEXT_TRACK], False)
+    assert taps(presenting=False, swipes_for="slides") == ([SystemKey.NEXT_PAGE], True)
+
+
+def test_a_pinch_held_and_pulled_sideways_skips_through_the_video():
+    def pulled(*moves, **settings):
+        """(seconds, image heights to the right) of each part of the pull; what was pressed."""
+        rig = Rig(**settings)
+        rig.to_swipe()
+        for seconds, dx in moves:
+            rig.hold(Pose.PINCH_INDEX, seconds, dx=dx, pinch="index")
+        rig.hold(Pose.POINT, 0.5)
+        assert rig.scrolls() == []
+        return rig.keys.taps
+
+    on, back = SystemKey.FORWARD, SystemKey.BACK
+    steps = pulled((0.5, 0.0), (1.0, 0.13))
+    assert set(steps) == {on}
+    assert len(steps) in (4, 5), "one for each third of a palm"
+    assert pulled((0.5, 0.0), (1.0, -0.13)) == [back] * len(steps)
+    there_and_back = pulled((0.5, 0.0), (0.8, 0.1), (0.8, -0.1))
+    assert (there_and_back[0], there_and_back[-1]) == (on, back)
+    assert abs(there_and_back.count(on) - there_and_back.count(back)) <= 1
+    assert pulled((0.1, 0.0), (0.2, 0.15)) == [SystemKey.NEXT_TRACK], "a flick"
+    assert pulled((0.1, 0.0), (0.2, 0.15), (0.6, 0.02)) == [SystemKey.NEXT_TRACK], "let go later"
+    assert pulled((0.5, 0.0), (0.2, 0.15)) == [SystemKey.NEXT_TRACK], "flicked after a rest"
+    assert pulled((0.5, 0.0), (0.5, 0.02)) == [], "it hardly moved"
+    assert pulled((0.5, 0.0), (1.0, 0.13), swipes_for="slides") == [SystemKey.NEXT_PAGE], "as before"
+
+
 def test_thumbs_change_the_volume_while_held_in_both_modes():
     rig = Rig(volume_hold_s=0.3, volume_repeat_s=0.25)
     rig.hold(Pose.THUMBS_UP, 1.0)

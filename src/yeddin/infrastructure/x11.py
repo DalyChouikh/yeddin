@@ -41,6 +41,8 @@ _KEYSYMS = {
     SystemKey.NEXT_TRACK: 0x1008FF17,
     SystemKey.PREVIOUS_PAGE: 0xFF55,
     SystemKey.NEXT_PAGE: 0xFF56,
+    SystemKey.FORWARD: 0xFF53,
+    SystemKey.BACK: 0xFF51,
 }
 _EDIT_KEYSYMS = {EditKey.BACKSPACE: 0xFF08, EditKey.ENTER: 0xFF0D, EditKey.LEFT: 0xFF51, EditKey.RIGHT: 0xFF53}
 _SHIFT_L, _LEVEL3 = 0xFFE1, 0xFE03  # the keys for a layout's second and third characters

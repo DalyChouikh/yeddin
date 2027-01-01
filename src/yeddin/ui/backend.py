@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import astuple, replace
 from enum import StrEnum
 from typing import Any
 
@@ -13,7 +13,10 @@ from PySide6.QtCore import Property, QObject, QSysInfo, QThread, QTimer, QUrl, Q
 from PySide6.QtGui import QDesktopServices, QImage
 
 from yeddin import __version__
-from yeddin.application.gesture_control import ControlState
+from yeddin.application.engine import FrameResult
+from yeddin.application.framing import WHOLE
+from yeddin.application.gesture_control import ControlState, ControlStatus
+from yeddin.application.light import Lamp
 from yeddin.application.mouse_control import region_in_image
 from yeddin.application.practice import PracticeOutput
 from yeddin.core.session import from_store
@@ -37,6 +40,18 @@ REACH_MIN, REACH_MAX = 0.6, 1.8
 FEEDBACK = "https://github.com/DalyChouikh/yeddin/issues/new"
 DOWNLOADS = "https://github.com/DalyChouikh/yeddin/releases/latest"
 _BASE = ControlSettings()
+#: What is only on or off: the name in the interface, and where it is in the settings.
+_SWITCHES = {
+    "autoZoom": ("camera", "auto_zoom"),
+    "mirror": ("camera", "mirror"),
+    "natural": ("control", "natural_scroll"),
+    "overlay": ("interface", "screen_overlay"),
+    "spotlight": ("interface", "spotlight"),
+    "lamp": ("interface", "lamp"),
+    "keyboard": ("interface", "keyboard"),
+    "stays": ("interface", "stay_when_closed"),
+    "updates": ("updates", "check"),
+}
 
 
 class Phase(StrEnum):
@@ -80,8 +95,10 @@ class Backend(QObject):
     enabledChanged = Signal()
     optionsChanged = Signal()
     frameChanged = Signal()
+    searchedChanged = Signal()
     statsChanged = Signal()
     practiceChanged = Signal()
+    lampChanged = Signal()
     clicked = Signal()  # the hand clicked with the left button
     hideAsked = Signal()
     quitAsked = Signal()
@@ -113,9 +130,12 @@ class Backend(QObject):
         self._clicks = 0
         self.image: QImage | None = None
         self.hands: tuple[Hand, ...] = ()
+        self._searched = WHOLE
         self.doing = StatusModel(settings.interface.hint_seconds, self)
         self._describe(settings.control)
         self._practice: PracticeModel | None = None
+        self.presenting = False
+        self._lamp = Lamp()
         #: Set by the interface: whether an icon beside the clock can bring the window back, and whether it shows.
         self.has_tray: Callable[[], bool] = lambda: False
         self.shown = True
@@ -179,13 +199,16 @@ class Backend(QObject):
         left, top, right, bottom = region_in_image(s.control, mirrored=s.camera.mirror)
         return {
             "camera": s.camera.index,
+            "autoZoom": s.camera.auto_zoom,
             "zoom": s.camera.zoom,
             "mirror": s.camera.mirror,
             "leftHand": s.control.dominant_hand is Handedness.LEFT,
             "reach": reach_of(s.control),
             "scroll": s.control.scroll_gain / _BASE.scroll_gain,
             "natural": s.control.natural_scroll,
-            "slides": s.control.swipes_for == "slides",
+            "swipesFor": s.control.swipes_for,
+            "spotlight": s.interface.spotlight,
+            "lamp": s.interface.lamp,
             "overlay": s.interface.screen_overlay,
             "keyboard": s.interface.keyboard,
             "stays": s.interface.stay_when_closed,
@@ -206,8 +229,6 @@ class Backend(QObject):
                 s = replace(s, camera=replace(s.camera, index=int(value)))
             case "zoom":
                 s = replace(s, camera=replace(s.camera, zoom=round(float(value), 1)))
-            case "mirror":
-                s = replace(s, camera=replace(s.camera, mirror=bool(value)))
             case "leftHand":
                 hand = Handedness.LEFT if value else Handedness.RIGHT
                 s = replace(s, control=replace(s.control, dominant_hand=hand))
@@ -215,18 +236,13 @@ class Backend(QObject):
                 s = replace(s, control=with_reach(s.control, float(value)))
             case "scroll":
                 s = replace(s, control=replace(s.control, scroll_gain=round(float(value) * _BASE.scroll_gain)))
-            case "natural":
-                s = replace(s, control=replace(s.control, natural_scroll=bool(value)))
-            case "slides":
-                s = replace(s, control=replace(s.control, swipes_for="slides" if value else "videos"))
-            case "overlay" | "keyboard" | "stays":
-                field = {"overlay": "screen_overlay", "stays": "stay_when_closed"}.get(name, name)
-                changed: dict[str, Any] = {field: bool(value)}
-                s = replace(s, interface=replace(s.interface, **changed))
+            case "swipesFor":
+                s = replace(s, control=replace(s.control, swipes_for=str(value)))
             case "language":
                 s = replace(s, interface=replace(s.interface, language=str(value)))
-            case "updates":
-                s = replace(s, updates=replace(s.updates, check=bool(value)))
+            case _ if name in _SWITCHES:
+                section, field = _SWITCHES[name]
+                s = replace(s, **{section: replace(getattr(s, section), **{field: bool(value)})})
             case _:
                 raise ValueError(f"unknown option {name!r}")
         self._apply(s)
@@ -249,6 +265,12 @@ class Backend(QObject):
         if self._worker is not None:
             self._worker.set_speaking(on)
 
+    def presents(self, on: bool) -> None:
+        """A presentation has begun, or is over."""
+        self.presenting = on
+        if self._worker is not None:
+            self._worker.set_presenting(on)
+
     def explained(self) -> None:
         self._settings = replace(self._settings, interface=replace(self._settings.interface, stay_explained=True))
         self._save()
@@ -256,10 +278,11 @@ class Backend(QObject):
     @Slot(str, result="QVariantList")
     def hintsFor(self, mode: str) -> list[dict[str, str]]:
         c = self._settings.control
-        return hints(ControlState(mode), natural=c.natural_scroll, slides=c.swipes_for == "slides")
+        slides = c.swipes_for == "slides" or (c.swipes_for == "auto" and self.presenting)
+        return hints(ControlState(mode), natural=c.natural_scroll, slides=slides)
 
     def _describe(self, control: ControlSettings) -> None:
-        self.doing.natural, self.doing.slides = control.natural_scroll, control.swipes_for == "slides"
+        self.doing.natural = control.natural_scroll
 
     @Slot()
     def sendFeedback(self) -> None:
@@ -437,6 +460,9 @@ class Backend(QObject):
     def show(self, packet: FramePacket) -> None:
         frame = packet.frame.frame
         self.image, self.hands = packet.image, frame.tracking.hands
+        if frame.searched != self._searched:
+            self._searched = frame.searched
+            self.searchedChanged.emit()
         self._fps, self._latency = frame.fps, frame.inference_ms
         if self._phase is Phase.STARTING:
             self._set_phase(Phase.LIVE)
@@ -446,11 +472,29 @@ class Backend(QObject):
                 self._settings = replace(self._settings, interface=replace(self._settings.interface, practised=True))
                 self._save()
             self._practice.show(frame, packet.frame.control, self._settings.control.dominant_hand)
+        self._light(frame, packet.frame.control)
         clicks, before = packet.frame.control.clicks, self._clicks
         self._clicks = clicks
         self.frameChanged.emit()
         if clicks > before and self._practice is None:
             self.clicked.emit()
+
+    def _light(self, frame: FrameResult, control: ControlStatus) -> None:
+        before = self.lit
+        hand = bool(frame.tracking.hands) and control.state is not ControlState.DISABLED
+        self._lamp.update(
+            frame.tracking.timestamp_ms / 1000, hand=hand, needed=frame.needs_light, brightness=frame.brightness
+        )
+        if self.lit != before:
+            self.lampChanged.emit()
+
+    @property
+    def lit(self) -> bool:
+        """Whether the edge of the screen lights the hand."""
+        return self._lamp.on and self.live and self._settings.interface.lamp and self._practice is None
+
+    #: where in the picture hands are searched (left, top, width, height), which is what their points are fractions of
+    searched = Property(list, lambda self: list(astuple(self._searched)), notify=searchedChanged)
 
     @Slot(str)
     def _on_status(self, text: str) -> None:
@@ -483,6 +527,8 @@ class Backend(QObject):
         # the same moment, and the app would crash now and then.
         self._thread = self._worker = None
         self._stats.stop()
+        self._lamp = Lamp()
+        self.presenting = False
         self.hands = ()
         self.doing.clear()
         if self._restart:

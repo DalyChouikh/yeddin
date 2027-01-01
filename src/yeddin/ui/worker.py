@@ -86,6 +86,10 @@ class TrackingWorker(QObject):
         if (session := self._session) is not None:
             session.set_speaking(speaking)
 
+    def set_presenting(self, presenting: bool) -> None:
+        if (session := self._session) is not None:
+            session.set_presenting(presenting)
+
     def set_control(
         self, settings: Settings, practice: PracticeOutput | None = None, state: ControlState | None = None
     ) -> None:
