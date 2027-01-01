@@ -54,7 +54,7 @@ _LARGE_HAND = 0.085  # this much of the whole picture's height is near enough
 _GLIDE_MS = 160.0
 #: Around a hand in use, the view shows this many metres of the room's height, as it does for somebody a metre away.
 #: That begins and ends at these shares of the whole picture: 3 of 110 people who sat near ever had a hand that far.
-_METRES, _USED_BEGINS, _USED_ENDS = 0.85, 0.8, 0.95
+_METRES, _USED_BEGINS, _USED_ENDS = 0.7, 0.66, 0.78
 #: Only as far as the hand's distance asked for it all through this long, and no faster than this (it is a logarithm).
 _AGREE_MS, _PER_S, _PICTURE_MS = 500, 0.6, 70
 _STARTS, _STOPS = 0.05, 0.01  # not for less than this, and then until it is there

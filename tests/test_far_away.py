@@ -110,3 +110,14 @@ def test_the_face_finder_loads_and_sees_no_face_in_an_empty_picture():
     for picture in (np.zeros((480, 640, 3), np.uint8), noise, noise[:90, :120]):
         for closely in (False, True):
             assert faces.find(picture, closely=closely) == ()
+
+
+@pytest.mark.parametrize(
+    ("camera", "quickly", "closely"),
+    [((640, 480), (320, 240), (640, 480)), ((1280, 720), (427, 240), (853, 480))],
+)
+def test_a_wide_picture_doesnt_make_faces_smaller(camera, quickly, closely):
+    faces = load_face_finder()
+    for how, size in ((False, quickly), (True, closely)):
+        faces.find(np.zeros((camera[1], camera[0], 3), np.uint8), closely=how)
+        assert tuple(faces._network.getInputSize()) == size

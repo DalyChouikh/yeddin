@@ -106,6 +106,9 @@ def test_it_stays_inside_the_picture():
     assert (view.left, view.top) == (0, 0)
 
 
+SHOWS = 0.7  # metres of the room's height, around a hand that is used
+
+
 def size_at(metres):
     """How large a palm is, as a share of the picture's width, where the picture shows that many metres in height."""
     return PALM / metres * 3 / 4
@@ -119,7 +122,7 @@ def test_while_a_hand_is_used_the_view_follows_its_distance():
     assert {*room.run(2, (0.6, 0.5, near))} == {WHOLE}
     views = [room.next((0.6, 0.5, near + (far - near) * i / 90)) for i in range(91)] + room.run(2, (0.6, 0.5, far))
     widths = np.array([v.width for v in views])
-    assert widths[-1] == pytest.approx(0.85 / 2.7, rel=0.06)
+    assert widths[-1] == pytest.approx(SHOWS / 2.7, rel=0.06)
     assert (np.diff(widths) <= 0).all(), "it only comes closer"
     assert (widths[1:] / widths[:-1]).min() > 0.97, "a little with each picture"
     places = [(0.6 - v.left) / v.width for v in views]
@@ -133,7 +136,7 @@ def test_an_arm_that_moves_doesnt_make_the_view_breathe():
     room = Room(FAR)
     view = room.run(1)[-1]
     room.awake = True
-    size = size_at(0.85 / view.width)
+    size = size_at(SHOWS / view.width)
     room.run(1, (0.25, 0.5, size))
     views = {*(room.next((0.25, 0.5, size * (1 + 0.15 * np.sin(i / 4)))) for i in range(150))}
     assert len(views) == 1
@@ -164,7 +167,7 @@ def test_a_hand_at_the_edge_takes_the_view_along():
     room = Room((0.5, 0.4, 0.05))
     room.run(1)
     room.awake = True
-    size = size_at(0.85 / 0.4)
+    size = size_at(SHOWS / 0.4)
     views = [room.next((0.45 + 0.004 * i, 0.5, size)) for i in range(136)]
     assert views[-1].left + views[-1].width == pytest.approx(1)
     assert views[0].left + views[0].width < 0.8
@@ -185,7 +188,7 @@ def test_two_hands_leave_the_view_alone():
 def test_the_view_stands_still_while_a_hand_keeps_its_distance():
     room = Room(FAR)
     view = room.run(1)[-1]
-    hand = (0.25, 0.5, size_at(0.85 / view.width))
+    hand = (0.25, 0.5, size_at(SHOWS / view.width))
     room.awake = True
     room.run(0.5, hand)
     room.faces.people = [(0.6, 0.4, 0.09)]
@@ -253,8 +256,9 @@ def test_without_a_face_it_searches_parts_and_comes_closer_to_the_hand():
     assert view.width < 0.5
     assert view.left < hand[0] < view.left + view.width
     room.awake = True
-    room.run(1, hand)
-    assert {*room.run(1)} == {view}, "it may come back where it was"
+    used = room.run(3, hand)[-1]
+    assert used.width < view.width
+    assert {*room.run(1)} == {used}, "it may come back where it was"
 
 
 def test_without_a_face_and_without_movement_only_the_whole_picture_is_searched():
