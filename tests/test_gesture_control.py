@@ -464,6 +464,7 @@ def test_a_pinch_held_and_pulled_sideways_skips_through_the_video():
     assert pulled((0.1, 0.0), (0.2, 0.15)) == [SystemKey.NEXT_TRACK], "a flick"
     assert pulled((0.1, 0.0), (0.2, 0.15), (0.6, 0.02)) == [SystemKey.NEXT_TRACK], "let go later"
     assert pulled((0.5, 0.0), (0.2, 0.15)) == [SystemKey.NEXT_TRACK], "flicked after a rest"
+    assert pulled((0.5, 0.0), (0.5, 0.05), (0.2, 0.15))[-1] == SystemKey.NEXT_TRACK, "slow at first, then a flick"
     assert pulled((0.5, 0.0), (0.5, 0.02)) == [], "it hardly moved"
     assert pulled((0.5, 0.0), (1.0, 0.13), swipes_for="slides") == [SystemKey.NEXT_PAGE], "as before"
 

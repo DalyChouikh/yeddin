@@ -534,6 +534,8 @@ class GestureController:
     def _skip(self, now: float, touch: _Touch) -> bool:
         """Whether the pinch is pulled sideways to go on or back in the video."""
         sideways, up_down = touch.travel()
+        if touch.skipped is not None and self._pace.now >= _SKIP_SLOWER:
+            touch.flew, touch.skipped = True, None  # it began slowly, but it is a flick after all
         if touch.skipped is None:
             if self._for_slides or touch.flew or touch.scrolling or touch.caught:
                 return False
