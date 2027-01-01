@@ -473,6 +473,21 @@ def test_a_pinch_pulled_sideways_and_held_there_goes_on_through_the_video(pull_s
         assert 3.5 < pressed[-1][0] < 0.1 + pull_s + 4.05, "up to the end"
 
 
+@pytest.mark.parametrize(("swiped", "expected"), [(False, {ON}), (True, {SystemKey.NEXT_TRACK})])
+def test_a_pull_counts_from_where_the_fingers_met(swiped, expected):
+    """They meet while the hand already flies to the side, too fast for a pinch. A swipe on that way was one."""
+    rig = Rig()
+    rig.to_swipe()
+    rig.hold(Pose.POINT, 0.5, pinch="index", gap=0.05, touch=0.05)
+    rig.hold(Pose.POINT, 0.1, dx=0.06, pinch="index", gap=0.05, touch=0.05)
+    rig.hold(Pose.PINCH_INDEX, 0.15, dx=0.09, pinch="index", touch=0.98)
+    assert rig.keys.taps == []
+    if swiped:
+        rig.swipes.queue.append(Recognition("swipe_right", 0.99))
+    rig.hold(Pose.PINCH_INDEX, 2.0, pinch="index", touch=0.98)
+    assert {*rig.keys.taps} == expected
+
+
 def test_the_farther_out_the_faster():
     a_little, far = (len(pulled((0.1, 0.0), (0.5, dx), (4.0, 0.0))) for dx in (0.045, 0.2))
     assert far > 1.5 * a_little

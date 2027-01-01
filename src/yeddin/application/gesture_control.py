@@ -86,6 +86,9 @@ _FIST_AFTER_SWIPE_S = 1.0
 #: pauses, and beyond it goes the other way.
 _SKIP_BEGINS, _SKIP_PAUSES = 0.35, 0.2
 _SKIP_CALM, _SKIP_CALM_S = 1.2, 0.2
+#: Fingers that meet while the hand already flies are a pinch only once it is calmer. The pull still counts from where
+#: they met, if that was so short a time ago and no swipe was made meanwhile.
+_SKIP_MET_S = 0.7
 #: So long from one step to the next: just beyond the beginning, and as far out as makes it faster (palm lengths).
 _SKIP_EVERY_S, _SKIP_FAST_S, _SKIP_FARTHEST = 0.5, 0.2, 1.2
 #: It goes on when the fingers only seemed to open for this long.
@@ -203,6 +206,7 @@ class _Touch:
     palm: float
     now: Point
     began: float
+    met: Point  # where the fingers met, if that was before it began
     caught: bool  # it stopped a page that was still scrolling, as a finger does
     scrolling: bool = False
     farthest: float = 0.0  # from the start, in palm lengths
@@ -217,7 +221,14 @@ class _Touch:
     tallest: float = 0.0  # how far up or down it has been, in palm lengths: a page that was scrolled stays one
 
     def travel(self) -> tuple[float, float]:
-        return (self.now[0] - self.start[0]) / self.palm, (self.now[1] - self.start[1]) / self.palm
+        return self._way(self.start)
+
+    def pull(self) -> tuple[float, float]:
+        """As ``travel``, with what it went before it was calm enough for a pinch."""
+        return self._way(self.met)
+
+    def _way(self, start: Point) -> tuple[float, float]:
+        return (self.now[0] - start[0]) / self.palm, (self.now[1] - start[1]) / self.palm
 
     def is_tap(self, now: float) -> bool:
         return (
@@ -272,6 +283,7 @@ class GestureController:
         )
         self._pinch = PinchDetector(settings)  # swipe mode's; mouse mode has its own
         self._touch: _Touch | None = None
+        self._met: Point = (0.0, 0.0)  # where the fingers last met
         self._skipped: _Touch | None = None  # a pinch that went through the video until the fingers opened
         self._touch_began = -math.inf  # when the last pinch began
         self._touched_at = -math.inf  # when a pinch that did something let go
@@ -508,6 +520,8 @@ class GestureController:
             self._wait_for_tap(now, where)
             return
         held = self._pinch.update(now, features, reading, self._pace.now)
+        if self._pinch.since == now:
+            self._met = where
         if self._zoom.begins(now, self._pinch, self._other_hand):
             self._pinch.block()
             self._touch = self._tap = None
@@ -522,8 +536,15 @@ class GestureController:
         if self._touch is None:
             opened = now - self._open_at <= _TAP_OPEN_S
             again = self._skipped if self._skipped and now - self._touched_at <= _SKIP_MISSED_S else None
+            lately = self._pinch.since >= max(now - _SKIP_MET_S, self._swiped_at)
             self._touch = again or _Touch(
-                where, palm_in_image(hand), where, now, caught=self._scroll.coasting, opened=opened
+                start=where,
+                palm=palm_in_image(hand),
+                now=where,
+                began=now,
+                met=self._met if lately else where,
+                caught=self._scroll.coasting,
+                opened=opened,
             )
             self._touch_began = now
             self._scroll.stop()
@@ -545,7 +566,7 @@ class GestureController:
 
     def _skip(self, now: float, touch: _Touch) -> bool:
         """Whether the pinch is pulled sideways to go on or back in the video."""
-        sideways, up_down = touch.travel()
+        sideways, up_down = touch.pull()
         touch.tallest = max(touch.tallest, abs(up_down))
         touch.calm_since = min(touch.calm_since, now) if self._pace.now <= _SKIP_CALM else math.inf
         if not touch.skips:
