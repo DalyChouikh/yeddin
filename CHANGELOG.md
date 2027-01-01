@@ -6,7 +6,7 @@ What changed in each version, for the people who use Yeddin. The section of a ve
 
 **Use it from the sofa.** When you are far from the camera, Yeddin comes closer by itself. Up close, nothing changes. It is **Automatic zoom** in the settings. If you had set the zoom by hand, yours stays until you switch this on.
 
-- **Only you.** While it is closer, it looks at you, so the hands of people further away from you don't take over.
+- **Other people's hands** rarely take over while it is closer, because it looks at you.
 - **Slides by themselves.** Yeddin notices when a presentation fills the screen, and a flick turns one slide. Afterwards, flicks are for videos again. If yours isn't noticed, choose **Slides** in the settings.
 - **Spotlight.** During a presentation, point in mouse mode, and the screen goes darker except around your finger.
 - **Forward and back in a video.** In swipe mode, pinch, hold it for a moment, and pull it sideways slowly.

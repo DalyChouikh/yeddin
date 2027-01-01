@@ -1791,3 +1791,37 @@ The Arabic figures of the old model are the earlier ones, for the model alone. T
 **Now:** while the microphone is open or the last phrase is being written, neither counts. The end was there already: after 20 s without speech the microphone closes by itself, and then the usual 2.5 s begin. A hand that still rests open at that moment doesn't act until it has moved.
 
 **Checked** with everything real but the hand and the voice: sentences 10 s apart, with no hand or with one resting open, were all written. Without the change, the same tests lose all of them.
+
+## 2027-01-01 · From the sofa, and in front of an audience (1.10.0)
+
+**Far away, the hand is too small.** The hand tracker first looks at the whole picture at 192x192. Two metres away, a hand is a few points there, and it is often missed.
+
+**What helps** is to give the tracker a part of the picture, and a face tells which: it is easier to find than a hand, and its size says how far away somebody is. YuNet (230 KB) finds faces. Near the camera that costs at most 1.5 ms per picture on average, because it looks about three times a second while something moves, every 2 s otherwise, and never while a hand is in use. The view never moves while a hand is used, or the cursor would jump. Within about 1.3 m, nothing is zoomed.
+
+**Measured** with the app's real code on videos of strangers (IPN Hand), 30 s each, **made to look far away**: smaller, in a wider room, with noise and JPEG. No real camera at 3 m has been tried here. The rules were set with 12 people; the numbers are from 20 others, measured once.
+
+| 20 people | Without the zoom | With it |
+|---|---|---|
+| Hand followed at 2 m | 66% of the pictures | **95%** |
+| 3 m | 16% | **92%** |
+| 4 m | 5% | **83%** |
+| The same clicks as up close (54), at 2 m | 33, and 9 others | **44**, and 9 others |
+| 3 m | 2, and 4 others | **42**, and 18 others |
+| 4 m | 0 | **37**, and 19 others |
+| Swipe mode: the same actions as up close (185), at 3 m | 2, and 4 others | **112**, and 58 others |
+| Woken by the same open hand as up close (15), at 3 m | 0, and 1 other | **9**, and 2 others |
+
+**Up close nothing changed:** for all 20 people, in mouse mode, in swipe mode and asleep, every action and every step of the cursor was the same with the zoom as without it. **Far away it is good, not perfect:** at 3 m, 18 of 60 clicks were none up close, and at 4 m one person's hand was followed only 24% of the time. In these measurements the camera already gave its large pictures when the hand came up.
+
+**What it costs the computer:** 11.1 ms of processor time per picture up close instead of 10.4, and 11.4 zoomed in with large pictures, on the development machine. What the camera's driver needs for larger pictures is not in this.
+
+**What else came out.**
+- **Small pictures aren't enough.** At 3 m a hand is 20 pixels wide at 640x480, and the fingertips can't be told apart. So the camera gives 1280x720 while somebody is far away, and goes back if it is slow with them.
+- **Without a face** (under a blanket, from behind), searching parts of the picture in turn finds an open hand in 93% of photos from beyond 3.2 m (HaGRID), against 7% in the whole picture. In video it helped hardly at all: with the 12 people's faces covered, at 3 m the hand was there 16.7% of the time instead of 14.6%. It stays, because it does no harm.
+- **Two people side by side:** the right one's hand is followed in 96% of the pictures, against 62% before. Up close, where nothing is zoomed, another person's hand can still take over.
+
+**Tried and left: seeing in the dark.** Smoothing and brightening a dark picture finds the hand more often (simulated at a 32nd of the light: 66% of the time instead of 36%). But of 57 clicks made in the light, 24 came out instead of 16, and 12 that nobody made instead of 6; in swipe mode 9 of 27 actions instead of 8, and 14 that nobody made instead of 2. A hand that is found but badly seen does the wrong thing. Instead there is a lamp: if wanted, the screen's edge turns white. What it brings with a real camera hasn't been measured.
+
+**Which window is a presentation?** LibreOffice's slide show was run for real, and a page named like Google Slides in Chrome. PowerPoint's window names are those that others have reported. Keynote, PowerPoint and the readers of PDF files haven't been tried. What isn't noticed is left to the setting "Slides".
+
+**Skipping in a video** needed a movement that isn't taken: a pinch held for 0.4 s and pulled sideways slowly. In 248 minutes of 110 recordings in which nobody knew of it, it happened 21 times; 10 of these had already changed the track before. At first it swallowed 11 of 57 flicks to the next track, those that begin slowly. Now a pull that gets fast is a flick after all, and one is lost. Nothing else changed: no scroll, no volume, no play or pause. Nobody has yet been recorded doing it on purpose.

@@ -11,7 +11,7 @@ Yeddin uses your camera to see your hand. It collects nothing about you and send
 - **Send feedback**, in the settings, opens a page on GitHub in your browser, with Yeddin's version and the name of your system already written there. Nothing is sent unless you send it.
 - **What it saves on your computer:** your settings, and a log with technical messages, such as which camera was opened and which errors came up. The log holds no pictures and stays with you, unless you decide to send it to me with a report.
 - **What it controls:** the mouse, a few keys, the volume and what you write with its keyboard, only while control is on. It doesn't read what you type, and of what is on your screen only what the next two points say.
-- **Presentations.** While the camera is on, Yeddin asks the system which program's window is in front, what its title is, and whether it fills the screen, to notice a slide show. None of it is kept or sent, and it isn't in the log. It doesn't ask when **Swipe mode** is on Videos or Slides and **Spotlight** is off.
+- **Presentations.** While the camera is on, Yeddin asks the system which program's window is in front, what its title is, and whether it fills the screen, to notice a slide show. Neither the program nor the title is kept, sent or written into the log. It doesn't ask when **Swipe mode** is on Videos or Slides and **Spotlight** is off.
 - **The keyboard on the screen.** When your hand clicks, Yeddin asks the system whether that was a text field and where it is, never what is in it. What you type on Yeddin's keyboard goes straight to the program you are in. It isn't kept, and it isn't in the log. **Keyboard on the screen** in the settings switches this off.
 - **Nothing is shared or sold.** Yeddin has nothing to share.
 
